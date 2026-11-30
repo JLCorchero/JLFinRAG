@@ -1,0 +1,124 @@
+# FinRAG — Official corpus catalogue (10 documents). Validated by finrag.contracts.LegalDocument.
+# Language: Spanish official versions (decision 2026-11-30, see ADR-001).
+# Verification status (2026-11-30):
+#   - CELEX numbers follow the official pattern 3YYYYRNNNN; 32025R0305 confirmed on EUR-Lex.
+#     The rest are derived from the ELI and must be re-confirmed by ticket T1.1 (HTTP 200 + title match).
+#   - BOE-A-2017-14334 (Circular 4/2017) and BOE-A-2026-22720 (Circular 1/2026) confirmed on boe.es.
+#   - BOE-A-2016-1238 (Circular 2/2016) inferred from the BOE consolidated-text PDF; T1.1 must confirm.
+# Parsing strategy:
+#   - eurlex_html: EUR-Lex HTML (legal-content/ES/TXT/HTML). Articles are <div class="eli-subdivision"
+#     id="art_N">; chapters/sections via id="cpt_*"/"sct_*"; recitals id="rct_N"; annexes id="anx_*".
+#   - boe_xml: BOE open-data consolidated text API (XML <bloque> elements, tipo="precepto" for each
+#     "Norma"); falls back to diario_boe/xml.php?id=... when no consolidated version exists yet.
+
+documents:
+  - norma: AI_ACT
+    doc_id: 32024R1689
+    short_label: RIA
+    title: Reglamento (UE) 2024/1689 por el que se establecen normas armonizadas en materia de inteligencia artificial
+    issuer: Parlamento Europeo y Consejo de la UE
+    publication_date: 2024-07-12
+    url_oficial: https://eur-lex.europa.eu/eli/reg/2024/1689/oj/spa
+    source_url: https://eur-lex.europa.eu/legal-content/ES/TXT/HTML/?uri=CELEX:32024R1689
+    source_format: eurlex_html
+    unit_type: articulo
+
+  - norma: DORA
+    doc_id: 32022R2554
+    short_label: DORA
+    title: Reglamento (UE) 2022/2554 sobre la resiliencia operativa digital del sector financiero
+    issuer: Parlamento Europeo y Consejo de la UE
+    publication_date: 2022-12-27
+    url_oficial: https://eur-lex.europa.eu/eli/reg/2022/2554/oj/spa
+    source_url: https://eur-lex.europa.eu/legal-content/ES/TXT/HTML/?uri=CELEX:32022R2554
+    source_format: eurlex_html
+    unit_type: articulo
+
+  - norma: MICA
+    doc_id: 32023R1114
+    short_label: MiCA
+    title: Reglamento (UE) 2023/1114 relativo a los mercados de criptoactivos
+    issuer: Parlamento Europeo y Consejo de la UE
+    publication_date: 2023-06-09
+    url_oficial: https://eur-lex.europa.eu/eli/reg/2023/1114/oj/spa
+    source_url: https://eur-lex.europa.eu/legal-content/ES/TXT/HTML/?uri=CELEX:32023R1114
+    source_format: eurlex_html
+    unit_type: articulo
+
+  - norma: DORA_RTS_ICT_RISK
+    doc_id: 32024R1774
+    short_label: RTS DORA 2024/1774
+    title: Reglamento Delegado (UE) 2024/1774 — herramientas, métodos, procesos y políticas de gestión del riesgo TIC y marco simplificado
+    issuer: Comisión Europea
+    publication_date: 2024-06-25
+    url_oficial: https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj/spa
+    source_url: https://eur-lex.europa.eu/legal-content/ES/TXT/HTML/?uri=CELEX:32024R1774
+    source_format: eurlex_html
+    unit_type: articulo
+
+  - norma: DORA_RTS_INCIDENTS
+    doc_id: 32024R1772
+    short_label: RTS DORA 2024/1772
+    title: Reglamento Delegado (UE) 2024/1772 — criterios de clasificación de incidentes TIC y ciberamenazas
+    issuer: Comisión Europea
+    publication_date: 2024-06-25
+    url_oficial: https://eur-lex.europa.eu/eli/reg_del/2024/1772/oj/spa
+    source_url: https://eur-lex.europa.eu/legal-content/ES/TXT/HTML/?uri=CELEX:32024R1772
+    source_format: eurlex_html
+    unit_type: articulo
+
+  - norma: DORA_RTS_ICT_CONTRACTS
+    doc_id: 32024R1773
+    short_label: RTS DORA 2024/1773
+    title: Reglamento Delegado (UE) 2024/1773 — política sobre acuerdos contractuales de servicios TIC que soportan funciones esenciales o importantes
+    issuer: Comisión Europea
+    publication_date: 2024-06-25
+    url_oficial: https://eur-lex.europa.eu/eli/reg_del/2024/1773/oj/spa
+    source_url: https://eur-lex.europa.eu/legal-content/ES/TXT/HTML/?uri=CELEX:32024R1773
+    source_format: eurlex_html
+    unit_type: articulo
+
+  - norma: MICA_RTS_CASP_AUTH
+    doc_id: 32025R0305
+    short_label: RTS MiCA 2025/305
+    title: Reglamento Delegado (UE) 2025/305 — información de la solicitud de autorización de proveedores de servicios de criptoactivos
+    issuer: Comisión Europea
+    publication_date: 2025-03-31
+    url_oficial: https://eur-lex.europa.eu/eli/reg_del/2025/305/oj/spa
+    source_url: https://eur-lex.europa.eu/legal-content/ES/TXT/HTML/?uri=CELEX:32025R0305
+    source_format: eurlex_html
+    unit_type: articulo
+
+  - norma: BDE_CIRCULAR_2_2016
+    doc_id: BOE-A-2016-1238
+    short_label: CBE 2/2016
+    title: Circular 2/2016, de 2 de febrero, del Banco de España, a las entidades de crédito, sobre supervisión y solvencia
+    issuer: Banco de España
+    publication_date: 2016-02-09
+    url_oficial: https://www.boe.es/buscar/act.php?id=BOE-A-2016-1238
+    source_url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2016-1238/texto
+    source_format: boe_xml
+    unit_type: norma
+
+  - norma: BDE_CIRCULAR_4_2017
+    doc_id: BOE-A-2017-14334
+    short_label: CBE 4/2017
+    title: Circular 4/2017, de 27 de noviembre, del Banco de España, sobre normas de información financiera pública y reservada y modelos de estados financieros
+    issuer: Banco de España
+    publication_date: 2017-12-06
+    url_oficial: https://www.boe.es/buscar/act.php?id=BOE-A-2017-14334
+    source_url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2017-14334/texto
+    source_format: boe_xml
+    unit_type: norma
+    # Scope note: index only the "Normas" body; annex templates/tables are excluded (ADR-001).
+
+  - norma: BDE_CIRCULAR_1_2026
+    doc_id: BOE-A-2026-22720
+    short_label: CBE 1/2026
+    title: Circular 1/2026, de 21 de octubre, del Banco de España, sobre la Central de Información de Riesgos
+    issuer: Banco de España
+    publication_date: 2026-10-30
+    url_oficial: https://www.boe.es/buscar/doc.php?id=BOE-A-2026-22720
+    source_url: https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-22720
+    source_format: boe_xml
+    unit_type: norma

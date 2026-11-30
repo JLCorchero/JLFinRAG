@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+
+# uv / virtualenv
+.venv/
+
+# Node (frontend, scaffolded in Fase 5)
+node_modules/
+dist/
+
+# Secrets: only the template is versioned
+.env*
+!.env.example
+
+# Data: downloaded corpus and derived artifacts stay local
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# Local services and runtime state
+qdrant_storage/
+.phoenix/
+
+# Model caches
+.cache/
+*.safetensors
+
+# OS
+.DS_Store
