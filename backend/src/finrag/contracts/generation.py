@@ -8,13 +8,30 @@ Dos modelos a propósito:
 from __future__ import annotations
 
 import copy
+import re
 from enum import StrEnum
 from typing import Any, Self
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
 
 from finrag.contracts.legal import NonEmptyStr, OptionalStr
 from finrag.contracts.retrieval import CitationId, RetrievalTrace
+
+_INLINE_CITATION_RE = re.compile(r"\[(C\d+)\]")
+_UNSUPPORTED_LLM_SCHEMA_KEYWORDS = frozenset(
+    {
+        "pattern",
+        "minLength",
+        "maxLength",
+        "minItems",
+        "maxItems",
+        "minimum",
+        "maximum",
+        "exclusiveMinimum",
+        "exclusiveMaximum",
+        "format",
+    }
+)
 
 ABSTENTION_MESSAGE = (
     "No lo sé: no he encontrado respaldo suficiente en el corpus normativo para responder "
@@ -34,13 +51,65 @@ class AbstentionReason(StrEnum):
     PROVIDER_ERROR = "provider_error"  # fallaron todos los proveedores / JSON inválido
 
 
-class Claim(BaseModel):
-    """Afirmación atómica; debe estar respaldada por >=1 fragmento recuperado."""
+class LLMClaim(BaseModel):
+    """Afirmación cruda emitida por el LLM (admite marcas ``[C#]`` y citas duplicadas)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     text: NonEmptyStr
     citation_ids: list[CitationId] = Field(min_length=1)
+
+
+class Claim(BaseModel):
+    """Afirmación atómica verificada; debe estar respaldada por >=1 fragmento recuperado."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    text: NonEmptyStr
+    citation_ids: list[CitationId] = Field(min_length=1)
+
+    @field_validator("text")
+    @classmethod
+    def _reject_inline_citations(cls, value: str) -> str:
+        if _INLINE_CITATION_RE.search(value):
+            raise ValueError("el texto de Claim verificado no puede contener marcas [C#]")
+        return value
+
+    @field_validator("citation_ids")
+    @classmethod
+    def _reject_duplicate_citation_ids(cls, value: list[str]) -> list[str]:
+        if len(value) != len(set(value)):
+            raise ValueError("citation_ids no puede contener duplicados")
+        return value
+
+
+def normalize_claim(raw: LLMClaim) -> Claim:
+    """Convierte un ``LLMClaim`` en ``Claim`` limpiando marcas ``[C#]`` y duplicados.
+
+    Elimina del texto las marcas ``[C#]`` declaradas en ``raw.citation_ids`` y los
+    espacios sobrantes previos a puntuación, y deduplica ``citation_ids`` manteniendo
+    el orden. Si el texto incluye una marca cuyo identificador no está en
+    ``raw.citation_ids``, lanza ``ValueError`` para que el verificador de Fase 3 lo
+    degrade a ``citation_verification_failed``.
+    """
+    declared = set(raw.citation_ids)
+    found_ids = _INLINE_CITATION_RE.findall(raw.text)
+    undeclared = [cid for cid in found_ids if cid not in declared]
+    if undeclared:
+        raise ValueError(
+            "el texto contiene marcas de cita no declaradas en citation_ids: "
+            f"{sorted(set(undeclared))}"
+        )
+
+    cleaned = _INLINE_CITATION_RE.sub("", raw.text)
+    cleaned = re.sub(r"[ \t]+", " ", cleaned)
+    cleaned = re.sub(r" ([.,;:!?)\]])", r"\1", cleaned)
+    cleaned = cleaned.strip()
+    if not cleaned:
+        raise ValueError("el texto de la afirmación queda vacío tras eliminar las marcas de cita")
+
+    deduped_ids = list(dict.fromkeys(raw.citation_ids))
+    return Claim(text=cleaned, citation_ids=deduped_ids)
 
 
 def render_answer(claims: list[Claim]) -> str:
@@ -54,10 +123,20 @@ def _inline_schema_node(
     node: Any,
     defs: dict[str, Any],
     resolving: frozenset[str],
+    *,
+    strip_validation_keywords: bool = False,
 ) -> Any:
     """Resuelve referencias ``$ref`` y normaliza restricciones de objeto recursivamente."""
     if isinstance(node, list):
-        return [_inline_schema_node(item, defs, resolving) for item in node]
+        return [
+            _inline_schema_node(
+                item,
+                defs,
+                resolving,
+                strip_validation_keywords=strip_validation_keywords,
+            )
+            for item in node
+        ]
     if not isinstance(node, dict):
         return node
 
@@ -69,11 +148,34 @@ def _inline_schema_node(
         target = copy.deepcopy(defs[ref_name])
         siblings = {k: v for k, v in node.items() if k != "$ref"}
         merged = {**target, **siblings}
-        return _inline_schema_node(merged, defs, resolving | {ref_name})
+        return _inline_schema_node(
+            merged,
+            defs,
+            resolving | {ref_name},
+            strip_validation_keywords=strip_validation_keywords,
+        )
 
-    resolved: dict[str, Any] = {
-        key: _inline_schema_node(value, defs, resolving) for key, value in node.items()
-    }
+    resolved: dict[str, Any] = {}
+    for key, value in node.items():
+        if strip_validation_keywords and key in _UNSUPPORTED_LLM_SCHEMA_KEYWORDS:
+            continue
+        if key == "properties" and isinstance(value, dict):
+            resolved[key] = {
+                prop_name: _inline_schema_node(
+                    prop_schema,
+                    defs,
+                    resolving,
+                    strip_validation_keywords=strip_validation_keywords,
+                )
+                for prop_name, prop_schema in value.items()
+            }
+        else:
+            resolved[key] = _inline_schema_node(
+                value,
+                defs,
+                resolving,
+                strip_validation_keywords=strip_validation_keywords,
+            )
     if resolved.get("type") == "object":
         if "properties" in resolved:
             resolved["additionalProperties"] = False
@@ -84,22 +186,45 @@ def _inline_schema_node(
     return resolved
 
 
-def strict_json_schema(model: type[BaseModel]) -> dict[str, Any]:
-    """Genera un JSON Schema aplanado (sin ``$defs``/``$ref``) y estricto para LLMs."""
+def strict_json_schema(
+    model: type[BaseModel],
+    *,
+    strip_validation_keywords: bool = False,
+) -> dict[str, Any]:
+    """Genera un JSON Schema aplanado (sin ``$defs``/``$ref``) y estricto para LLMs.
+
+    Cuando ``strip_validation_keywords=True``, elimina en todo el árbol palabras clave
+    de validación (``pattern``, ``minLength``, ``maxLength``, ``minItems``, ``maxItems``,
+    ``minimum``, ``maximum``, ``exclusiveMinimum``, ``exclusiveMaximum`` y ``format``)
+    que proveedores de Structured Outputs como Google AI Studio o Groq rechazan o no
+    soportan; la validación completa de esas restricciones la realiza Pydantic al recibir
+    la respuesta del modelo.
+    """
     raw_schema = copy.deepcopy(model.model_json_schema())
     defs = raw_schema.pop("$defs", {})
-    flattened: dict[str, Any] = _inline_schema_node(raw_schema, defs, frozenset())
+    flattened: dict[str, Any] = _inline_schema_node(
+        raw_schema,
+        defs,
+        frozenset(),
+        strip_validation_keywords=strip_validation_keywords,
+    )
     return flattened
 
 
 class LLMStructuredAnswer(BaseModel):
-    """Esquema JSON impuesto al LLM (temperature=0)."""
+    """Esquema JSON impuesto al LLM (``temperature=0``), sin campo ``answer``.
+
+    Solo solicita ``status`` y ``claims`` (``list[LLMClaim]`` obligatorio; vacío en
+    ``abstained``). El campo ``answer`` vive únicamente en ``FinRAGResponse`` (derivado
+    de forma determinista con ``render_answer`` o ``ABSTENTION_MESSAGE``), lo que ahorra
+    tokens de salida y cuota gratuita; desviación de ``AGENTS.md §1.4`` aprobada por el
+    usuario y recogida en ``ADR-003``.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     status: AnswerStatus
-    answer: NonEmptyStr
-    claims: list[Claim]
+    claims: list[LLMClaim]
 
     @model_validator(mode="after")
     def _check(self) -> Self:

@@ -115,6 +115,8 @@ class RetrievalTrace(BaseModel):
                     raise ValueError(
                         "max_rerank_score debe coincidir con el máximo rerank_score de final"
                     )
+            elif self.max_rerank_score is not None:
+                raise ValueError("hybrid_rerank sin resultados requiere max_rerank_score=None")
             expected = self.max_rerank_score is not None and self.max_rerank_score >= self.tau
             if self.gate_passed != expected:
                 raise ValueError("gate_passed debe ser igual a max_rerank_score >= tau")

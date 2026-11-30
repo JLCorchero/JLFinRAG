@@ -26,6 +26,8 @@ from finrag.contracts.generation import (
     Citation,
     Claim,
     FinRAGResponse,
+    LLMClaim,
+    LLMStructuredAnswer,
     VerificationResult,
     render_answer,
 )
@@ -164,6 +166,29 @@ def make_trace(**overrides: Any) -> RetrievalTrace:
 
     defaults.update(overrides)
     return RetrievalTrace(**defaults)
+
+
+def make_llm_answer(**overrides: Any) -> LLMStructuredAnswer:
+    """Construye un ``LLMStructuredAnswer`` válido (por defecto en estado ``ANSWERED``)."""
+    status = AnswerStatus(overrides.get("status", AnswerStatus.ANSWERED))
+    defaults: dict[str, Any] = {
+        "status": status,
+        "claims": (
+            [
+                LLMClaim(
+                    text=(
+                        "Las entidades financieras notificarán los incidentes graves "
+                        "relacionados con las TIC [C1]."
+                    ),
+                    citation_ids=["C1"],
+                )
+            ]
+            if status is AnswerStatus.ANSWERED
+            else []
+        ),
+    }
+    defaults.update(overrides)
+    return LLMStructuredAnswer(**defaults)
 
 
 def make_response(**overrides: Any) -> FinRAGResponse:

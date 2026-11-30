@@ -21,13 +21,23 @@ T1.1 (descarga) ──► T1.5 (fixtures) ──► T1.2 (parser EUR-Lex) ──
 **Criterios de aceptación:**
 - Descarga cada documento a `data/raw/{doc_id}.{html|xml}` con User-Agent genérico, timeout,
   3 reintentos con backoff y sin re-descargar si existe (salvo `--force`).
-- **Resolución de la versión consolidada** (`prefer_consolidated: true`): en EUR-Lex, localiza la última
-  versión consolidada vigente (CELEX `0YYYYRNNNN-AAAAMMDD`) y, si no existe, usa `source_url`. En BOE,
+- **Resolución de la versión consolidada** (`prefer_consolidated: true`):
+  - EUR-Lex: descarga `https://eur-lex.europa.eu/legal-content/ES/ALL/?uri=CELEX:{doc_id}` y extrae de la
+    sección de versiones consolidadas el enlace con el CELEX `0YYYYRNNNN-AAAAMMDD` de **fecha más reciente
+    que no sea futura**. Después descarga `legal-content/ES/TXT/HTML/?uri=CELEX:{celex_consolidado}`. Si no
+    hay versiones consolidadas, la página falla o el enlace no tiene el formato esperado, usa `source_url`
+    y lo registra con un aviso (nunca falla en silencio).
+  - Tests con un fixture de la página `ALL` (con y sin consolidados). En BOE,
   intenta la API de legislación consolidada y, si no existe, usa el XML del diario. Registra en el manifest
   la versión resuelta y su fecha.
 - Las peticiones a `/datosabiertos/api/legislacion-consolidada/...` llevan la cabecera `Accept: application/xml`.
-- Genera `data/raw/manifest.json` con `doc_id`, URL resuelta, tipo (consolidado/original), fecha de la
-  versión, fecha de descarga, `sha256`, tamaño y HTTP status.
+- Genera `data/raw/manifest.json` con `doc_id`, URL resuelta, tipo (`consolidado`/`original`), fecha de
+  la versión, fecha de descarga, `sha256`, tamaño y HTTP status. Los documentos BOE cuyo `source_url` ya
+  es `/legislacion-consolidada/` (con `prefer_consolidated: false`) se registran **siempre** como
+  `tipo="consolidado"` con la fecha de su última versión.
+- **Lockfile del corpus:** `docs/corpus/manifest.lock.json`, versionado en Git, con `doc_id`, URL
+  resuelta, tipo, fecha de versión y `sha256`. `download` sin `--update-lock` falla si el `sha256`
+  descargado no coincide con el lock. `--update-lock` lo regenera y muestra un diff legible.
 - **Verifica identificadores:** el texto descargado debe contener el **número de la norma** (p. ej.
   "2024/1774", "Circular 2/2016"), el **tipo de acto** (Reglamento, Reglamento Delegado, Circular) y el
   **órgano emisor** (Parlamento/Consejo, Comisión, Banco de España). Si algo no coincide, falla con un
@@ -90,7 +100,7 @@ la versión derogada), exclusión de bloques derogados y de anexos, idempotencia
 - Tokenizer inyectable para que los tests no descarguen modelos.
 **Tests obligatorios:** unidad corta → 1 chunk; DORA art. 28 → N sub-chunks todos ≤ 400 tokens con el
 mismo `article_id`; ningún chunk mezcla dos artículos; ids deterministas; reconstrucción del texto
-completo a partir de sub-chunks sin pérdidas (salvo cabeceras).
+completo a partir de sub-chunks sin pérdidas (el texto es literal; la cabecera solo vive en `embedding_text`).
 
 ### T1.6 — Tests de integridad del corpus y estadísticas · `Haiku 5.5`
 **Alcance:** `backend/tests/ingest/test_integrity.py` + `backend/src/finrag/ingest/stats.py`.

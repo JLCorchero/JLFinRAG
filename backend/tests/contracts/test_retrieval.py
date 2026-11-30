@@ -153,6 +153,35 @@ def test_hybrid_rerank_gate_passed_consistency_and_boundary() -> None:
     with pytest.raises(ValidationError):
         make_trace(final=[], tau=0.6, max_rerank_score=None, gate_passed=True)
 
+    # Regresión P1-N1: final=[] con max_rerank_score distinto de None debe rechazarse.
+    empty_valid = make_trace(
+        final=[],
+        candidates=[],
+        tau=0.5,
+        max_rerank_score=None,
+        gate_passed=False,
+    )
+    assert empty_valid.max_rerank_score is None
+    assert empty_valid.gate_passed is False
+
+    with pytest.raises(ValidationError):
+        make_trace(
+            final=[],
+            candidates=[],
+            tau=0.5,
+            max_rerank_score=0.99,
+            gate_passed=True,
+        )
+
+    with pytest.raises(ValidationError):
+        make_trace(
+            final=[],
+            candidates=[],
+            tau=0.5,
+            max_rerank_score=0.99,
+            gate_passed=False,
+        )
+
 
 @pytest.mark.parametrize(
     "mode",

@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import math
-from typing import Any
+from typing import Annotated, Any
 
 import pytest
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, HttpUrl, StringConstraints, ValidationError
 
 from finrag.contracts.generation import (
     ABSTENTION_MESSAGE,
@@ -15,13 +15,15 @@ from finrag.contracts.generation import (
     Citation,
     Claim,
     FinRAGResponse,
+    LLMClaim,
     LLMStructuredAnswer,
     VerificationResult,
+    normalize_claim,
     render_answer,
     strict_json_schema,
 )
 
-from .factories import make_chunk, make_response, make_retrieved, make_trace
+from .factories import make_chunk, make_llm_answer, make_response, make_retrieved, make_trace
 
 
 def _collect_object_schemas(node: Any) -> list[dict[str, Any]]:
@@ -51,34 +53,43 @@ def _assert_no_refs_or_defs(node: Any) -> None:
 
 
 def test_llm_structured_answer_requires_claims_when_answered_and_empty_when_abstained() -> None:
-    """Exige afirmaciones en ``answered``, las prohíbe en ``abstained`` y valida ``answer``."""
+    """Exige afirmaciones en ``answered``, las prohíbe en ``abstained`` y rechaza ``answer``."""
     with pytest.raises(ValidationError):
-        LLMStructuredAnswer(status=AnswerStatus.ANSWERED, answer="Texto sin citas.", claims=[])
+        LLMStructuredAnswer(status=AnswerStatus.ANSWERED, claims=[])
 
     # Regresión: abstained con claims no vacíos debe fallar.
     with pytest.raises(ValidationError):
         LLMStructuredAnswer(
             status=AnswerStatus.ABSTAINED,
-            answer=ABSTENTION_MESSAGE,
-            claims=[Claim(text="Afirmación indebida.", citation_ids=["C1"])],
+            claims=[LLMClaim(text="Afirmación indebida.", citation_ids=["C1"])],
         )
 
-    # Regresión: answer en blanco o vacío debe fallar.
-    for blank in ("", "   "):
-        with pytest.raises(ValidationError) as exc_info:
-            LLMStructuredAnswer(status=AnswerStatus.ABSTAINED, answer=blank, claims=[])
-        assert exc_info.value.errors()[0]["loc"] == ("answer",)
+    # Regresión: si el LLM envía un campo 'answer' (JSON o kwargs), extra='forbid' lo rechaza.
+    with pytest.raises(ValidationError) as extra_exc:
+        LLMStructuredAnswer(
+            status=AnswerStatus.ANSWERED,
+            claims=[LLMClaim(text="Afirmación válida [C1].", citation_ids=["C1"])],
+            answer="Campo no permitido en el esquema del LLM.",  # type: ignore[call-arg]
+        )
+    assert extra_exc.value.errors()[0]["type"] == "extra_forbidden"
+    assert extra_exc.value.errors()[0]["loc"] == ("answer",)
 
-    abstained = LLMStructuredAnswer(
-        status=AnswerStatus.ABSTAINED,
-        answer=ABSTENTION_MESSAGE,
-        claims=[],
+    raw_json_with_answer = (
+        '{"status": "answered", "answer": "Prohibido.", '
+        '"claims": [{"text": "Afirmación válida [C1].", "citation_ids": ["C1"]}]}'
     )
+    with pytest.raises(ValidationError) as json_extra_exc:
+        LLMStructuredAnswer.model_validate_json(raw_json_with_answer)
+    assert json_extra_exc.value.errors()[0]["type"] == "extra_forbidden"
+    assert json_extra_exc.value.errors()[0]["loc"] == ("answer",)
+
+    abstained = make_llm_answer(status=AnswerStatus.ABSTAINED)
     assert abstained.status is AnswerStatus.ABSTAINED
+    assert abstained.claims == []
 
 
-def test_claim_rejects_empty_citation_ids_and_blank_text() -> None:
-    """Rechaza afirmaciones sin citas o con texto en blanco."""
+def test_claim_rejects_empty_citation_ids_blank_text_inline_marks_and_duplicates() -> None:
+    """Rechaza afirmaciones verificadas sin citas, en blanco, con ``[C#]`` o duplicados."""
     with pytest.raises(ValidationError) as cids_exc:
         Claim(text="Afirmación sin respaldo.", citation_ids=[])
     assert cids_exc.value.errors()[0]["loc"] == ("citation_ids",)
@@ -86,6 +97,36 @@ def test_claim_rejects_empty_citation_ids_and_blank_text() -> None:
     with pytest.raises(ValidationError) as text_exc:
         Claim(text="   ", citation_ids=["C1"])
     assert text_exc.value.errors()[0]["loc"] == ("text",)
+
+    with pytest.raises(ValidationError) as inline_exc:
+        Claim(text="Afirmación con marca [C99].", citation_ids=["C1"])
+    assert inline_exc.value.errors()[0]["loc"] == ("text",)
+
+    with pytest.raises(ValidationError) as dup_exc:
+        Claim(text="Afirmación con cita repetida.", citation_ids=["C1", "C1"])
+    assert dup_exc.value.errors()[0]["loc"] == ("citation_ids",)
+
+
+def test_llm_claim_and_normalize_claim() -> None:
+    """Comprueba ``LLMClaim`` permisivo y normalización determinista hacia ``Claim``."""
+    raw = LLMClaim(text="Notificarán X [C1].", citation_ids=["C1", "C1"])
+    normalized = normalize_claim(raw)
+    assert normalized == Claim(text="Notificarán X.", citation_ids=["C1"])
+
+    multi = LLMClaim(
+        text="Primero [C2], segundo [C1][C2] y tercero.",
+        citation_ids=["C2", "C1", "C2"],
+    )
+    assert normalize_claim(multi) == Claim(
+        text="Primero, segundo y tercero.",
+        citation_ids=["C2", "C1"],
+    )
+
+    with pytest.raises(ValueError):
+        normalize_claim(LLMClaim(text="Notificarán X [C99].", citation_ids=["C1"]))
+
+    with pytest.raises(ValueError):
+        normalize_claim(LLMClaim(text="[C1]", citation_ids=["C1"]))
 
 
 def test_render_answer_is_deterministic() -> None:
@@ -98,15 +139,30 @@ def test_render_answer_is_deterministic() -> None:
     assert render_answer([]) == ""
 
 
+def _collect_schema_keys(node: Any) -> set[str]:
+    """Recopila claves de esquema JSON (omitiendo nombres de campo dentro de ``properties``)."""
+    keys: set[str] = set()
+    if isinstance(node, dict):
+        for key, val in node.items():
+            keys.add(key)
+            if key == "properties" and isinstance(val, dict):
+                for prop_schema in val.values():
+                    keys.update(_collect_schema_keys(prop_schema))
+            else:
+                keys.update(_collect_schema_keys(val))
+    elif isinstance(node, list):
+        for item in node:
+            keys.update(_collect_schema_keys(item))
+    return keys
+
+
 def test_llm_structured_answer_json_round_trip_and_strict_schema() -> None:
-    """Verifica round-trip JSON, ``claims`` obligatorio y ``strict_json_schema`` aplanado."""
-    model = LLMStructuredAnswer(
-        status=AnswerStatus.ANSWERED,
-        answer="DORA exige notificar los incidentes graves relacionados con las TIC [C1].",
+    """Verifica round-trip JSON, ``claims`` obligatorio y ``strict_json_schema`` sin ``answer``."""
+    model = make_llm_answer(
         claims=[
-            Claim(
-                text="DORA exige notificar los incidentes graves relacionados con las TIC.",
-                citation_ids=["C1"],
+            LLMClaim(
+                text="DORA exige notificar los incidentes graves relacionados con las TIC [C1].",
+                citation_ids=["C1", "C1"],
             )
         ],
     )
@@ -114,7 +170,8 @@ def test_llm_structured_answer_json_round_trip_and_strict_schema() -> None:
     assert restored == model
 
     raw_schema = LLMStructuredAnswer.model_json_schema()
-    assert "claims" in raw_schema["required"]
+    assert raw_schema["required"] == ["status", "claims"]
+    assert "answer" not in raw_schema["properties"]
 
     flat_schema = strict_json_schema(LLMStructuredAnswer)
     _assert_no_refs_or_defs(flat_schema)
@@ -123,7 +180,47 @@ def test_llm_structured_answer_json_round_trip_and_strict_schema() -> None:
     for obj_schema in object_schemas:
         assert obj_schema.get("additionalProperties") is False
         assert set(obj_schema.get("required", [])) == set(obj_schema.get("properties", {}).keys())
-    assert set(flat_schema["required"]) == {"status", "answer", "claims"}
+    assert flat_schema["required"] == ["status", "claims"]
+    assert "answer" not in flat_schema["properties"]
+    assert "pattern" in _collect_schema_keys(flat_schema)
+
+
+def test_strict_json_schema_strips_validation_keywords_when_requested() -> None:
+    """Comprueba que ``strip_validation_keywords=True`` elimina restricciones incompatibles."""
+    stripped_llm = strict_json_schema(LLMStructuredAnswer, strip_validation_keywords=True)
+    _assert_no_refs_or_defs(stripped_llm)
+    assert stripped_llm["required"] == ["status", "claims"]
+    assert "answer" not in stripped_llm["properties"]
+
+    forbidden = {
+        "pattern",
+        "minLength",
+        "maxLength",
+        "minItems",
+        "maxItems",
+        "minimum",
+        "maximum",
+        "exclusiveMinimum",
+        "exclusiveMaximum",
+        "format",
+    }
+    assert forbidden.isdisjoint(_collect_schema_keys(stripped_llm))
+
+    class _AllConstraints(BaseModel):
+        format: Annotated[str, StringConstraints(min_length=1, max_length=10, pattern=r"^[a-z]+$")]
+        items: Annotated[list[int], Field(min_length=1, max_length=5)]
+        score: float = Field(ge=0.0, le=1.0)
+        strict_num: int = Field(gt=0, lt=10)
+        link: HttpUrl
+
+    full_schema = strict_json_schema(_AllConstraints, strip_validation_keywords=False)
+    assert forbidden <= _collect_schema_keys(full_schema)
+
+    clean_schema = strict_json_schema(_AllConstraints, strip_validation_keywords=True)
+    _assert_no_refs_or_defs(clean_schema)
+    assert forbidden.isdisjoint(_collect_schema_keys(clean_schema))
+    assert "format" in clean_schema["properties"]
+    assert clean_schema["additionalProperties"] is False
 
 
 def test_strict_json_schema_handles_dicts_and_rejects_cycles() -> None:

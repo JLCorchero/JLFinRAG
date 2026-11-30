@@ -1,6 +1,6 @@
 # ADR-002 — Interfaz Split-Screen (Vite + React + TS + Tailwind + shadcn/ui) y API FastAPI
 
-- **Estado:** Aceptado (Fase 0, 2026-11-30) · pendiente de auditoría Gemini 4 Neon
+- **Estado:** Aceptado (Fase 0, 2026-11-30) · revisado tras la auditoría y la re-auditoría de Gemini 4 Neon
 - **Implementación:** Fase 5
 
 ## Contexto

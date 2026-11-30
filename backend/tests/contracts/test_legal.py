@@ -48,7 +48,24 @@ def test_valid_chunk_builds_and_citation_labels() -> None:
         apartado=None,
         heading="Anexo técnico",
     )
-    assert annex_chunk.citation_label == "DORA · Anexo i"
+    assert annex_chunk.citation_label == "DORA · Anexo I"
+
+    ria_annex_chunk = make_chunk(
+        doc_id="32024R1689",
+        norma=Norma.AI_ACT,
+        short_label="RIA",
+        unit_type=UnitType.ANEXO,
+        unit_id="anx-iii",
+        titulo=None,
+        capitulo=None,
+        seccion=None,
+        articulo=None,
+        apartado=None,
+        heading="Sistemas de IA de alto riesgo",
+    )
+    assert ria_annex_chunk.citation_label == "RIA · Anexo III"
+    assert "Anexo III" in ria_annex_chunk.embedding_text
+    assert "Sistemas de IA de alto riesgo" in ria_annex_chunk.embedding_text
 
     # ``citation_label`` es @computed_field: aparece en model_dump() y esquema de serialización.
     dumped = recital_chunk.model_dump()
@@ -79,7 +96,7 @@ def test_chunk_embedding_text_and_hash_text() -> None:
         apartado=None,
         heading=None,
     )
-    assert minimal.embedding_text == f"DORA\n\n{minimal.text}"
+    assert minimal.embedding_text == f"DORA · Cdo. 12\n\n{minimal.text}"
 
 
 @pytest.mark.parametrize(
@@ -137,11 +154,16 @@ def test_legal_chunk_json_round_trip() -> None:
     assert "citation_label" not in without_label
     assert LegalChunk(**without_label) == chunk
 
-    # Un dump con ``citation_label`` manipulado se rechaza.
+    # Un dump con ``citation_label`` manipulado o nulo se rechaza.
     tampered = chunk.model_dump()
     tampered["citation_label"] = "DORA · Art. 99"
     with pytest.raises(ValidationError):
         LegalChunk(**tampered)
+
+    tampered_null = chunk.model_dump()
+    tampered_null["citation_label"] = None
+    with pytest.raises(ValidationError):
+        LegalChunk(**tampered_null)
 
 
 def test_chunk_rejects_chunk_id_mismatch() -> None:

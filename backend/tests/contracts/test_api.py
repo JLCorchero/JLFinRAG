@@ -7,8 +7,10 @@ from pydantic import ValidationError
 
 from finrag.contracts import (
     HealthResponse,
+    LLMClaim,
     MetricCI,
     QueryRequest,
+    normalize_claim,
     render_answer,
     strict_json_schema,
 )
@@ -20,9 +22,11 @@ from .factories import make_health_response, make_query_request
 def test_public_exports_are_available() -> None:
     """Comprueba que las nuevas utilidades y modelos se exportan desde ``finrag.contracts``."""
     assert callable(render_answer)
+    assert callable(normalize_claim)
     assert callable(strict_json_schema)
     assert MetricCI(low=0.1, high=0.2).low == 0.1
     assert HealthResponse.__name__ == "HealthResponse"
+    assert LLMClaim.__name__ == "LLMClaim"
 
 
 def test_query_request_validation() -> None:
@@ -59,6 +63,29 @@ def test_health_response_validation() -> None:
 
     with pytest.raises(ValidationError):
         make_health_response(status="ok", qdrant_ok=False)
+
+    with pytest.raises(ValidationError):
+        make_health_response(status="ok", qdrant_ok=False, collection_points=None)
+
+    with pytest.raises(ValidationError):
+        make_health_response(status="ok", collection_points=0)
+
+    with pytest.raises(ValidationError):
+        make_health_response(status="ok", collection_points=None)
+
+    with pytest.raises(ValidationError):
+        make_health_response(status="ok", llm_active_provider=None)
+
+    with pytest.raises(ValidationError):
+        make_health_response(status="degraded", qdrant_ok=False, collection_points=0)
+
+    degraded_empty_qdrant = make_health_response(
+        status="degraded",
+        qdrant_ok=True,
+        collection_points=0,
+        llm_active_provider=None,
+    )
+    assert degraded_empty_qdrant.status == "degraded"
 
     with pytest.raises(ValidationError) as pts_exc:
         make_health_response(collection_points=-1)

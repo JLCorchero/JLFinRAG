@@ -1,6 +1,6 @@
 # ADR-003 — Citas verificadas, abstención en doble capa y evaluación con Dataset Dorado + Ablation
 
-- **Estado:** Aceptado (Fase 0, 2026-11-30) · revisado tras la auditoría de Gemini 4 Neon (P0-1, P0-2, P1-1, P1-4)
+- **Estado:** Aceptado (Fase 0, 2026-11-30) · revisado tras la auditoría y la re-auditoría de Gemini 4 Neon (P0-1, P0-2, P1-1, P1-4, P1-N2, P1-N5)
 - **Decisores:** Usuario (answer derivado, sin θ en v1, 80 casos, split calibration/test) · Opus 5.5
 - **Implementación:** Fases 3 (gate + verificador) y 4 (dataset + ablation)
 
@@ -41,20 +41,34 @@ obligatorias, abstención real ("No lo sé") en dos capas deterministas y métri
 - Los fragmentos van entre delimitadores con su `citation_id` y se tratan como datos. El LLM no tiene
   herramientas.
 - `temperature=0` y Structured Outputs con `strict_json_schema(LLMStructuredAnswer)`:
-  - esquema aplanado, con `answer` y `claims` obligatorios;
+  - esquema aplanado con solo `status` y `claims` (lista de `LLMClaim`), ambos obligatorios;
   - `abstained` implica `claims=[]`.
+- **Desviación de AGENTS.md §1.4 aprobada por el usuario (2026-11-30, re-auditoría):** el LLM **ya no
+  genera `answer`**. Como ese texto se descartaba (ver §3), generarlo solo consumía tokens de salida,
+  latencia y cuota gratuita. El campo `answer` sigue existiendo en `FinRAGResponse`, derivado de los
+  claims. El JSON del LLM pasa a ser `status` + `claims[{text, citation_ids}]`.
+- **Portabilidad (P1-N5):** `strict_json_schema(..., strip_validation_keywords=True)` elimina `pattern`,
+  `minLength`, `minItems`, etc. para los proveedores que los rechazan con HTTP 400. La validación completa
+  se hace siempre con Pydantic al recibir la respuesta. La Fase 3 elige el modo por proveedor con un
+  único flag, sin transformaciones a medida.
 
 ### 3. Abstención capa 2 — verificador post-LLM (determinista y estructural)
-**Cierre del canal paralelo (P0-1, decisión del usuario):** el campo `answer` que devuelve el LLM **se
-descarta**. El texto que llega a la UI se construye de forma determinista con
-`render_answer(claims_verificados)`. `FinRAGResponse` valida que `answer == render_answer(claims)`.
-Así, ni un `[C99]` inventado ni texto inyectado fuera de los claims pueden llegar al usuario.
+**Cierre del canal paralelo (P0-1 y P1-N2, decisiones del usuario):** el LLM no redacta texto libre
+fuera de los claims. El texto que llega a la UI se construye de forma determinista con
+`render_answer(claims_verificados)`, y `FinRAGResponse` valida que `answer == render_answer(claims)`.
+Cada `LLMClaim`, que es permisivo, pasa por `normalize_claim`:
+- se quitan del texto las marcas `[C#]` que ya están en sus `citation_ids`;
+- se eliminan los ids duplicados;
+- si queda una marca no listada (p. ej. `[C99]`), falla → `citation_verification_failed`.
+El `Claim` verificado no admite marcas en el texto ni ids duplicados. Así, ni una cita inventada ni
+texto inyectado pueden llegar al usuario.
 
 El verificador degrada a `abstained` si falla cualquiera de estas comprobaciones:
 1. El JSON no valida contra `LLMStructuredAnswer`. Tras 1 reintento → `provider_error`.
-2. Algún `citation_id` no existe en `RetrievalTrace.final` → `citation_verification_failed`.
-3. Alguna afirmación no tiene citas → `citation_verification_failed`.
-4. Las `Citation` resueltas no coinciden exactamente con el chunk recuperado (mismos `chunk_id`, texto,
+2. Algún claim no supera `normalize_claim` (marca `[C#]` no listada) → `citation_verification_failed`.
+3. Algún `citation_id` no existe en `RetrievalTrace.final` → `citation_verification_failed`.
+4. Alguna afirmación no tiene citas → `citation_verification_failed`.
+5. Las `Citation` resueltas no coinciden exactamente con el chunk recuperado (mismos `chunk_id`, texto,
    URL y etiqueta). El contrato lo impone.
 
 Si el LLM devuelve `status=abstained`, se respeta (`llm_declined`, con `verification=None`).
@@ -97,7 +111,11 @@ candidato para v2 si Faithfulness muestra afirmaciones citadas pero no respaldad
 
 ### 6. Ablation Study
 `dense` vs `hybrid` (RRF) vs `hybrid_rerank` (+ gate τ), sobre el mismo split `test`, con los mismos
-modelos y la caché del LLM activa. `EvalReport` queda versionado con `git_sha` y `dataset_version`, y
+modelos y la caché del LLM activa. **Corpus congelado (pregunta de desafío 2 de la re-auditoría):**
+`docs/corpus/manifest.lock.json` (versionado en Git) fija para cada documento la URL resuelta, el tipo
+(consolidado u original), la fecha de versión y el `sha256`. `EvalReport.dataset_version` incluye el hash
+del lock. Si una enmienda futura cambia un texto, `make ingest` falla por discrepancia de hash hasta que
+se actualice el lock a propósito y se revise el dataset dorado afectado. `EvalReport` queda versionado con `git_sha` y `dataset_version`, y
 `EvalCaseResult` guarda la categoría, el motivo de abstención y `max_rerank_score` para el análisis por
 capa. Comando único documentado en la Fase 4.
 

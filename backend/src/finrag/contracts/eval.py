@@ -13,6 +13,8 @@ from finrag.contracts.legal import NonEmptyStr, Norma, OptionalStr
 from finrag.contracts.retrieval import RetrievalMode
 
 Ratio = Annotated[float, Field(ge=0.0, le=1.0, allow_inf_nan=False)]
+CASE_ID_PATTERN = r"^[A-Z]{2,4}-\d{3}$"
+CaseId = Annotated[str, StringConstraints(pattern=CASE_ID_PATTERN)]
 GOLD_ARTICLE_ID_PATTERN = r"^[A-Z0-9_]+:[a-z0-9]+(?:-[a-z0-9]+)*$"
 GoldArticleId = Annotated[str, StringConstraints(pattern=GOLD_ARTICLE_ID_PATTERN)]
 
@@ -41,7 +43,7 @@ class EvalSplit(StrEnum):
 class EvalCase(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    case_id: Annotated[str, StringConstraints(pattern=r"^[A-Z]{2,4}-\d{3}$")]
+    case_id: CaseId
     question: Annotated[str, StringConstraints(min_length=5, strip_whitespace=True)]
     category: EvalCategory
     expected_behavior: ExpectedBehavior
@@ -100,13 +102,13 @@ class EvalCase(BaseModel):
 class EvalCaseResult(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    case_id: NonEmptyStr
+    case_id: CaseId
     category: EvalCategory
-    retrieved_article_ids: list[str]
+    retrieved_article_ids: list[GoldArticleId]
     abstained: bool
     abstention_reason: AbstentionReason | None = None
     correct_behavior: bool
-    cited_article_ids: list[str] = Field(default_factory=list)
+    cited_article_ids: list[GoldArticleId] = Field(default_factory=list)
     max_rerank_score: Ratio | None = None
     latency_ms: float = Field(ge=0, allow_inf_nan=False)
 
@@ -210,6 +212,8 @@ class EvalReport(BaseModel):
                 raise ValueError("los informes hybrid_rerank deben registrar tau")
             if self.reranker_model is None:
                 raise ValueError("los informes hybrid_rerank deben registrar reranker_model")
+        elif self.tau is not None or self.reranker_model is not None:
+            raise ValueError("los informes dense e hybrid no admiten tau ni reranker_model")
         if self.generation is not None and (
             self.generation.faithfulness is not None or self.generation.answer_relevancy is not None
         ):
@@ -217,6 +221,13 @@ class EvalReport(BaseModel):
                 raise ValueError(
                     "las métricas RAGAS (faithfulness/answer_relevancy) requieren judge_provider"
                 )
-            if self.judge_provider == self.generator_provider:
+            if self.judge_llm_model is None:
+                raise ValueError(
+                    "las métricas RAGAS (faithfulness/answer_relevancy) requieren judge_llm_model"
+                )
+            if (
+                self.generator_provider is not None
+                and self.judge_provider.casefold() == self.generator_provider.casefold()
+            ):
                 raise ValueError("judge_provider debe ser distinto de generator_provider")
         return self

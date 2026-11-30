@@ -9,12 +9,14 @@ from pydantic import ValidationError
 
 from finrag.contracts.eval import (
     AbstentionMetrics,
+    CaseId,
     EvalCaseResult,
     EvalCategory,
     EvalReport,
     EvalSplit,
     ExpectedBehavior,
     GenerationMetrics,
+    GoldArticleId,
     LatencyMetrics,
     MetricCI,
     RetrievalMetrics,
@@ -206,6 +208,19 @@ def test_eval_report_invariants() -> None:
 
     dense_report = make_eval_report(mode=RetrievalMode.DENSE, tau=None, reranker_model=None)
     assert dense_report.tau is None
+    hybrid_report = make_eval_report(mode=RetrievalMode.HYBRID, tau=None, reranker_model=None)
+    assert hybrid_report.reranker_model is None
+
+    # Regresión P2-N2: DENSE y HYBRID rechazan tau o reranker_model no nulos.
+    for mode_without_rerank in (RetrievalMode.DENSE, RetrievalMode.HYBRID):
+        with pytest.raises(ValidationError):
+            make_eval_report(mode=mode_without_rerank, tau=0.5, reranker_model=None)
+        with pytest.raises(ValidationError):
+            make_eval_report(
+                mode=mode_without_rerank,
+                tau=None,
+                reranker_model="BAAI/bge-reranker-v2-m3",
+            )
 
     # case_id duplicados en per_case.
     dup_case = EvalCaseResult(
@@ -221,14 +236,31 @@ def test_eval_report_invariants() -> None:
     with pytest.raises(ValidationError):
         make_eval_report(n_cases=2, per_case=[dup_case, dup_case])
 
-    # Métricas RAGAS requieren judge_provider distinto de generator_provider.
+    # Métricas RAGAS requieren judge_provider != generator_provider (case-insensitive) y modelo.
     with pytest.raises(ValidationError):
         make_eval_report(judge_provider=None)
 
     with pytest.raises(ValidationError):
+        make_eval_report(judge_llm_model=None)
+
+    with pytest.raises(ValidationError):
+        make_eval_report(
+            generation=GenerationMetrics(
+                faithfulness=None,
+                answer_relevancy=0.9,
+                citation_precision=1.0,
+                citation_recall=0.9,
+            ),
+            judge_llm_model=None,
+        )
+
+    with pytest.raises(ValidationError):
         make_eval_report(generator_provider="groq", judge_provider="groq")
 
-    # Sin faithfulness ni answer_relevancy no exige judge_provider.
+    with pytest.raises(ValidationError):
+        make_eval_report(generator_provider="Groq", judge_provider="groq")
+
+    # Sin faithfulness ni answer_relevancy no exige judge_provider ni judge_llm_model.
     no_ragas = make_eval_report(
         generation=GenerationMetrics(
             faithfulness=None,
@@ -237,8 +269,10 @@ def test_eval_report_invariants() -> None:
             citation_recall=0.9,
         ),
         judge_provider=None,
+        judge_llm_model=None,
     )
     assert no_ragas.judge_provider is None
+    assert no_ragas.judge_llm_model is None
 
     # Round-trip JSON completo.
     restored = EvalReport.model_validate_json(report.model_dump_json())
@@ -291,6 +325,40 @@ def test_eval_case_result_and_metric_ci_invariants() -> None:
             abstention_reason=AbstentionReason.LOW_RETRIEVAL_SCORE,
             correct_behavior=False,
             cited_article_ids=["DORA:art-19"],
+            latency_ms=55.0,
+        )
+
+    # Regresión P2-N2: case_id y article_ids en EvalCaseResult siguen CaseId y GoldArticleId.
+    assert CaseId is not None and GoldArticleId is not None
+    with pytest.raises(ValidationError) as bad_case_exc:
+        EvalCaseResult(
+            case_id="dora-1",
+            category=EvalCategory.LOOKUP,
+            retrieved_article_ids=["DORA:art-19"],
+            abstained=False,
+            correct_behavior=True,
+            latency_ms=55.0,
+        )
+    assert bad_case_exc.value.errors()[0]["loc"] == ("case_id",)
+
+    with pytest.raises(ValidationError):
+        EvalCaseResult(
+            case_id="DORA-001",
+            category=EvalCategory.LOOKUP,
+            retrieved_article_ids=["dora:art-19"],
+            abstained=False,
+            correct_behavior=True,
+            latency_ms=55.0,
+        )
+
+    with pytest.raises(ValidationError):
+        EvalCaseResult(
+            case_id="DORA-001",
+            category=EvalCategory.LOOKUP,
+            retrieved_article_ids=["DORA:art-19"],
+            abstained=False,
+            correct_behavior=True,
+            cited_article_ids=["DORA:art:19"],
             latency_ms=55.0,
         )
 

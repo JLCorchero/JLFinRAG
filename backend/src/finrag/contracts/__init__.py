@@ -21,8 +21,10 @@ from finrag.contracts.generation import (
     Citation,
     Claim,
     FinRAGResponse,
+    LLMClaim,
     LLMStructuredAnswer,
     VerificationResult,
+    normalize_claim,
     render_answer,
     strict_json_schema,
 )
@@ -51,6 +53,7 @@ __all__ = [
     "FinRAGResponse",
     "GenerationMetrics",
     "HealthResponse",
+    "LLMClaim",
     "LLMStructuredAnswer",
     "LatencyMetrics",
     "LegalChunk",
@@ -67,6 +70,7 @@ __all__ = [
     "StageLatencies",
     "UnitType",
     "VerificationResult",
+    "normalize_claim",
     "render_answer",
     "strict_json_schema",
 ]

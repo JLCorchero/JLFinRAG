@@ -3,7 +3,7 @@
 - **Fecha:** 2026-11-30
 - **Orquestador:** Opus 5.5 · **Implementadores:** Gemini 4 Hydrogen (T0.2), Haiku 5.5 (T0.1, T0.1b)
 - **Run Orca:** `run_c0b2d86477dc`
-- **Estado:** 1.ª auditoría BLOQUEADO (3 P0, 6 P1, 3 P2) → hallazgos resueltos (§9) → **listo para re-auditoría**
+- **Estado:** 1.ª auditoría `BLOQUEADO` → corregida (§9) → re-auditoría `APROBADO CON CONDICIONES` (0 P0) → condiciones integradas (§10) → **Fase 0 CERRADA**
 
 ## 1. Decisiones
 
@@ -73,9 +73,11 @@ Todos usan `frozen=True` y `extra="forbid"`.
 | :--- | :--- |
 | `LegalDocument` | doc_id CELEX ⇔ `eurlex_html`; doc_id BOE ⇔ `boe_xml` |
 | `LegalChunk` | `chunk_id = {doc_id}:{unit_id}:{sub}` determinista; `article_id = {norma}:{unit_id}`; `content_hash = sha256(text)`; `sub_chunk_index < total`; `articulo` obligatorio en artículos y normas; textos opcionales no vacíos; `citation_label` → `DORA · Art. 19.4` |
-| `RetrievedChunk` | puntuación densa o dispersa obligatoria; `rerank_score ∈ [0,1]`; `citation_id` con formato `C\d{1,2}` |
+| `RetrievedChunk` | puntuación densa o dispersa obligatoria; `rerank_score ∈ [0,1]`; `citation_id` con formato `C[1-9]\d?` (C1–C99) |
 | `RetrievalTrace` | `len(final) ≤ top_k_final`; `citation_id` únicos; en `hybrid_rerank` se exigen τ y el reranker, y `gate_passed ⇔ max_rerank_score ≥ τ` |
-| `Claim` / `LLMStructuredAnswer` | toda afirmación tiene ≥ 1 cita; `answered` ⇒ ≥ 1 afirmación; JSON Schema estricto |
+| `LLMClaim` / `LLMStructuredAnswer` | salida del LLM: solo `status` + `claims` (sin `answer`); ≥ 1 cita por afirmación; `abstained` ⇒ sin claims; esquema estricto aplanado |
+| `Claim` (verificado) | sin marcas `[C#]` en el texto y sin ids duplicados; se obtiene con `normalize_claim` |
+| `QueryRequest` / `HealthResponse` | consulta ≤ 2000 caracteres; `ok` ⇒ Qdrant con puntos y proveedor LLM activo |
 | `VerificationResult` | `passed ⇔ sin errores` |
 | `FinRAGResponse` | `answered` ⇒ gate superado + verificación superada + citas ⊆ resueltas ⊆ recuperadas. `abstained` ⇒ lleva motivo y no lleva claims ni citas. En capa 1 `verification=None` (no se llama al LLM); en capa 2 la verificación consta como fallida |
 | `EvalCase` | si espera respuesta ⇒ lleva gold y respuesta de referencia. Si espera abstención ⇒ sin gold. `out_of_corpus` ⇒ abstención. `multi_norma` ⇒ ≥ 2 normas. Lleva `split` |
@@ -107,6 +109,7 @@ backend/src/finrag/contracts/retrieval.py       94      0   100%
 TOTAL                                          558      0   100%
 126 passed in 1.63s
 ```
+Tras la re-auditoría (§10): **128 passed, 619/619 sentencias (100 %)**, ruff limpio.
 Los tests no usan red e incluyen un test de regresión por cada reproducción empírica del auditor.
 Además, el Orquestador reprodujo a mano los ataques de P0-1 (`[C99]` inyectado en `answer`) y P0-2
 (`max_rerank_score` falsificado): ambos se rechazan.
@@ -145,3 +148,26 @@ Plan detallado: `docs/phases/FASE_1_PLAN_TICKETS.md` (7 tickets, Hydrogen y Haik
 2. *¿Gate en multi-norma y latencia?* En el ablation se compara `max` frente a la media del top-2 (ADR-003 §1).
    Latencia: lotes de 512 tokens → ONNX INT8 → `top_k_candidates=10` si no cae el Recall@5; objetivo P95 ≤ 8 s.
 3. *¿Compensa θ?* No en v1 (decisión del usuario): capa 2 estructural + RAGAS Faithfulness offline; NLI ligero en v2.
+
+## 10. Re-auditoría (Gemini 4 Neon: APROBADO CON CONDICIONES, 0 P0) y condiciones integradas
+Estado de los hallazgos originales: P0-1 y P0-3 resueltos; P0-2 parcial (caso límite → P1-N1); los 6 P1 y
+los 3 P2 resueltos.
+
+| ID | Resolución | Evidencia |
+| :--- | :--- | :--- |
+| P1-N1 | `final=[]` en `hybrid_rerank` ⇒ `max_rerank_score=None` (el gate no puede pasar sin chunks) | `test_retrieval.py` |
+| P1-N2 | `LLMClaim` permisivo → `normalize_claim` → `Claim` verificado sin marcas `[C#]` ni ids duplicados; una marca no listada ⇒ `citation_verification_failed` | `test_generation.py` |
+| P1-N3 | `embedding_text` incluye siempre "Anexo III" y similares; numerales romanos en mayúsculas en `citation_label` | `test_legal.py` |
+| P1-N4 | T1.1: resolución del consolidado vía `legal-content/ES/ALL/?uri=CELEX:{doc_id}` con fallback registrado; manifest con `tipo="consolidado"` también para el BOE consolidado; **lockfile** `docs/corpus/manifest.lock.json` | `FASE_1_PLAN_TICKETS.md` |
+| P1-N5 | `HealthResponse` coherente (`ok` ⇒ puntos > 0 y LLM activo); `strict_json_schema(strip_validation_keywords=True)` | `test_api.py`, `test_generation.py` |
+| P2-N1 | `"citation_label": null` rechazado (centinela) | `test_legal.py` |
+| P2-N2 | Guarda juez ≠ generador sin distinguir mayúsculas; `judge_llm_model` obligatorio con RAGAS; sin τ en `dense`/`hybrid`; alias `CaseId`/`GoldArticleId` | `test_eval.py` |
+| P2-N3 | ADR-002, este entregable y el plan de la Fase 1 alineados con el código | — |
+
+**Respuestas a las preguntas de desafío de la re-auditoría:**
+1. *¿Tokens del `answer` descartado?* **Decisión del usuario:** se quita `answer` del esquema del LLM
+   (desviación de AGENTS.md §1.4 recogida en ADR-003 §2). El LLM devuelve solo `status` + `claims`.
+2. *¿Reproducibilidad de los textos consolidados?* Lockfile `docs/corpus/manifest.lock.json` con sha256,
+   versionado en Git; la ingesta falla si un texto cambia, hasta revisarlo a propósito (ADR-003 §6, T1.1).
+3. *¿`strict_json_schema` ante proveedores estrictos?* Un único flag, `strip_validation_keywords`, por
+   proveedor, más validación Pydantic completa al recibir la respuesta. Sin transformaciones a medida.

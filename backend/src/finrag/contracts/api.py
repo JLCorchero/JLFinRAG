@@ -36,6 +36,13 @@ class HealthResponse(BaseModel):
 
     @model_validator(mode="after")
     def _check_status_vs_qdrant(self) -> Self:
-        if self.status == "ok" and not self.qdrant_ok:
-            raise ValueError("status='ok' requiere qdrant_ok=True")
+        if not self.qdrant_ok and self.collection_points is not None:
+            raise ValueError("si qdrant_ok es False, collection_points debe ser None")
+        if self.status == "ok":
+            if not self.qdrant_ok:
+                raise ValueError("status='ok' requiere qdrant_ok=True")
+            if self.collection_points is None or self.collection_points <= 0:
+                raise ValueError("status='ok' requiere collection_points > 0")
+            if self.llm_active_provider is None:
+                raise ValueError("status='ok' requiere llm_active_provider activo")
         return self
