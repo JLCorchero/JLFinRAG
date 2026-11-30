@@ -50,3 +50,13 @@ def test_catalog_source_urls_match_identifiers_and_spanish_edition() -> None:
             assert "/ES/" in source_url
         elif doc.source_format is SourceFormat.BOE_XML:
             assert doc.doc_id in source_url
+
+
+def test_catalog_fecha_aplicacion_not_before_publication_date() -> None:
+    """Comprueba que ``fecha_aplicacion >= publication_date`` en cada documento del catálogo."""
+    docs = _load_catalog_documents()
+    for doc in docs:
+        assert doc.fecha_aplicacion >= doc.publication_date, (
+            f"{doc.norma.value}: fecha_aplicacion ({doc.fecha_aplicacion}) "
+            f"< publication_date ({doc.publication_date})"
+        )

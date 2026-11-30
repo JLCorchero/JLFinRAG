@@ -37,8 +37,111 @@ def test_valid_chunk_builds_and_citation_labels() -> None:
         unit_id="cons-12",
         articulo=None,
         apartado=None,
+        heading=None,
     )
-    assert recital_chunk.citation_label == "DORA · Cdo. cons-12"
+    assert recital_chunk.citation_label == "DORA · Cdo. 12"
+
+    annex_chunk = make_chunk(
+        unit_type=UnitType.ANEXO,
+        unit_id="anx-i",
+        articulo=None,
+        apartado=None,
+        heading="Anexo técnico",
+    )
+    assert annex_chunk.citation_label == "DORA · Anexo i"
+
+    # ``citation_label`` es @computed_field: aparece en model_dump() y esquema de serialización.
+    dumped = recital_chunk.model_dump()
+    assert dumped["citation_label"] == "DORA · Cdo. 12"
+    ser_schema = LegalChunk.model_json_schema(mode="serialization")
+    assert "citation_label" in ser_schema["properties"]
+
+
+def test_chunk_embedding_text_and_hash_text() -> None:
+    """Comprueba ``embedding_text`` (no serializado ni hasheado) y ``hash_text`` con strip."""
+    chunk = make_chunk()
+    expected_header = (
+        "DORA · Título III · Capítulo III · Art. 19 · "
+        "Notificación de incidentes graves relacionados con las TIC"
+    )
+    assert chunk.embedding_text == f"{expected_header}\n\n{chunk.text}"
+    assert "embedding_text" not in chunk.model_dump()
+    assert chunk.content_hash == LegalChunk.hash_text(f"  {chunk.text}\n")
+    assert chunk.content_hash != LegalChunk.hash_text(chunk.embedding_text)
+
+    minimal = make_chunk(
+        unit_type=UnitType.CONSIDERANDO,
+        unit_id="cons-12",
+        titulo=None,
+        capitulo=None,
+        seccion=None,
+        articulo=None,
+        apartado=None,
+        heading=None,
+    )
+    assert minimal.embedding_text == f"DORA\n\n{minimal.text}"
+
+
+@pytest.mark.parametrize(
+    "bad_unit_id",
+    ["art:19", "art 19", "Art-19", "-art-19", "art--19", ""],
+    ids=[
+        "con_dos_puntos",
+        "con_espacio",
+        "con_mayuscula",
+        "guion_inicial",
+        "doble_guion",
+        "vacio",
+    ],
+)
+def test_chunk_rejects_invalid_unit_id(bad_unit_id: str) -> None:
+    """Rechaza ``unit_id`` que no cumple ``^[a-z0-9]+(?:-[a-z0-9]+)*$``."""
+    with pytest.raises(ValidationError) as exc_info:
+        make_chunk(unit_id=bad_unit_id)
+    assert exc_info.value.errors()[0]["loc"] == ("unit_id",)
+
+
+@pytest.mark.parametrize(
+    "bad_unit_type",
+    [UnitType.CONSIDERANDO, UnitType.ANEXO, UnitType.DISPOSICION],
+    ids=["considerando", "anexo", "disposicion"],
+)
+def test_legal_document_unit_type_only_allows_articulo_or_norma(bad_unit_type: UnitType) -> None:
+    """Rechaza tipos de unidad no vinculantes en ``LegalDocument.unit_type``."""
+    with pytest.raises(ValidationError) as exc_info:
+        make_document(unit_type=bad_unit_type)
+    assert exc_info.value.errors()[0]["loc"] == ("unit_type",)
+
+
+def test_legal_document_requires_fecha_aplicacion_and_defaults() -> None:
+    """Valida ``fecha_aplicacion`` obligatorio y el valor por defecto de ``prefer_consolidated``."""
+    doc = make_document()
+    assert doc.prefer_consolidated is False
+    assert doc.fecha_aplicacion == date(2025, 1, 17)
+
+    raw = doc.model_dump()
+    del raw["fecha_aplicacion"]
+    with pytest.raises(ValidationError) as exc_info:
+        LegalDocument(**raw)
+    assert exc_info.value.errors()[0]["loc"] == ("fecha_aplicacion",)
+
+
+def test_legal_chunk_json_round_trip() -> None:
+    """Verifica el round-trip JSON directo de ``LegalChunk`` y validación de ``citation_label``."""
+    chunk = make_chunk()
+    restored = LegalChunk.model_validate_json(chunk.model_dump_json())
+    assert restored == chunk
+
+    # Un diccionario sin ``citation_label`` sigue validando correctamente.
+    without_label = chunk.model_dump(exclude={"citation_label"})
+    assert "citation_label" not in without_label
+    assert LegalChunk(**without_label) == chunk
+
+    # Un dump con ``citation_label`` manipulado se rechaza.
+    tampered = chunk.model_dump()
+    tampered["citation_label"] = "DORA · Art. 99"
+    with pytest.raises(ValidationError):
+        LegalChunk(**tampered)
 
 
 def test_chunk_rejects_chunk_id_mismatch() -> None:

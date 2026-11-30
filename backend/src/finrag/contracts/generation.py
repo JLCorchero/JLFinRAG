@@ -7,11 +7,13 @@ Dos modelos a propósito:
 
 from __future__ import annotations
 
+import copy
 from enum import StrEnum
-from typing import Annotated, Self
+from typing import Any, Self
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 
+from finrag.contracts.legal import NonEmptyStr, OptionalStr
 from finrag.contracts.retrieval import CitationId, RetrievalTrace
 
 ABSTENTION_MESSAGE = (
@@ -37,8 +39,57 @@ class Claim(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    text: Annotated[str, StringConstraints(min_length=1, strip_whitespace=True)]
+    text: NonEmptyStr
     citation_ids: list[CitationId] = Field(min_length=1)
+
+
+def render_answer(claims: list[Claim]) -> str:
+    """Construye de forma determinista el texto de respuesta a partir de las afirmaciones."""
+    return "\n".join(
+        f"{claim.text} " + "".join(f"[{cid}]" for cid in claim.citation_ids) for claim in claims
+    )
+
+
+def _inline_schema_node(
+    node: Any,
+    defs: dict[str, Any],
+    resolving: frozenset[str],
+) -> Any:
+    """Resuelve referencias ``$ref`` y normaliza restricciones de objeto recursivamente."""
+    if isinstance(node, list):
+        return [_inline_schema_node(item, defs, resolving) for item in node]
+    if not isinstance(node, dict):
+        return node
+
+    if "$ref" in node:
+        ref = node["$ref"]
+        ref_name = ref.removeprefix("#/$defs/")
+        if ref_name in resolving:
+            raise ValueError(f"Referencia circular en JSON Schema para '{ref_name}'")
+        target = copy.deepcopy(defs[ref_name])
+        siblings = {k: v for k, v in node.items() if k != "$ref"}
+        merged = {**target, **siblings}
+        return _inline_schema_node(merged, defs, resolving | {ref_name})
+
+    resolved: dict[str, Any] = {
+        key: _inline_schema_node(value, defs, resolving) for key, value in node.items()
+    }
+    if resolved.get("type") == "object":
+        if "properties" in resolved:
+            resolved["additionalProperties"] = False
+            resolved["required"] = list(resolved["properties"].keys())
+        else:
+            resolved.setdefault("additionalProperties", False)
+            resolved.setdefault("required", [])
+    return resolved
+
+
+def strict_json_schema(model: type[BaseModel]) -> dict[str, Any]:
+    """Genera un JSON Schema aplanado (sin ``$defs``/``$ref``) y estricto para LLMs."""
+    raw_schema = copy.deepcopy(model.model_json_schema())
+    defs = raw_schema.pop("$defs", {})
+    flattened: dict[str, Any] = _inline_schema_node(raw_schema, defs, frozenset())
+    return flattened
 
 
 class LLMStructuredAnswer(BaseModel):
@@ -47,13 +98,15 @@ class LLMStructuredAnswer(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     status: AnswerStatus
-    answer: str
-    claims: list[Claim] = Field(default_factory=list)
+    answer: NonEmptyStr
+    claims: list[Claim]
 
     @model_validator(mode="after")
     def _check(self) -> Self:
         if self.status is AnswerStatus.ANSWERED and not self.claims:
             raise ValueError("una respuesta contestada necesita al menos una afirmación")
+        if self.status is AnswerStatus.ABSTAINED and self.claims:
+            raise ValueError("una abstención no puede incluir afirmaciones")
         return self
 
 
@@ -63,9 +116,9 @@ class Citation(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     citation_id: CitationId
-    chunk_id: str
-    label: str = Field(description="p. ej. 'DORA · Art. 19.4'")
-    text: str = Field(description="Texto literal del fragmento.")
+    chunk_id: NonEmptyStr
+    label: NonEmptyStr = Field(description="p. ej. 'DORA · Art. 19.4'")
+    text: NonEmptyStr = Field(description="Texto literal del fragmento.")
     url_oficial: HttpUrl
 
 
@@ -93,10 +146,10 @@ class FinRAGResponse(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    request_id: str
-    query: str
+    request_id: NonEmptyStr
+    query: NonEmptyStr
     status: AnswerStatus
-    answer: str
+    answer: NonEmptyStr
     claims: list[Claim] = Field(default_factory=list)
     citations: list[Citation] = Field(default_factory=list)
     abstention_reason: AbstentionReason | None = None
@@ -104,12 +157,15 @@ class FinRAGResponse(BaseModel):
     verification: VerificationResult | None = Field(
         default=None, description="None si nunca se llamó al LLM (abstención de capa 1)."
     )
-    llm_provider: str | None = None
-    llm_model: str | None = None
-    latency_ms: float = Field(ge=0)
+    llm_provider: OptionalStr = None
+    llm_model: OptionalStr = None
+    latency_ms: float = Field(ge=0, allow_inf_nan=False)
 
     @model_validator(mode="after")
     def _check_invariants(self) -> Self:
+        if self.query != self.retrieval_trace.query:
+            raise ValueError("query debe coincidir exactamente con retrieval_trace.query")
+
         if self.status is AnswerStatus.ANSWERED:
             if self.abstention_reason is not None:
                 raise ValueError("una respuesta contestada no puede tener abstention_reason")
@@ -119,26 +175,73 @@ class FinRAGResponse(BaseModel):
                 raise ValueError("una respuesta contestada requiere verificación superada")
             if not self.retrieval_trace.gate_passed:
                 raise ValueError("no se puede contestar si el gate de recuperación no se superó")
+            if self.llm_provider is None or self.llm_model is None:
+                raise ValueError("una respuesta contestada requiere llm_provider y llm_model")
+
+            citation_ids = [c.citation_id for c in self.citations]
+            if len(citation_ids) != len(set(citation_ids)):
+                raise ValueError("los citation_id en citations deben ser únicos")
+
             cited = {cid for claim in self.claims for cid in claim.citation_ids}
-            resolved = {c.citation_id for c in self.citations}
-            retrieved = set(self.retrieval_trace.by_citation_id())
+            resolved = set(citation_ids)
+            retrieved_map = self.retrieval_trace.by_citation_id()
+            retrieved = set(retrieved_map)
             if not cited <= resolved:
                 raise ValueError(f"citation_ids sin resolver: {sorted(cited - resolved)}")
             if not resolved <= retrieved:
                 missing = sorted(resolved - retrieved)
                 raise ValueError(f"citas que no están entre los fragmentos recuperados: {missing}")
+
+            for citation in self.citations:
+                chunk = retrieved_map[citation.citation_id].chunk
+                if (
+                    citation.chunk_id != chunk.chunk_id
+                    or citation.text != chunk.text
+                    or citation.url_oficial != chunk.url_oficial
+                    or citation.label != chunk.citation_label
+                ):
+                    raise ValueError(
+                        f"la cita '{citation.citation_id}' no coincide con el fragmento recuperado"
+                    )
+
+            if self.answer != render_answer(self.claims):
+                raise ValueError("answer debe coincidir exactamente con render_answer(claims)")
         else:
             if self.abstention_reason is None:
                 raise ValueError("una abstención necesita abstention_reason")
             if self.claims or self.citations:
                 raise ValueError("una abstención no puede llevar afirmaciones ni citas")
-            if (
-                self.abstention_reason is AbstentionReason.LOW_RETRIEVAL_SCORE
-                and self.verification is not None
-            ):
-                raise ValueError("la abstención de capa 1 no llama al LLM (verification=None)")
-            if self.abstention_reason is AbstentionReason.CITATION_VERIFICATION_FAILED and (
-                self.verification is None or self.verification.passed
-            ):
-                raise ValueError("citation_verification_failed requiere una verificación fallida")
+            if self.answer != ABSTENTION_MESSAGE:
+                raise ValueError("una abstención debe usar ABSTENTION_MESSAGE como answer")
+
+            if self.abstention_reason is AbstentionReason.LOW_RETRIEVAL_SCORE:
+                if self.retrieval_trace.gate_passed:
+                    raise ValueError(
+                        "la abstención de capa 1 requiere retrieval_trace.gate_passed=False"
+                    )
+                if self.verification is not None:
+                    raise ValueError("la abstención de capa 1 no llama al LLM (verification=None)")
+                if self.llm_provider is not None or self.llm_model is not None:
+                    raise ValueError(
+                        "la abstención de capa 1 no debe informar llm_provider ni llm_model"
+                    )
+            else:
+                if not self.retrieval_trace.gate_passed:
+                    raise ValueError(
+                        "las abstenciones posteriores al gate requieren gate_passed=True"
+                    )
+                if self.abstention_reason in (
+                    AbstentionReason.LLM_DECLINED,
+                    AbstentionReason.PROVIDER_ERROR,
+                ):
+                    if self.verification is not None:
+                        raise ValueError(
+                            f"{self.abstention_reason.value} requiere verification=None"
+                        )
+                elif self.abstention_reason is AbstentionReason.CITATION_VERIFICATION_FAILED and (
+                    self.verification is None or self.verification.passed
+                ):
+                    raise ValueError(
+                        "citation_verification_failed requiere una verificación fallida"
+                    )
         return self

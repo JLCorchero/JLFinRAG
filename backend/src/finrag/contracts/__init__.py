@@ -1,5 +1,6 @@
 """Contratos de datos públicos (Pydantic v2) compartidos por backend, eval y el esquema OpenAPI."""
 
+from finrag.contracts.api import HealthResponse, QueryRequest
 from finrag.contracts.eval import (
     AbstentionMetrics,
     EvalCase,
@@ -10,6 +11,7 @@ from finrag.contracts.eval import (
     ExpectedBehavior,
     GenerationMetrics,
     LatencyMetrics,
+    MetricCI,
     RetrievalMetrics,
 )
 from finrag.contracts.generation import (
@@ -21,6 +23,8 @@ from finrag.contracts.generation import (
     FinRAGResponse,
     LLMStructuredAnswer,
     VerificationResult,
+    render_answer,
+    strict_json_schema,
 )
 from finrag.contracts.legal import LegalChunk, LegalDocument, Norma, SourceFormat, UnitType
 from finrag.contracts.retrieval import (
@@ -46,12 +50,15 @@ __all__ = [
     "ExpectedBehavior",
     "FinRAGResponse",
     "GenerationMetrics",
+    "HealthResponse",
     "LLMStructuredAnswer",
     "LatencyMetrics",
     "LegalChunk",
     "LegalDocument",
+    "MetricCI",
     "Norma",
     "QueryFilters",
+    "QueryRequest",
     "RetrievalMetrics",
     "RetrievalMode",
     "RetrievalTrace",
@@ -60,4 +67,6 @@ __all__ = [
     "StageLatencies",
     "UnitType",
     "VerificationResult",
+    "render_answer",
+    "strict_json_schema",
 ]

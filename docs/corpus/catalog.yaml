@@ -1,15 +1,34 @@
-# FinRAG — Official corpus catalogue (10 documents). Validated by finrag.contracts.LegalDocument.
-# Language: Spanish official versions (decision 2026-11-30, see ADR-001).
-# Verification status (2026-11-30):
-#   - CELEX numbers follow the official pattern 3YYYYRNNNN; 32025R0305 confirmed on EUR-Lex.
-#     The rest are derived from the ELI and must be re-confirmed by ticket T1.1 (HTTP 200 + title match).
-#   - BOE-A-2017-14334 (Circular 4/2017) and BOE-A-2026-22720 (Circular 1/2026) confirmed on boe.es.
-#   - BOE-A-2016-1238 (Circular 2/2016) inferred from the BOE consolidated-text PDF; T1.1 must confirm.
-# Parsing strategy:
-#   - eurlex_html: EUR-Lex HTML (legal-content/ES/TXT/HTML). Articles are <div class="eli-subdivision"
-#     id="art_N">; chapters/sections via id="cpt_*"/"sct_*"; recitals id="rct_N"; annexes id="anx_*".
-#   - boe_xml: BOE open-data consolidated text API (XML <bloque> elements, tipo="precepto" for each
-#     "Norma"); falls back to diario_boe/xml.php?id=... when no consolidated version exists yet.
+# FinRAG — Catálogo oficial del corpus (10 documentos). Se valida con finrag.contracts.LegalDocument.
+# Idioma: versiones oficiales en español (decisión del usuario, 2026-11-30; ver ADR-001).
+#
+# Campos de vigencia (hallazgo P0-3 de la auditoría):
+#   - publication_date: fecha de publicación en el DOUE/BOE.
+#   - fecha_aplicacion: fecha de aplicación general de la norma (≠ publicación; p. ej. DORA se publicó el
+#     2022-12-27 y se aplica desde el 2025-01-17). Regla para LegalChunk.fecha_vigencia:
+#       * texto consolidado (EUR-Lex o BOE): fecha de la versión consolidada vigente que se indexa;
+#       * texto original (DOUE o diario del BOE): fecha_aplicacion.
+#   - Las fechas marcadas con "verificar en T1.1" se confirman contra la disposición final del texto descargado.
+#   - prefer_consolidated: true ⇒ T1.1 intenta primero la última versión consolidada vigente (EUR-Lex CELEX
+#     sector 0, "0YYYYRNNNN-AAAAMMDD", o la API de legislación consolidada del BOE) y, si no existe, usa source_url.
+#     El doc_id canónico sigue siendo el CELEX del acto (sector 3) o el BOE-A original; la versión resuelta se
+#     registra en data/raw/manifest.json (decisión del usuario: "consolidado si existe").
+#
+# Estado de verificación de identificadores (2026-11-30):
+#   - Confirmados en la fuente oficial: 32025R0305, BOE-A-2017-14334, BOE-A-2026-22720.
+#   - CELEX derivados del ELI (patrón determinista): 32024R1689, 32022R2554, 32023R1114, 32024R1772/1773/1774.
+#   - BOE-A-2016-1238 (Circular 2/2016): INFERIDO a partir del PDF consolidado del BOE — riesgo alto.
+#   T1.1 debe validar título + número de norma + órgano emisor de cada documento descargado.
+#
+# Estrategia de parsing:
+#   - eurlex_html: HTML de EUR-Lex. Hay DOS marcados: el anterior a octubre de 2023 (DORA, MiCA) y el XHTML
+#     "eli-subdivision" posterior (AI Act, RTS 2024-2025), donde los artículos son <div id="art_N">, los
+#     capítulos/secciones "cpt_*"/"sct_*", los considerandos "rct_N" y los anexos "anx_*". El parser (T1.2) soporta ambos.
+#   - boe_xml: DOS esquemas.
+#       * Consolidado (API /datosabiertos/api/legislacion-consolidada/..., cabecera Accept: application/xml):
+#         <response><data><texto><bloque tipo="precepto"> con varios <version> históricos por bloque. Se indexa
+#         SOLO la última <version> vigente y se excluyen los bloques derogados o con vigencia agotada.
+#       * Diario (diario_boe/xml.php?id=...): <documento><texto><p class="..."> sin <bloque>; las Normas se
+#         detectan por párrafos de encabezado ("Norma 1.ª ...").
 
 documents:
   - norma: AI_ACT
@@ -18,10 +37,12 @@ documents:
     title: Reglamento (UE) 2024/1689 por el que se establecen normas armonizadas en materia de inteligencia artificial
     issuer: Parlamento Europeo y Consejo de la UE
     publication_date: 2024-07-12
+    fecha_aplicacion: 2026-08-02  # aplicación general (art. 113); hay obligaciones escalonadas en 2025 y 2027
     url_oficial: https://eur-lex.europa.eu/eli/reg/2024/1689/oj/spa
     source_url: https://eur-lex.europa.eu/legal-content/ES/TXT/HTML/?uri=CELEX:32024R1689
     source_format: eurlex_html
     unit_type: articulo
+    prefer_consolidated: true
 
   - norma: DORA
     doc_id: 32022R2554
@@ -29,10 +50,12 @@ documents:
     title: Reglamento (UE) 2022/2554 sobre la resiliencia operativa digital del sector financiero
     issuer: Parlamento Europeo y Consejo de la UE
     publication_date: 2022-12-27
+    fecha_aplicacion: 2025-01-17
     url_oficial: https://eur-lex.europa.eu/eli/reg/2022/2554/oj/spa
     source_url: https://eur-lex.europa.eu/legal-content/ES/TXT/HTML/?uri=CELEX:32022R2554
     source_format: eurlex_html
     unit_type: articulo
+    prefer_consolidated: true
 
   - norma: MICA
     doc_id: 32023R1114
@@ -40,10 +63,12 @@ documents:
     title: Reglamento (UE) 2023/1114 relativo a los mercados de criptoactivos
     issuer: Parlamento Europeo y Consejo de la UE
     publication_date: 2023-06-09
+    fecha_aplicacion: 2024-12-30  # los títulos III y IV se aplican desde el 2024-06-30
     url_oficial: https://eur-lex.europa.eu/eli/reg/2023/1114/oj/spa
     source_url: https://eur-lex.europa.eu/legal-content/ES/TXT/HTML/?uri=CELEX:32023R1114
     source_format: eurlex_html
     unit_type: articulo
+    prefer_consolidated: true
 
   - norma: DORA_RTS_ICT_RISK
     doc_id: 32024R1774
@@ -51,10 +76,12 @@ documents:
     title: Reglamento Delegado (UE) 2024/1774 — herramientas, métodos, procesos y políticas de gestión del riesgo TIC y marco simplificado
     issuer: Comisión Europea
     publication_date: 2024-06-25
+    fecha_aplicacion: 2025-01-17  # verificar en T1.1 (alineada con la aplicación de DORA)
     url_oficial: https://eur-lex.europa.eu/eli/reg_del/2024/1774/oj/spa
     source_url: https://eur-lex.europa.eu/legal-content/ES/TXT/HTML/?uri=CELEX:32024R1774
     source_format: eurlex_html
     unit_type: articulo
+    prefer_consolidated: true
 
   - norma: DORA_RTS_INCIDENTS
     doc_id: 32024R1772
@@ -62,10 +89,12 @@ documents:
     title: Reglamento Delegado (UE) 2024/1772 — criterios de clasificación de incidentes TIC y ciberamenazas
     issuer: Comisión Europea
     publication_date: 2024-06-25
+    fecha_aplicacion: 2025-01-17  # verificar en T1.1
     url_oficial: https://eur-lex.europa.eu/eli/reg_del/2024/1772/oj/spa
     source_url: https://eur-lex.europa.eu/legal-content/ES/TXT/HTML/?uri=CELEX:32024R1772
     source_format: eurlex_html
     unit_type: articulo
+    prefer_consolidated: true
 
   - norma: DORA_RTS_ICT_CONTRACTS
     doc_id: 32024R1773
@@ -73,10 +102,12 @@ documents:
     title: Reglamento Delegado (UE) 2024/1773 — política sobre acuerdos contractuales de servicios TIC que soportan funciones esenciales o importantes
     issuer: Comisión Europea
     publication_date: 2024-06-25
+    fecha_aplicacion: 2025-01-17  # verificar en T1.1
     url_oficial: https://eur-lex.europa.eu/eli/reg_del/2024/1773/oj/spa
     source_url: https://eur-lex.europa.eu/legal-content/ES/TXT/HTML/?uri=CELEX:32024R1773
     source_format: eurlex_html
     unit_type: articulo
+    prefer_consolidated: true
 
   - norma: MICA_RTS_CASP_AUTH
     doc_id: 32025R0305
@@ -84,10 +115,12 @@ documents:
     title: Reglamento Delegado (UE) 2025/305 — información de la solicitud de autorización de proveedores de servicios de criptoactivos
     issuer: Comisión Europea
     publication_date: 2025-03-31
+    fecha_aplicacion: 2025-04-20  # entrada en vigor a los 20 días de su publicación
     url_oficial: https://eur-lex.europa.eu/eli/reg_del/2025/305/oj/spa
     source_url: https://eur-lex.europa.eu/legal-content/ES/TXT/HTML/?uri=CELEX:32025R0305
     source_format: eurlex_html
     unit_type: articulo
+    prefer_consolidated: true
 
   - norma: BDE_CIRCULAR_2_2016
     doc_id: BOE-A-2016-1238
@@ -95,10 +128,12 @@ documents:
     title: Circular 2/2016, de 2 de febrero, del Banco de España, a las entidades de crédito, sobre supervisión y solvencia
     issuer: Banco de España
     publication_date: 2016-02-09
+    fecha_aplicacion: 2016-02-10  # verificar en T1.1 (disposición final)
     url_oficial: https://www.boe.es/buscar/act.php?id=BOE-A-2016-1238
     source_url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2016-1238/texto
     source_format: boe_xml
     unit_type: norma
+    prefer_consolidated: false  # source_url ya es la versión consolidada
 
   - norma: BDE_CIRCULAR_4_2017
     doc_id: BOE-A-2017-14334
@@ -106,11 +141,13 @@ documents:
     title: Circular 4/2017, de 27 de noviembre, del Banco de España, sobre normas de información financiera pública y reservada y modelos de estados financieros
     issuer: Banco de España
     publication_date: 2017-12-06
+    fecha_aplicacion: 2018-01-01
     url_oficial: https://www.boe.es/buscar/act.php?id=BOE-A-2017-14334
     source_url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2017-14334/texto
     source_format: boe_xml
     unit_type: norma
-    # Scope note: index only the "Normas" body; annex templates/tables are excluded (ADR-001).
+    prefer_consolidated: false  # source_url ya es la versión consolidada
+    # Alcance: solo se indexa el cuerpo de Normas; se excluyen los anexos y plantillas (ADR-001).
 
   - norma: BDE_CIRCULAR_1_2026
     doc_id: BOE-A-2026-22720
@@ -118,7 +155,9 @@ documents:
     title: Circular 1/2026, de 21 de octubre, del Banco de España, sobre la Central de Información de Riesgos
     issuer: Banco de España
     publication_date: 2026-10-30
+    fecha_aplicacion: 2026-10-31  # PROVISIONAL: verificar en T1.1 (disposición final)
     url_oficial: https://www.boe.es/buscar/doc.php?id=BOE-A-2026-22720
     source_url: https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-22720
     source_format: boe_xml
     unit_type: norma
+    prefer_consolidated: true  # si ya existe la versión consolidada se usa; si no, el XML del diario

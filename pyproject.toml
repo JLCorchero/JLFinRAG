@@ -1,7 +1,7 @@
 [project]
 name = "finrag"
 version = "0.0.1"
-description = "FinRAG: normative compliance RAG assistant for banking (0€ stack)"
+description = "FinRAG: asistente RAG de cumplimiento normativo bancario (stack de coste 0 €)"
 readme = "backend/README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -35,3 +35,4 @@ select = ["E", "F", "I", "B", "UP", "N", "SIM", "RUF"]
 testpaths = ["backend/tests"]
 addopts = "-q --strict-markers"
 pythonpath = ["backend/src"]
+markers = ["corpus: tests que requieren data/processed/chunks.jsonl"]

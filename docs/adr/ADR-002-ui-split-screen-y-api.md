@@ -19,6 +19,8 @@ retrieval frente a τ. Un revisor técnico debe poder auditar una respuesta en s
     (incluido un caso trampa fuera de corpus y uno de prompt injection), citas inline clicables
     `[DORA · Art. 19.4]` (`LegalChunk.citation_label`) y un estado de abstención visualmente
     diferenciado que muestra el motivo (`AbstentionReason`) — no un mensaje de error genérico.
+    La respuesta se pinta a partir de `claims` verificados, cada uno con sus chips de cita (ADR-003 §3).
+    El campo `answer` es su versión en texto plano.
   - **Derecha — Inspector de Evidencia:** texto literal del fragmento citado, enlace a EUR-Lex/BOE
     (`url_oficial`), jerarquía (título/capítulo/sección) y la **traza de retrieval**: rank y score
     denso, disperso, RRF y reranker de cada candidato, con la línea de τ dibujada y el resultado del
@@ -31,8 +33,8 @@ retrieval frente a τ. Un revisor técnico debe poder auditar una respuesta en s
 ### API (FastAPI)
 | Endpoint | Entrada | Salida |
 | :--- | :--- | :--- |
-| `POST /api/query` | `{query, filters?, mode?}` | `FinRAGResponse` |
-| `GET /api/health` | — | estado de Qdrant, modelos cargados y proveedor LLM activo |
+| `POST /api/query` | `QueryRequest {query, filters?, mode?}` | `FinRAGResponse` |
+| `GET /api/health` | — | `HealthResponse` (Qdrant, nº de puntos, modelos y proveedor LLM activo) |
 | `GET /api/eval/summary` | — | `list[EvalReport]` (último run por configuración) |
 
 ### Despliegue (coste 0 €)

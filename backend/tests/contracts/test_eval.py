@@ -2,17 +2,24 @@
 
 from __future__ import annotations
 
+import math
+
 import pytest
 from pydantic import ValidationError
 
 from finrag.contracts.eval import (
     AbstentionMetrics,
+    EvalCaseResult,
     EvalCategory,
+    EvalReport,
+    EvalSplit,
     ExpectedBehavior,
     GenerationMetrics,
     LatencyMetrics,
+    MetricCI,
     RetrievalMetrics,
 )
+from finrag.contracts.generation import AbstentionReason
 from finrag.contracts.legal import Norma
 from finrag.contracts.retrieval import RetrievalMode
 
@@ -62,10 +69,11 @@ def test_eval_case_abstain_and_out_of_corpus_rules() -> None:
 
 
 def test_eval_case_multi_norma_requires_at_least_two_distinct_normas() -> None:
-    """Exige al menos dos normas distintas en casos ``multi_norma``."""
+    """Exige al menos dos normas distintas en ``normas_involved`` y ``gold_article_ids``."""
     valid = make_eval_case(
         category=EvalCategory.MULTI_NORMA,
         normas_involved=[Norma.DORA, Norma.AI_ACT],
+        gold_article_ids=["DORA:art-19", "AI_ACT:art-6"],
     )
     assert len(set(valid.normas_involved)) == 2
 
@@ -77,6 +85,48 @@ def test_eval_case_multi_norma_requires_at_least_two_distinct_normas() -> None:
             category=EvalCategory.MULTI_NORMA,
             normas_involved=[Norma.DORA, Norma.DORA],
         )
+
+    # Dos normas en normas_involved, pero gold_article_ids solo cubre una.
+    with pytest.raises(ValidationError):
+        make_eval_case(
+            category=EvalCategory.MULTI_NORMA,
+            normas_involved=[Norma.DORA, Norma.AI_ACT],
+            gold_article_ids=["DORA:art-19"],
+        )
+
+
+def test_eval_case_gold_article_ids_pattern_norma_and_calibration_split() -> None:
+    """Valida patrón, prefijo ``Norma``, ``normas_involved`` e ``in_tau_calibration``."""
+    for bad_gid in ("dora:art-19", "DORA:art:19", "DORA", "UNKNOWN:art-1"):
+        with pytest.raises(ValidationError):
+            make_eval_case(gold_article_ids=[bad_gid])
+
+    # Prefijo de gold_article_ids ausente de normas_involved.
+    with pytest.raises(ValidationError):
+        make_eval_case(
+            gold_article_ids=["DORA:art-19"],
+            normas_involved=[Norma.MICA],
+        )
+
+    cal_lookup = make_eval_case(split=EvalSplit.CALIBRATION, category=EvalCategory.LOOKUP)
+    assert cal_lookup.in_tau_calibration is True
+
+    cal_ooc = make_eval_case(
+        split=EvalSplit.CALIBRATION,
+        category=EvalCategory.OUT_OF_CORPUS,
+        expected_behavior=ExpectedBehavior.ABSTAIN,
+    )
+    assert cal_ooc.in_tau_calibration is True
+
+    cal_adv = make_eval_case(
+        split=EvalSplit.CALIBRATION,
+        category=EvalCategory.ADVERSARIAL,
+        expected_behavior=ExpectedBehavior.ABSTAIN,
+    )
+    assert cal_adv.in_tau_calibration is False
+
+    test_lookup = make_eval_case(split=EvalSplit.TEST, category=EvalCategory.LOOKUP)
+    assert test_lookup.in_tau_calibration is False
 
 
 @pytest.mark.parametrize(
@@ -141,7 +191,7 @@ def test_ratio_fields_accept_boundary_values() -> None:
 
 
 def test_eval_report_invariants() -> None:
-    """Comprueba la consistencia de ``n_cases`` y la exigencia de ``tau`` en ``hybrid_rerank``."""
+    """Comprueba invariantes de ``EvalReport``: casos, reranker, juez ≠ generador y round-trip."""
     report = make_eval_report()
     assert report.n_cases == len(report.per_case)
 
@@ -151,5 +201,121 @@ def test_eval_report_invariants() -> None:
     with pytest.raises(ValidationError):
         make_eval_report(mode=RetrievalMode.HYBRID_RERANK, tau=None)
 
+    with pytest.raises(ValidationError):
+        make_eval_report(mode=RetrievalMode.HYBRID_RERANK, reranker_model=None)
+
     dense_report = make_eval_report(mode=RetrievalMode.DENSE, tau=None, reranker_model=None)
     assert dense_report.tau is None
+
+    # case_id duplicados en per_case.
+    dup_case = EvalCaseResult(
+        case_id="DORA-001",
+        category=EvalCategory.LOOKUP,
+        retrieved_article_ids=["DORA:art-19"],
+        abstained=False,
+        abstention_reason=None,
+        correct_behavior=True,
+        cited_article_ids=["DORA:art-19"],
+        latency_ms=100.0,
+    )
+    with pytest.raises(ValidationError):
+        make_eval_report(n_cases=2, per_case=[dup_case, dup_case])
+
+    # Métricas RAGAS requieren judge_provider distinto de generator_provider.
+    with pytest.raises(ValidationError):
+        make_eval_report(judge_provider=None)
+
+    with pytest.raises(ValidationError):
+        make_eval_report(generator_provider="groq", judge_provider="groq")
+
+    # Sin faithfulness ni answer_relevancy no exige judge_provider.
+    no_ragas = make_eval_report(
+        generation=GenerationMetrics(
+            faithfulness=None,
+            answer_relevancy=None,
+            citation_precision=1.0,
+            citation_recall=0.9,
+        ),
+        judge_provider=None,
+    )
+    assert no_ragas.judge_provider is None
+
+    # Round-trip JSON completo.
+    restored = EvalReport.model_validate_json(report.model_dump_json())
+    assert restored == report
+
+
+def test_eval_case_result_and_metric_ci_invariants() -> None:
+    """Valida consistencia de abstención en ``EvalCaseResult`` y límites en ``MetricCI``."""
+    abstained_ok = EvalCaseResult(
+        case_id="OOC-001",
+        category=EvalCategory.OUT_OF_CORPUS,
+        retrieved_article_ids=[],
+        abstained=True,
+        abstention_reason=AbstentionReason.LOW_RETRIEVAL_SCORE,
+        correct_behavior=True,
+        cited_article_ids=[],
+        max_rerank_score=0.25,
+        latency_ms=55.0,
+    )
+    assert abstained_ok.abstained is True
+
+    with pytest.raises(ValidationError):
+        EvalCaseResult(
+            case_id="OOC-001",
+            category=EvalCategory.OUT_OF_CORPUS,
+            retrieved_article_ids=[],
+            abstained=True,
+            abstention_reason=None,
+            correct_behavior=True,
+            latency_ms=55.0,
+        )
+
+    with pytest.raises(ValidationError):
+        EvalCaseResult(
+            case_id="DORA-001",
+            category=EvalCategory.LOOKUP,
+            retrieved_article_ids=["DORA:art-19"],
+            abstained=False,
+            abstention_reason=AbstentionReason.LLM_DECLINED,
+            correct_behavior=False,
+            latency_ms=55.0,
+        )
+
+    with pytest.raises(ValidationError):
+        EvalCaseResult(
+            case_id="OOC-001",
+            category=EvalCategory.OUT_OF_CORPUS,
+            retrieved_article_ids=["DORA:art-19"],
+            abstained=True,
+            abstention_reason=AbstentionReason.LOW_RETRIEVAL_SCORE,
+            correct_behavior=False,
+            cited_article_ids=["DORA:art-19"],
+            latency_ms=55.0,
+        )
+
+    ci = MetricCI(low=0.8, high=0.9)
+    assert ci.low <= ci.high
+    with pytest.raises(ValidationError):
+        MetricCI(low=0.95, high=0.85)
+
+
+@pytest.mark.parametrize(
+    "bad_float",
+    [math.nan, math.inf, -math.inf],
+    ids=["nan", "inf_positivo", "inf_negativo"],
+)
+def test_eval_floats_reject_nan_and_inf(bad_float: float) -> None:
+    """Rechaza ``NaN`` e infinitos en métricas, latencias e intervalos de confianza."""
+    with pytest.raises(ValidationError):
+        RetrievalMetrics(recall_at_5=bad_float, mrr=0.5, ndcg_at_5=0.5)
+    with pytest.raises(ValidationError):
+        LatencyMetrics(p50_ms=bad_float, p95_ms=10.0)
+    with pytest.raises(ValidationError):
+        LatencyMetrics(p50_ms=10.0, p95_ms=bad_float)
+    with pytest.raises(ValidationError):
+        MetricCI(low=bad_float, high=0.9)
+    with pytest.raises(ValidationError):
+        MetricCI(low=0.1, high=bad_float)
+    with pytest.raises(ValidationError):
+        make_eval_report(tau=bad_float)

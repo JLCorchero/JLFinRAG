@@ -11,17 +11,29 @@ import hashlib
 import re
 from datetime import date
 from enum import StrEnum
-from typing import Annotated, Self
+from typing import Annotated, Any, Self
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    HttpUrl,
+    ModelWrapValidatorHandler,
+    StringConstraints,
+    computed_field,
+    field_validator,
+    model_validator,
+)
 
 # CELEX de reglamentos/directivas/decisiones UE (sector 3), p. ej. 32022R2554.
 CELEX_PATTERN = r"^3\d{4}[RLD]\d{4}$"
 # Identificador BOE, p. ej. BOE-A-2017-14334.
 BOE_PATTERN = r"^BOE-A-\d{4}-\d{1,6}$"
 DOC_ID_PATTERN = rf"(?:{CELEX_PATTERN[1:-1]})|(?:{BOE_PATTERN[1:-1]})"
+UNIT_ID_PATTERN = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
 
 DocId = Annotated[str, StringConstraints(pattern=rf"^(?:{DOC_ID_PATTERN})$")]
+UnitId = Annotated[str, StringConstraints(pattern=UNIT_ID_PATTERN)]
 NonEmptyStr = Annotated[str, StringConstraints(min_length=1, strip_whitespace=True)]
 # Opcional, pero si viene no puede ser vacío ni solo espacios.
 OptionalStr = NonEmptyStr | None
@@ -69,11 +81,20 @@ class LegalDocument(BaseModel):
     title: NonEmptyStr
     issuer: NonEmptyStr
     publication_date: date
+    fecha_aplicacion: date = Field(description="Fecha de aplicación general de la norma.")
     url_oficial: HttpUrl
     source_url: HttpUrl = Field(description="Fuente legible por máquina que se descarga.")
     source_format: SourceFormat
+    prefer_consolidated: bool = False
     language: Annotated[str, StringConstraints(pattern=r"^[a-z]{2}$")] = "es"
     unit_type: UnitType = Field(description="Unidad vinculante principal (articulo / norma).")
+
+    @field_validator("unit_type")
+    @classmethod
+    def _unit_type_must_be_binding(cls, value: UnitType) -> UnitType:
+        if value not in (UnitType.ARTICULO, UnitType.NORMA):
+            raise ValueError("LegalDocument.unit_type solo admite 'articulo' o 'norma'")
+        return value
 
     @model_validator(mode="after")
     def _doc_id_matches_format(self) -> Self:
@@ -86,7 +107,11 @@ class LegalDocument(BaseModel):
 
 
 class LegalChunk(BaseModel):
-    """Fragmento recuperable ligado a una única unidad estructural (nunca cruza artículos)."""
+    """Fragmento recuperable ligado a una única unidad estructural (nunca cruza artículos).
+
+    El campo ``text`` contiene siempre el texto literal oficial del fragmento (sin cabeceras
+    inyectadas). Para indexación semántica debe usarse la propiedad ``embedding_text``.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -95,7 +120,7 @@ class LegalChunk(BaseModel):
     norma: Norma
     short_label: NonEmptyStr
     unit_type: UnitType
-    unit_id: NonEmptyStr = Field(
+    unit_id: UnitId = Field(
         description="Clave de la unidad padre, p. ej. 'art-19', 'norma-5', 'cons-12'."
     )
     article_id: NonEmptyStr = Field(description="Clave global del padre: '{norma}:{unit_id}'.")
@@ -106,10 +131,15 @@ class LegalChunk(BaseModel):
     articulo: OptionalStr = Field(
         default=None, description="Número de artículo/norma, p. ej. '19'."
     )
-    apartado: OptionalStr = Field(default=None, description="Apartado, p. ej. '4' o '4.b'.")
+    apartado: OptionalStr = Field(
+        default=None,
+        description="Apartado, p. ej. '4', '4.b' o rango '1-3' si un sub-chunk agrupa apartados.",
+    )
     heading: OptionalStr = Field(default=None, description="Rúbrica (título) del artículo.")
 
-    text: NonEmptyStr
+    text: NonEmptyStr = Field(
+        description="Texto literal del fragmento legal (sin cabecera jerárquica)."
+    )
     sub_chunk_index: int = Field(ge=0)
     sub_chunk_total: int = Field(ge=1)
     token_count: int = Field(ge=1)
@@ -125,7 +155,27 @@ class LegalChunk(BaseModel):
 
     @staticmethod
     def hash_text(text: str) -> str:
-        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+        """Calcula el SHA-256 sobre el texto literal normalizado con ``strip()``."""
+        return hashlib.sha256(text.strip().encode("utf-8")).hexdigest()
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def _accept_serialized_label(cls, data: Any, handler: ModelWrapValidatorHandler[Self]) -> Self:
+        """Permite re-validar un ``model_dump()`` (que incluye ``citation_label`` calculado).
+
+        Sin esto, ``extra="forbid"`` rechazaría ``citation_label`` al recargar ``chunks.jsonl``,
+        trazas o respuestas cacheadas. Si viene, debe coincidir con el valor calculado.
+        """
+        label = None
+        if isinstance(data, dict) and "citation_label" in data:
+            data = dict(data)
+            label = data.pop("citation_label")
+        chunk = handler(data)
+        if label is not None and label != chunk.citation_label:
+            raise ValueError(
+                f"citation_label '{label}' no coincide con el calculado '{chunk.citation_label}'"
+            )
+        return chunk
 
     @model_validator(mode="after")
     def _check_consistency(self) -> Self:
@@ -142,16 +192,38 @@ class LegalChunk(BaseModel):
             raise ValueError("articulo es obligatorio en unidades articulo/norma")
         return self
 
-    @property
-    def citation_label(self) -> str:
-        """Etiqueta que la UI muestra inline, p. ej. 'DORA · Art. 19.4'."""
-        prefix = {
+    def _unit_prefix(self) -> str:
+        return {
             UnitType.ARTICULO: "Art.",
             UnitType.NORMA: "Norma",
             UnitType.CONSIDERANDO: "Cdo.",
             UnitType.ANEXO: "Anexo",
             UnitType.DISPOSICION: "Disp.",
         }[self.unit_type]
-        number = self.articulo or self.unit_id
+
+    @computed_field
+    @property
+    def citation_label(self) -> str:
+        """Etiqueta que la UI muestra inline, p. ej. 'DORA · Art. 19.4'."""
+        prefix = self._unit_prefix()
+        number = self.articulo or self.unit_id.split("-", 1)[-1]
         suffix = f".{self.apartado}" if self.apartado else ""
         return f"{self.short_label} · {prefix} {number}{suffix}"
+
+    @property
+    def embedding_text(self) -> str:
+        """Texto enriquecido con la cabecera jerárquica para embeddings (no serializado)."""
+        art_label = f"{self._unit_prefix()} {self.articulo}" if self.articulo else None
+        header_parts = [
+            part
+            for part in (
+                self.short_label,
+                self.titulo,
+                self.capitulo,
+                self.seccion,
+                art_label,
+                self.heading,
+            )
+            if part is not None
+        ]
+        return f"{' · '.join(header_parts)}\n\n{self.text}"

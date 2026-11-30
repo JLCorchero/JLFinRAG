@@ -1,6 +1,6 @@
 # ADR-001 — Stack RAG de coste 0 €
 
-- **Estado:** Aceptado (Fase 0, 2026-11-30) · pendiente de auditoría Gemini 4 Neon
+- **Estado:** Aceptado (Fase 0, 2026-11-30) · revisado tras la auditoría de Gemini 4 Neon (P0-3, P1-2, P1-5, P1-6)
 - **Decisores:** Usuario (corpus, idioma, split τ) · Opus 5.5 (Orquestador)
 
 ## Contexto
@@ -27,11 +27,42 @@ Hugging Face Spaces (CPU, Docker gratuito) con Qdrant Cloud Free (1 GB).
 **Estimación de tamaño:** ~10 docs → del orden de 3–8 k chunks × (1024 × 4 B denso + disperso) ≈
 20–60 MB. Cabe holgadamente en el free tier de Qdrant Cloud (1 GB).
 
+**Fuente de los reglamentos UE (decisión del usuario tras la auditoría, P1-6):** se usa la **versión
+consolidada vigente** de EUR-Lex cuando existe, que incluye correcciones de errores y modificaciones; si no
+existe, se usa la edición original del DOUE. El `doc_id` canónico sigue siendo el CELEX del acto, y la
+versión resuelta queda en `data/raw/manifest.json`. Criterio coherente con las circulares del BdE
+(versión consolidada del BOE, indexando solo la última versión vigente de cada bloque).
+
+**Vigencia (P0-3):** `LegalDocument.fecha_aplicacion` registra la aplicación general, que no coincide con
+la publicación. `LegalChunk.fecha_vigencia` toma la fecha de la versión consolidada indexada, o
+`fecha_aplicacion` si el texto es original.
+
+**Texto literal vs texto para embeddings (P1-2):** `LegalChunk.text` es siempre el texto literal, que es
+el que muestra el Inspector y sobre el que se calcula `content_hash`. La cabecera jerárquica que mejora el
+retrieval solo se antepone al indexar (`LegalChunk.embedding_text`) y nunca se guarda en `text`.
+
 **Considerandos:** se parsean y guardan (`UnitType.CONSIDERANDO`) pero **no se indexan en v1**: no son
 vinculantes y diluyen el ranking. Indexarlos es una variante candidata para el ablation (Fase 4+).
 
 **Reproducibilidad del LLM gratuito:** las respuestas del LLM se cachean en disco con clave
 `sha256(modelo + prompt + esquema)` para que la evaluación sea repetible y no consuma cuota.
+
+**Portabilidad de Structured Outputs (P1-5):** el esquema enviado al LLM se genera con
+`strict_json_schema()`, que lo aplana sin `$defs`/`$ref`, pone `additionalProperties: false` y marca
+todas las propiedades como `required`. Si un proveedor de fallback no soporta JSON Schema, se degrada a
+*JSON mode* y se valida con Pydantic. Si la validación falla, hay 1 reintento y después abstención
+`provider_error`.
+
+**Presupuesto de latencia en CPU (P1-5):** el reranker (568 M parámetros) sobre 20 candidatos en las 2 vCPU
+de HF Spaces puede superar los 10 s. Plan, por orden, y cada paso se mide antes de aplicar el siguiente:
+(1) truncar los pares a 512 tokens y procesarlos por lotes; (2) exportar el reranker a ONNX INT8
+(`optimum` + `onnxruntime`, coste 0 €); (3) reducir `top_k_candidates` de 20 a 10, solo si el ablation
+muestra que no se pierde Recall@5. Objetivo: P95 extremo a extremo ≤ 8 s en HF Spaces. Si no se alcanza,
+se documenta como limitación.
+
+**Qdrant Cloud Free (P1-5):** el free tier suspende los clústeres inactivos. El índice se reconstruye
+siempre de forma determinista desde `data/processed/chunks.jsonl` con un único comando (Fase 2), y
+`GET /api/health` informa de `qdrant_ok` y `collection_points` para detectar un clúster vacío o suspendido.
 
 ## Alternativas descartadas
 - **`Qwen3-Embedding-0.6B` + FastEmbed BM25:** dos modelos y dos pipelines; BM25 sin stemming español

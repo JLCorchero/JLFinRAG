@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 from typing import Any
 
+from finrag.contracts.api import HealthResponse, QueryRequest
 from finrag.contracts.eval import (
     AbstentionMetrics,
     EvalCase,
@@ -15,6 +16,7 @@ from finrag.contracts.eval import (
     ExpectedBehavior,
     GenerationMetrics,
     LatencyMetrics,
+    MetricCI,
     RetrievalMetrics,
 )
 from finrag.contracts.generation import (
@@ -25,6 +27,7 @@ from finrag.contracts.generation import (
     Claim,
     FinRAGResponse,
     VerificationResult,
+    render_answer,
 )
 from finrag.contracts.legal import LegalChunk, LegalDocument, Norma, SourceFormat, UnitType
 from finrag.contracts.retrieval import (
@@ -45,9 +48,11 @@ def make_document(**overrides: Any) -> LegalDocument:
         "title": "Reglamento (UE) 2022/2554 sobre la resiliencia operativa digital",
         "issuer": "Parlamento Europeo y Consejo de la UE",
         "publication_date": date(2022, 12, 27),
+        "fecha_aplicacion": date(2025, 1, 17),
         "url_oficial": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj/spa",
         "source_url": "https://eur-lex.europa.eu/legal-content/ES/TXT/HTML/?uri=CELEX:32022R2554",
         "source_format": SourceFormat.EURLEX_HTML,
+        "prefer_consolidated": False,
         "language": "es",
         "unit_type": UnitType.ARTICULO,
     }
@@ -155,7 +160,7 @@ def make_trace(**overrides: Any) -> RetrievalTrace:
         defaults["reranker_model"] = None
         defaults["tau"] = None
         defaults["max_rerank_score"] = None
-        defaults["gate_passed"] = True
+        defaults["gate_passed"] = bool(final)
 
     defaults.update(overrides)
     return RetrievalTrace(**defaults)
@@ -170,12 +175,9 @@ def make_response(**overrides: Any) -> FinRAGResponse:
         if trace is None:
             trace = make_trace()
         first = trace.final[0]
-        defaults: dict[str, Any] = {
-            "request_id": "req-001",
-            "query": trace.query,
-            "status": AnswerStatus.ANSWERED,
-            "answer": "Las entidades financieras deben notificar los incidentes graves [C1].",
-            "claims": [
+        claims = overrides.get(
+            "claims",
+            [
                 Claim(
                     text=(
                         "Las entidades financieras notificarán los incidentes graves "
@@ -184,7 +186,10 @@ def make_response(**overrides: Any) -> FinRAGResponse:
                     citation_ids=[first.citation_id],
                 )
             ],
-            "citations": [
+        )
+        citations = overrides.get(
+            "citations",
+            [
                 Citation(
                     citation_id=first.citation_id,
                     chunk_id=first.chunk.chunk_id,
@@ -193,11 +198,19 @@ def make_response(**overrides: Any) -> FinRAGResponse:
                     url_oficial=first.chunk.url_oficial,
                 )
             ],
+        )
+        defaults: dict[str, Any] = {
+            "request_id": "req-001",
+            "query": trace.query,
+            "status": AnswerStatus.ANSWERED,
+            "answer": render_answer(claims) if claims else "Respuesta vacía.",
+            "claims": claims,
+            "citations": citations,
             "abstention_reason": None,
             "retrieval_trace": trace,
             "verification": VerificationResult(passed=True),
             "llm_provider": "google_ai_studio",
-            "llm_model": "gemini-2.5-flash",
+            "llm_model": "gemini-3.8-flash",
             "latency_ms": 215.4,
         }
     else:
@@ -211,9 +224,9 @@ def make_response(**overrides: Any) -> FinRAGResponse:
             else:
                 trace = make_trace()
         verification = (
-            None
-            if reason in (AbstentionReason.LOW_RETRIEVAL_SCORE, AbstentionReason.PROVIDER_ERROR)
-            else VerificationResult(passed=False, unknown_citation_ids=["C99"])
+            VerificationResult(passed=False, unknown_citation_ids=["C99"])
+            if reason is AbstentionReason.CITATION_VERIFICATION_FAILED
+            else None
         )
         is_layer1 = reason is AbstentionReason.LOW_RETRIEVAL_SCORE
         defaults = {
@@ -227,7 +240,7 @@ def make_response(**overrides: Any) -> FinRAGResponse:
             "retrieval_trace": trace,
             "verification": verification,
             "llm_provider": None if is_layer1 else "google_ai_studio",
-            "llm_model": None if is_layer1 else "gemini-2.5-flash",
+            "llm_model": None if is_layer1 else "gemini-3.8-flash",
             "latency_ms": 65.0,
         }
 
@@ -241,17 +254,18 @@ def make_eval_case(**overrides: Any) -> EvalCase:
     category = EvalCategory(overrides.get("category", EvalCategory.LOOKUP))
 
     if behavior is ExpectedBehavior.ANSWER:
+        is_multi = category is EvalCategory.MULTI_NORMA
         defaults: dict[str, Any] = {
             "case_id": "DORA-001",
             "question": "¿Cuál es la obligación principal del artículo 19 de DORA?",
             "category": category,
             "expected_behavior": ExpectedBehavior.ANSWER,
             "split": EvalSplit.TEST,
-            "gold_article_ids": ["DORA:art-19"],
+            "gold_article_ids": (
+                ["DORA:art-19", "DORA_RTS_INCIDENTS:art-1"] if is_multi else ["DORA:art-19"]
+            ),
             "normas_involved": (
-                [Norma.DORA, Norma.DORA_RTS_INCIDENTS]
-                if category is EvalCategory.MULTI_NORMA
-                else [Norma.DORA]
+                [Norma.DORA, Norma.DORA_RTS_INCIDENTS] if is_multi else [Norma.DORA]
             ),
             "reference_answer": (
                 "Notificar los incidentes graves relacionados con las TIC "
@@ -282,10 +296,13 @@ def make_eval_report(**overrides: Any) -> EvalReport:
         [
             EvalCaseResult(
                 case_id="DORA-001",
+                category=EvalCategory.LOOKUP,
                 retrieved_article_ids=["DORA:art-19"],
                 abstained=False,
+                abstention_reason=None,
                 correct_behavior=True,
                 cited_article_ids=["DORA:art-19"],
+                max_rerank_score=0.91 if mode is RetrievalMode.HYBRID_RERANK else None,
                 latency_ms=180.0,
             )
         ],
@@ -302,7 +319,10 @@ def make_eval_report(**overrides: Any) -> EvalReport:
         "reranker_model": (
             "BAAI/bge-reranker-v2-m3" if mode is RetrievalMode.HYBRID_RERANK else None
         ),
-        "llm_model": "gemini-2.5-flash",
+        "llm_model": "gemini-3.8-flash",
+        "generator_provider": "google_ai_studio",
+        "judge_provider": "groq",
+        "judge_llm_model": "llama-3.3-70b-versatile",
         "n_cases": len(per_case),
         "retrieval": RetrievalMetrics(recall_at_5=0.9, mrr=0.85, ndcg_at_5=0.88),
         "generation": GenerationMetrics(
@@ -313,7 +333,37 @@ def make_eval_report(**overrides: Any) -> EvalReport:
         ),
         "abstention": AbstentionMetrics(precision=0.9, recall=0.85, f1=0.87),
         "latency": LatencyMetrics(p50_ms=120.0, p95_ms=340.0),
+        "confidence_intervals": {
+            "recall_at_5": MetricCI(low=0.82, high=0.96),
+        },
         "per_case": per_case,
     }
     defaults.update(overrides)
     return EvalReport(**defaults)
+
+
+def make_query_request(**overrides: Any) -> QueryRequest:
+    """Construye una petición ``QueryRequest`` válida."""
+    defaults: dict[str, Any] = {
+        "query": "¿Qué plazo fija DORA para notificar incidentes graves?",
+        "filters": QueryFilters(),
+        "mode": RetrievalMode.HYBRID_RERANK,
+    }
+    defaults.update(overrides)
+    return QueryRequest(**defaults)
+
+
+def make_health_response(**overrides: Any) -> HealthResponse:
+    """Construye una respuesta ``HealthResponse`` válida."""
+    defaults: dict[str, Any] = {
+        "status": "ok",
+        "version": "0.1.0",
+        "qdrant_ok": True,
+        "collection_points": 1240,
+        "embedding_model": "BAAI/bge-m3",
+        "reranker_model": "BAAI/bge-reranker-v2-m3",
+        "llm_primary": "gemini-3.8-flash",
+        "llm_active_provider": "google_ai_studio",
+    }
+    defaults.update(overrides)
+    return HealthResponse(**defaults)
