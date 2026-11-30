@@ -13,7 +13,7 @@ Hugging Face Spaces (CPU, Docker gratuito) con Qdrant Cloud Free (1 GB).
 
 | Componente | Elección | Detalle |
 | :--- | :--- | :--- |
-| Corpus | 7 textos UE (EUR-Lex HTML) + 3 Circulares BdE (BOE XML) | AI Act, DORA, MiCA, RTS DORA 2024/1772, 2024/1773, 2024/1774, RTS MiCA 2025/305, CBE 2/2016, 4/2017 (solo cuerpo de Normas, sin anexos/plantillas) y 1/2026 |
+| Corpus | 7 textos UE (XHTML oficial vía Cellar) + 3 Circulares BdE (BOE XML consolidado) | AI Act, DORA, MiCA, RTS DORA 2024/1772, 2024/1773, 2024/1774, RTS MiCA 2025/305, CBE 2/2016, 5/2012 (transparencia; sustituye a la 4/2017, que no tiene texto consolidado) y 1/2026 |
 | Idioma | Español (versión oficial ES) | Corpus, preguntas del dataset dorado y respuestas en ES |
 | Chunking | Por unidad estructural (artículo UE / "Norma" BdE) | Sub-chunk en límites de apartado si supera **400 tokens** (tokenizer de bge-m3); cada sub-chunk conserva `article_id` padre y jerarquía completa (`LegalChunk`) |
 | Embeddings | `BAAI/bge-m3` (local) | Un único modelo produce vector **denso (1024, coseno)** y **disperso** (pesos léxicos aprendidos); multilingüe y con buen rendimiento en ES |
@@ -64,6 +64,12 @@ se documenta como limitación.
 siempre de forma determinista desde `data/processed/chunks.jsonl` con un único comando (Fase 2), y
 `GET /api/health` informa de `qdrant_ok` y `collection_points` para detectar un clúster vacío o suspendido.
 
+**Fuente de los textos UE (Fase 1, decisión del usuario):** eur-lex.europa.eu responde a las descargas
+automáticas con un reto AWS WAF, que no se evade. Los textos se obtienen de **Cellar**, el repositorio
+abierto oficial de la Oficina de Publicaciones (`publications.europa.eu/resource/celex/{CELEX}`). La última
+versión consolidada se localiza con su endpoint SPARQL oficial; si no existe o no se puede descargar, se usa
+el original de Cellar con aviso en el manifest. Coste 0 €.
+
 ## Alternativas descartadas
 - **`Qwen3-Embedding-0.6B` + FastEmbed BM25:** dos modelos y dos pipelines; BM25 sin stemming español
   rinde peor en texto jurídico flexionado. Se mantiene como plan B si bge-m3 resulta lento en CPU.
@@ -80,5 +86,7 @@ siempre de forma determinista desde `data/processed/chunks.jsonl` con un único 
   Fase 4 y se documentará como limitación.
 - (−) Los free tiers tienen límites de peticiones (RPM/RPD) que pueden cambiar sin aviso → caché,
   fallback y reintentos con backoff son obligatorios (Fase 3).
-- (−) La Circular 4/2017 es muy extensa y su parte técnica son plantillas: se excluyen los anexos, lo
+- (−) **[Superado en la Fase 1]** La Circular 4/2017 se sustituyó por la 5/2012 porque el BOE no ofrece texto
+  consolidado de la 4/2017 (indexarla supondría citar redacciones modificadas). Texto original de esta nota:
+  la Circular 4/2017 es muy extensa y su parte técnica son plantillas: se excluyen los anexos, lo
   que limita las preguntas sobre estados financieros concretos (limitación documentada).

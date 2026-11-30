@@ -1,0 +1,11 @@
+{
+  "head": {
+    "link": [],
+    "vars": ["cons_celex", "date"]
+  },
+  "results": {
+    "distinct": false,
+    "ordered": true,
+    "bindings": []
+  }
+}

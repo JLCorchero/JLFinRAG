@@ -5,6 +5,8 @@ description = "FinRAG: asistente RAG de cumplimiento normativo bancario (stack d
 readme = "backend/README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "httpx>=0.29.0",
+    "lxml>=6.2.1",
     "pydantic>=2.9",
     "pyyaml>=6",
 ]
