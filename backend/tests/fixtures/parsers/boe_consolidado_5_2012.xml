@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Extracto de la Circular 5/2012 del Banco de España (BOE-A-2012-9058), consolidado. Norma quinta: apartados numerados; Norma octava: párrafos sin numerar (variante). -->
+<response>
+<status>
+    <code>200</code>
+    <text>ok</text>
+  </status>
+<data>
+<metadatos>
+      <fecha_actualizacion>20261125T120322Z</fecha_actualizacion>
+      <identificador>BOE-A-2012-9058</identificador>
+      <ambito codigo="1">Estatal</ambito>
+      <departamento codigo="1020">Banco de España</departamento>
+      <rango codigo="1390">Circular</rango>
+      <fecha_disposicion>20120627</fecha_disposicion>
+      <numero_oficial>5/2012</numero_oficial>
+      <titulo>Circular 5/2012, de 27 de junio, del Banco de España, a entidades de crédito y proveedores de servicios de pago, sobre transparencia de los servicios bancarios y responsabilidad en la concesión de préstamos.</titulo>
+      <diario>Boletín Oficial del Estado</diario>
+      <fecha_publicacion>20120706</fecha_publicacion>
+      <diario_numero>161</diario_numero>
+      <fecha_vigencia>20121006</fecha_vigencia>
+      <estatus_derogacion>N</estatus_derogacion>
+      <estatus_anulacion>N</estatus_anulacion>
+      <vigencia_agotada>N</vigencia_agotada>
+      <estado_consolidacion codigo="3">Finalizado</estado_consolidacion>
+      <url_eli>https://www.boe.es/eli/es/cir/2012/06/27/5</url_eli>
+      <url_html_consolidada>https://www.boe.es/buscar/act.php?id=BOE-A-2012-9058</url_html_consolidada>
+    </metadatos>
+<texto>
+<bloque id="ci" tipo="encabezado" titulo="CAPÍTULO I">
+        <version id_norma="BOE-A-2012-9058" fecha_publicacion="20120706" fecha_vigencia="20121006">
+          <p class="capitulo_num">CAPÍTULO I</p>
+          <p class="capitulo_tit">Objeto y ámbito de aplicación</p>
+        </version>
+      </bloque>
+<bloque id="normaprimera" tipo="precepto" titulo="Norma primera">
+        <version id_norma="BOE-A-2012-9058" fecha_publicacion="20120706" fecha_vigencia="20121006">
+          <p class="articulo">Norma primera. Objeto.</p>
+          <p class="parrafo_2">La presente Circular tiene por objeto dictar las normas precisas para el desarrollo y ejecución de las disposiciones de la Orden EHA/2899/2011, de 28 de octubre, de transparencia y protección del cliente de servicios bancarios (en adelante, la Orden) en los términos que esta atribuye al Banco de España, así como las obligaciones de información de los proveedores de servicios de pago que ofrezcan los servicios de cambio de divisa, de conformidad con lo dictado por el artículo 3 de la Orden EHA/1608/2010, de 14 de junio, sobre transparencia de las condiciones y requisitos de información aplicables a los servicios de pago.</p>
+        </version>
+        <version id_norma="BOE-A-2022-5524" fecha_publicacion="20220406" fecha_vigencia="20221006">
+          <p class="articulo">Norma primera. Objeto.</p>
+          <p class="parrafo_2">La presente circular tiene por objeto dictar las normas precisas para el desarrollo y ejecución de las disposiciones de la Orden EHA/2899/2011, de 28 de octubre, de transparencia y protección del cliente de servicios bancarios (en adelante, la Orden) en los términos que esta atribuye al Banco de España, así como las obligaciones de información de los proveedores de servicios de pago que ofrezcan los servicios de cambio de divisa, de conformidad con lo dictado por el artículo 4 de la Orden ECE/1263/2019, de 26 de diciembre, sobre transparencia de las condiciones y requisitos de información aplicables a los servicios de pago y por la que se modifica la Orden ECO/734/2004, de 11 de marzo, sobre los departamentos y servicios de atención al cliente y el defensor del cliente de las entidades financieras, y la Orden EHA/2899/2011, de 28 de octubre, de transparencia y protección del cliente de servicios bancarios (en adelante, la Orden 1263/2019).</p>
+          <blockquote caduca="20221006" class="soloTexto">
+            <p class="parrafo">Téngase en cuenta que esta actualización, establecida por la norma tercera.1 de la Circular 3/2022, de 30 de marzo. <a class="refPost">Ref. BOE-A-2022-5524#nt</a>, entra en vigor el 6 de octubre de 2022, según determina su disposición final segunda.</p>
+            <p class="cita_con_pleca">Redacción anterior:</p>
+            <p class="parrafo">"La presente Circular tiene por objeto dictar las normas precisas para el desarrollo y ejecución de las disposiciones de la Orden EHA/2899/2011, de 28 de octubre, de transparencia y protección del cliente de servicios bancarios (en adelante, la Orden) en los términos que esta atribuye al Banco de España, así como las obligaciones de información de los proveedores de servicios de pago que ofrezcan los servicios de cambio de divisa, de conformidad con lo dictado por el artículo 3 de la Orden EHA/1608/2010, de 14 de junio, sobre transparencia de las condiciones y requisitos de información aplicables a los servicios de pago."</p>
+          </blockquote>
+          <blockquote>
+            <p class="nota_pie">Se modifica, con efectos de 6 de octubre de 2022, por la norma tercera.1 de la Circular 3/2022, de 30 de marzo. <a class="refPost">Ref. BOE-A-2022-5524#nt</a></p>
+          </blockquote>
+        </version>
+      </bloque>
+<bloque id="cii" tipo="encabezado" titulo="CAPÍTULO II">
+        <version id_norma="BOE-A-2012-9058" fecha_publicacion="20120706" fecha_vigencia="20121006">
+          <p class="capitulo_num">CAPÍTULO II</p>
+          <p class="capitulo_tit">Información general al público</p>
+        </version>
+      </bloque>
+<bloque id="normaquinta" tipo="precepto" titulo="Norma quinta">
+        <version id_norma="BOE-A-2012-9058" fecha_publicacion="20120706" fecha_vigencia="20121006">
+          <p class="articulo">Norma quinta. Explicaciones adecuadas y deber de diligencia.</p>
+          <p class="parrafo_2">1. Antes de iniciar cualquier relación contractual con un cliente, las entidades facilitarán a este las explicaciones a que se refiere el artículo 9 de la Orden, incluso en el caso de operaciones y servicios en los que no se haya establecido legalmente una información precontractual específica. En particular, cuando la relación contractual vaya a girar sobre operaciones de activo, de pasivo o de servicios incluidas en el anejo 1, dichas explicaciones incluirán una mención a la existencia de dicho anejo, a su contenido y al lugar en que el cliente pueda consultarlo.</p>
+          <p class="parrafo">En particular, cuando se trate de préstamos o de créditos, dichas explicaciones deberán incluir datos que permitan al cliente entender el modo de cálculo de las cuotas y de otros posibles costes o penalizaciones, así como una clara descripción de las obligaciones asumidas por el cliente y de las consecuencias derivadas de su incumplimiento.</p>
+          <p class="parrafo">En los supuestos en que, en dichas operaciones de préstamo o de crédito, se contemple la existencia de avalistas, estos deberán ser informados detalladamente del contenido de sus obligaciones y de las responsabilidades que asumen.</p>
+          <p class="parrafo">2. En el caso de productos o servicios bancarios:</p>
+          <p class="parrafo_2">a) que impliquen riesgos especiales, como, por ejemplo, el de una remuneración nula en los depósitos estructurados o híbridos con garantía del principal, o el de un potencial aumento significativo del coste del préstamo como consecuencia de sus características específicas;</p>
+          <p class="parrafo">b) o que, para su correcta apreciación por parte del cliente, requieran la evaluación de múltiples aspectos, tales como la evolución (pasada o futura) de índices de referencia o del precio de productos vinculados cuya contratación resulte necesaria;</p>
+          <p class="parrafo">c) o que, como resultado de su cuantía y duración, entrañen obligaciones para el cliente que puedan resultar especialmente onerosas;</p>
+          <p class="parrafo">d) o cuya comercialización se acompañe de una recomendación personalizada, especialmente en el caso de campañas de distribución masiva de productos o servicios mencionados en las letras precedentes,</p>
+          <p class="parrafo_2">las entidades deberán extremar la diligencia en las explicaciones que se han de facilitar al cliente al que se ofrezcan, con el fin de que este pueda comprender las características del producto y de que sea capaz de adoptar una decisión informada y evaluar, de acuerdo con sus conocimientos y experiencia, la adecuación del producto ofrecido a sus intereses. A tal fin, recabarán del cliente la información adecuada sobre sus necesidades y su situación financiera, y ajustarán la información que le suministren a los datos así recabados.</p>
+          <p class="parrafo">3. Cuando las entidades hubieran hecho entrega al cliente de una oferta vinculante y, por cualquier circunstancia legalmente admisible, se produjera una discrepancia entre las condiciones financieras o de cualquier otra naturaleza que figuren en dicha oferta y las que finalmente se incluyan en el documento contractual definitivo, las entidades vendrán obligadas a advertir clara y expresamente al cliente de dicha discrepancia y a reflejar en el contrato el conocimiento de la misma por el cliente.</p>
+          <p class="parrafo">4. El deber de diligencia a que se refiere el artículo 13 de la Orden comprenderá, igualmente:</p>
+          <p class="parrafo_2">a) Facilitar sin dilación injustificada la información que permita a los herederos de un cliente –ante su petición y una vez acreditada tal condición– conocer la situación patrimonial del causante en la entidad al tiempo de su fallecimiento y con posterioridad al mismo.</p>
+          <p class="parrafo">b) Sin perjuicio de la normativa especial que regule los saldos en presunción de abandono, facilitar a los titulares información sobre la existencia de depósitos a la vista u otros aparentemente en desuso, advirtiéndoles de que dicha situación podría generarles gastos o perjuicios.</p>
+          <p class="parrafo">c) En el caso de que, antes de iniciar una relación de negocio, las entidades hayan recibido del cliente una provisión de fondos, deberán proceder a su devolución en el plazo máximo de un mes desde su recepción, en caso de que no se formalice el servicio solicitado por el cliente, sin perjuicio de que, cuando la entidad deniegue de forma expresa el producto o servicio solicitado, la devolución del importe de la provisión se efectúe en el plazo máximo de dos días hábiles, a contar desde el momento en que se hubiese producido tal denegación.</p>
+          <p class="parrafo_2">5. Asimismo, las entidades desempeñarán con la máxima diligencia el deber de colaboración activa exigido en el artículo 15.2 de la Orden, al objeto de facilitar el traslado eficaz y ágil a otra entidad de crédito de las operaciones financieras que empleen como soporte un depósito a la vista.</p>
+        </version>
+        <version id_norma="BOE-A-2019-4955" fecha_publicacion="20190404" fecha_vigencia="20190405">
+          <p class="articulo">Norma quinta. Explicaciones adecuadas y deber de diligencia.</p>
+          <p class="parrafo_2">1. Antes de iniciar cualquier relación contractual con un cliente, las entidades facilitarán a este las explicaciones a que se refiere el artículo 9 de la Orden, incluso en el caso de operaciones y servicios en los que no se haya establecido legalmente una información precontractual específica. En particular, cuando la relación contractual vaya a girar sobre operaciones de activo, de pasivo o de servicios incluidas en el anejo 1, dichas explicaciones incluirán una mención a la existencia de dicho anejo, a su contenido y al lugar en que el cliente pueda consultarlo. Asimismo, cuando la relación contractual contemple la prestación de los servicios incluidos en la lista de los servicios más representativos asociados a una cuenta de pago, se deberá informar de la existencia del Documento Informativo de las Comisiones previsto en el Real Decreto-ley 19/2017, de 24 de noviembre, de cuentas de pago básicas, traslado de cuentas de pago y comparabilidad de comisiones (en adelante, el Real Decreto-ley 19/2017), y de la lista de los servicios más representativos asociados a una cuenta de pago.</p>
+          <p class="parrafo">En particular, cuando se trate de préstamos o de créditos, dichas explicaciones deberán incluir datos que permitan al cliente entender el modo de cálculo de las cuotas y de otros posibles costes o penalizaciones, así como una clara descripción de las obligaciones asumidas por el cliente y de las consecuencias derivadas de su incumplimiento.</p>
+          <p class="parrafo">En los supuestos en que, en dichas operaciones de préstamo o de crédito, se contemple la existencia de avalistas, estos deberán ser informados detalladamente del contenido de sus obligaciones y de las responsabilidades que asumen.</p>
+          <p class="parrafo">2. En el caso de productos o servicios bancarios:</p>
+          <p class="parrafo_2">a) que impliquen riesgos especiales, como, por ejemplo, el de una remuneración nula en los depósitos estructurados o híbridos con garantía del principal, o el de un potencial aumento significativo del coste del préstamo como consecuencia de sus características específicas;</p>
+          <p class="parrafo">b) o que, para su correcta apreciación por parte del cliente, requieran la evaluación de múltiples aspectos, tales como la evolución (pasada o futura) de índices de referencia o del precio de productos vinculados cuya contratación resulte necesaria;</p>
+          <p class="parrafo">c) o que, como resultado de su cuantía y duración, entrañen obligaciones para el cliente que puedan resultar especialmente onerosas;</p>
+          <p class="parrafo">d) o cuya comercialización se acompañe de una recomendación personalizada, especialmente en el caso de campañas de distribución masiva de productos o servicios mencionados en las letras precedentes,</p>
+          <p class="parrafo_2">las entidades deberán extremar la diligencia en las explicaciones que se han de facilitar al cliente al que se ofrezcan, con el fin de que este pueda comprender las características del producto y de que sea capaz de adoptar una decisión informada y evaluar, de acuerdo con sus conocimientos y experiencia, la adecuación del producto ofrecido a sus intereses. A tal fin, recabarán del cliente la información adecuada sobre sus necesidades y su situación financiera, y ajustarán la información que le suministren a los datos así recabados.</p>
+          <p class="parrafo">3. Cuando las entidades hubieran hecho entrega al cliente de una oferta vinculante y, por cualquier circunstancia legalmente admisible, se produjera una discrepancia entre las condiciones financieras o de cualquier otra naturaleza que figuren en dicha oferta y las que finalmente se incluyan en el documento contractual definitivo, las entidades vendrán obligadas a advertir clara y expresamente al cliente de dicha discrepancia y a reflejar en el contrato el conocimiento de la misma por el cliente.</p>
+          <p class="parrafo">4. El deber de diligencia a que se refiere el artículo 13 de la Orden comprenderá, igualmente:</p>
+          <p class="parrafo_2">a) Facilitar sin dilación injustificada la información que permita a los herederos de un cliente –ante su petición y una vez acreditada tal condición– conocer la situación patrimonial del causante en la entidad al tiempo de su fallecimiento y con posterioridad al mismo.</p>
+          <p class="parrafo">b) Sin perjuicio de la normativa especial que regule los saldos en presunción de abandono, facilitar a los titulares información sobre la existencia de depósitos a la vista u otros aparentemente en desuso, advirtiéndoles de que dicha situación podría generarles gastos o perjuicios.</p>
+          <p class="parrafo">c) En el caso de que, antes de iniciar una relación de negocio, las entidades hayan recibido del cliente una provisión de fondos, deberán proceder a su devolución en el plazo máximo de un mes desde su recepción, en caso de que no se formalice el servicio solicitado por el cliente, sin perjuicio de que, cuando la entidad deniegue de forma expresa el producto o servicio solicitado, la devolución del importe de la provisión se efectúe en el plazo máximo de dos días hábiles, a contar desde el momento en que se hubiese producido tal denegación.</p>
+          <p class="parrafo_2">5. Asimismo, las entidades desempeñarán con la máxima diligencia el deber de colaboración activa exigido en el artículo 15.2 de la Orden, al objeto de facilitar el traslado eficaz y ágil a otra entidad de crédito de las operaciones financieras que empleen como soporte un depósito a la vista.</p>
+          <blockquote>
+            <p class="nota_pie">Se modifica el primer párrafo del apartado 1 por la disposición final 1.3 de la Circular 2/2019, de 29 de marzo de 2019. <a class="refPost">Ref. BOE-A-2019-4955#df</a></p>
+          </blockquote>
+        </version>
+      </bloque>
+<bloque id="civ" tipo="encabezado" titulo="CAPÍTULO IV">
+        <version id_norma="BOE-A-2012-9058" fecha_publicacion="20120706" fecha_vigencia="20121006">
+          <p class="capitulo_num">CAPÍTULO IV</p>
+          <p class="capitulo_tit">Información contractual e información posterior al contrato</p>
+        </version>
+      </bloque>
+<bloque id="normaoctava" tipo="precepto" titulo="Norma octava">
+        <version id_norma="BOE-A-2012-9058" fecha_publicacion="20120706" fecha_vigencia="20121006">
+          <p class="articulo">Norma octava. Información contractual. Casos especiales.</p>
+          <p class="parrafo_2">La entrega y el contenido de los contratos correspondientes a la prestación de servicios bancarios de crédito al consumo, según se definen en la Ley 16/2011, se regirán por lo dispuesto en dicha Ley. Asimismo, en lo no previsto en ese texto legal, serán de aplicación las previsiones contenidas al respecto en la Orden y en esta Circular, y en particular lo dispuesto en la letra a) del apartado 2 de la norma décima.</p>
+          <p class="parrafo">La entrega y el contenido de los contratos relativos a la prestación de servicios de pago se determinarán conforme a lo previsto en la Orden EHA/1608/2010.</p>
+          <p class="parrafo">La entrega y el contenido de los contratos relativos a la prestación de servicios bancarios de crédito y préstamo hipotecario a los que se refiere el capítulo II del título III de la Orden se determinarán conforme a lo previsto en dicha norma.</p>
+        </version>
+        <version id_norma="BOE-A-2022-5524" fecha_publicacion="20220406" fecha_vigencia="20221006">
+          <p class="articulo">Norma octava. Información contractual. Casos especiales.</p>
+          <p class="parrafo_2">La entrega y el contenido de los contratos correspondientes a la prestación de servicios bancarios de crédito al consumo, según se definen en la Ley 16/2011, se regirán por lo dispuesto en dicha ley. Asimismo, en lo no previsto en ese texto legal, serán de aplicación las previsiones contenidas al respecto en la Orden y en esta Circular, y en particular lo dispuesto en la letra a) del apartado 2 de la norma décima.</p>
+          <p class="parrafo">La entrega y el contenido de los contratos relativos a la prestación de servicios de pago se determinarán conforme a lo previsto en la Orden 1263/2019.</p>
+          <p class="parrafo">La entrega y el contenido de los contratos relativos a la prestación de servicios bancarios de crédito y préstamo hipotecario a los que se refiere el capítulo II del título III de la Orden se determinarán conforme a lo previsto en dicha norma.</p>
+          <blockquote caduca="20221006" class="soloTexto">
+            <p class="parrafo">Téngase en cuenta que esta actualización, establecida por la norma tercera.3 de la Circular 3/2022, de 30 de marzo. <a class="refPost">Ref. BOE-A-2022-5524#nt</a>, entra en vigor el 6 de octubre de 2022, según determina su disposición final segunda.</p>
+            <p class="cita_con_pleca">Redacción anterior:</p>
+            <p class="parrafo_2">"La entrega y el contenido de los contratos correspondientes a la prestación de servicios bancarios de crédito al consumo, según se definen en la Ley 16/2011, se regirán por lo dispuesto en dicha Ley. Asimismo, en lo no previsto en ese texto legal, serán de aplicación las previsiones contenidas al respecto en la Orden y en esta Circular, y en particular lo dispuesto en la letra a) del apartado 2 de la norma décima.</p>
+            <p class="parrafo">La entrega y el contenido de los contratos relativos a la prestación de servicios de pago se determinarán conforme a lo previsto en la Orden EHA/1608/2010.</p>
+            <p class="parrafo">La entrega y el contenido de los contratos relativos a la prestación de servicios bancarios de crédito y préstamo hipotecario a los que se refiere el capítulo II del título III de la Orden se determinarán conforme a lo previsto en dicha norma."</p>
+          </blockquote>
+          <blockquote>
+            <p class="nota_pie">Se modifica, con efectos de 6 de octubre de 2022, por la norma tercera.3 de la Circular 3/2022, de 30 de marzo. <a class="refPost">Ref. BOE-A-2022-5524#nt</a></p>
+          </blockquote>
+        </version>
+      </bloque>
+</texto>
+</data>
+</response>

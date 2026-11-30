@@ -308,23 +308,25 @@ def test_legal_document_doc_id_and_format_compatibility() -> None:
 
     with pytest.raises(ValidationError):
         make_document(
-            norma=Norma.BDE_CIRCULAR_4_2017,
-            doc_id="BOE-A-2017-14334",
-            short_label="CBE 4/2017",
-            publication_date=date(2017, 12, 6),
-            url_oficial="https://www.boe.es/buscar/act.php?id=BOE-A-2017-14334",
-            source_url="https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2017-14334/texto",
+            norma=Norma.BDE_CIRCULAR_5_2012,
+            doc_id="BOE-A-2012-9058",
+            short_label="CBE 5/2012",
+            publication_date=date(2012, 7, 6),
+            fecha_aplicacion=date(2012, 10, 6),
+            url_oficial="https://www.boe.es/buscar/act.php?id=BOE-A-2012-9058",
+            source_url="https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2012-9058",
             source_format=SourceFormat.EURLEX_HTML,
             unit_type=UnitType.NORMA,
         )
 
     boe_doc = make_document(
-        norma=Norma.BDE_CIRCULAR_4_2017,
-        doc_id="BOE-A-2017-14334",
-        short_label="CBE 4/2017",
-        publication_date=date(2017, 12, 6),
-        url_oficial="https://www.boe.es/buscar/act.php?id=BOE-A-2017-14334",
-        source_url="https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2017-14334/texto",
+        norma=Norma.BDE_CIRCULAR_5_2012,
+        doc_id="BOE-A-2012-9058",
+        short_label="CBE 5/2012",
+        publication_date=date(2012, 7, 6),
+        fecha_aplicacion=date(2012, 10, 6),
+        url_oficial="https://www.boe.es/buscar/act.php?id=BOE-A-2012-9058",
+        source_url="https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2012-9058",
         source_format=SourceFormat.BOE_XML,
         unit_type=UnitType.NORMA,
     )

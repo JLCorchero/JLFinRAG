@@ -1,0 +1,302 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Extracto de la Circular 1/2026 del Banco de España (BOE-A-2026-22720), consolidado. -->
+<response>
+<status>
+    <code>200</code>
+    <text>ok</text>
+  </status>
+<data>
+<metadatos>
+      <fecha_actualizacion>20261119T073947Z</fecha_actualizacion>
+      <identificador>BOE-A-2026-22720</identificador>
+      <ambito codigo="1">Estatal</ambito>
+      <departamento codigo="1020">Banco de España</departamento>
+      <rango codigo="1390">Circular</rango>
+      <fecha_disposicion>20261021</fecha_disposicion>
+      <numero_oficial>1/2026</numero_oficial>
+      <titulo>Circular 1/2026, de 21 de octubre, del Banco de España, sobre la Central de Información de Riesgos.</titulo>
+      <diario>Boletín Oficial del Estado</diario>
+      <fecha_publicacion>20261030</fecha_publicacion>
+      <diario_numero>270</diario_numero>
+      <fecha_vigencia>20261119</fecha_vigencia>
+      <estatus_derogacion>N</estatus_derogacion>
+      <estatus_anulacion>N</estatus_anulacion>
+      <vigencia_agotada>N</vigencia_agotada>
+      <estado_consolidacion codigo="3">Finalizado</estado_consolidacion>
+      <url_eli>https://www.boe.es/eli/es/cir/2026/10/21/1</url_eli>
+      <url_html_consolidada>https://www.boe.es/buscar/act.php?id=BOE-A-2026-22720</url_html_consolidada>
+    </metadatos>
+<texto>
+<bloque id="ci" tipo="encabezado" titulo="CAPÍTULO I">
+        <version id_norma="BOE-A-2026-22720" fecha_publicacion="20261030" fecha_vigencia="20261119">
+          <p class="capitulo_num">CAPÍTULO I</p>
+          <p class="capitulo_tit">Entidades declarantes y riesgos y personas declarables</p>
+        </version>
+      </bloque>
+<bloque id="np" tipo="precepto" titulo="Norma primera">
+        <version id_norma="BOE-A-2026-22720" fecha_publicacion="20261030" fecha_vigencia="20261119">
+          <p class="articulo">Norma primera. Ámbito de aplicación.</p>
+          <p class="parrafo">1. La obligación de declarar al servicio público de la CIR alcanza a los siguientes sujetos (en adelante, entidades declarantes):</p>
+          <p class="parrafo_2">a) Entidades de crédito (Instituto de Crédito Oficial, bancos, cajas de ahorros y cooperativas de crédito), incluidas las sucursales en España de entidades de crédito extranjeras y las que operen en España en régimen de libre prestación de servicios.</p>
+          <p class="parrafo">b) Establecimientos financieros de crédito.</p>
+          <p class="parrafo">c) Entidades de pago, incluidas las que operen en España, en el ejercicio del derecho de libertad de establecimiento y en régimen de libre prestación de servicios, que realicen la actividad de crédito señalada en el artículo 20.3 del Real Decreto-ley 19/2018, de 23 de noviembre, de servicios de pago y otras medidas urgentes en materia financiera.</p>
+          <p class="parrafo">d) Entidades de dinero electrónico, incluidas las que operen en España, en el ejercicio del derecho de libertad de establecimiento y en régimen de libre prestación de servicios, que realicen la actividad de crédito señalada en el artículo 8.1.b) de la Ley 21/2011, de 26 de julio, de dinero electrónico.</p>
+          <p class="parrafo">e) Sociedades de garantía recíproca y sociedades de reafianzamiento.</p>
+          <p class="parrafo">f) Sociedad de Gestión de Activos Procedentes de la Reestructuración Bancaria, SA (Sareb).</p>
+          <p class="parrafo">g) Banco de España.</p>
+          <p class="parrafo">h) Fondo de Garantía de Depósitos de Entidades de Crédito.</p>
+          <p class="parrafo">i) Sociedad Anónima Estatal de Caución Agraria (SAECA).</p>
+          <p class="parrafo">j) Los prestamistas inmobiliarios a los que se refiere la Ley 5/2019, de 15 de marzo, reguladora de los contratos de crédito inmobiliario, no incluidos en categorías anteriores.</p>
+          <p class="parrafo_2">2. La obligación recogida en el apartado 1 alcanza, en el caso de las entidades españolas, a la totalidad de su negocio, incluido el realizado por sus sucursales en el extranjero, y al de las sociedades instrumentales integradas en su grupo consolidable cuando sean residentes en España, y su negocio prolongación de la actividad de dicho grupo.</p>
+          <p class="parrafo">Las sucursales en España de entidades de crédito extranjeras, así como las entidades de pago y las de dinero electrónico que operen en España en ejercicio del derecho de libertad de establecimiento, solo declararán a la CIR la operativa de sus oficinas en España.</p>
+          <p class="parrafo">Las entidades de crédito, las entidades de pago y las entidades de dinero electrónico que operen en España en régimen de libre prestación de servicios solo declararán a la CIR las operaciones derivadas de la prestación de servicios financieros en territorio español sin establecimiento permanente en las que alguno de los titulares directos sea residente en España. En las operaciones declaradas por estas entidades se incluirán todos los intervinientes en la misma, tanto residentes en España como no residentes.</p>
+          <p class="parrafo">A efectos de esta circular, y con objeto de determinar las obligaciones de remisión de la información, se entenderá como entidades sujetas a declaración reducida las siguientes entidades declarantes: las entidades de crédito que operen en España en régimen de libre prestación de servicios incluidas en la letra a) del apartado 1, las entidades de pago a las que se refiere la letra c) del apartado 1, las entidades de dinero electrónico a las que se refiere la letra d) del apartado 1 y los prestamistas inmobiliarios a los que se refiere la letra j) del apartado 1.</p>
+          <p class="parrafo">Cuando las entidades declarantes no puedan facilitar de forma individualizada todos o parte de los datos que se han de declarar de las operaciones registradas en una sucursal en el extranjero por estar radicada en un país cuya legislación lo impida, deberán enviar al Banco de España una declaración en la que se justifique suficientemente a juicio de este dicha circunstancia, detallando de manera específica a qué datos afecta la imposibilidad legal de remisión a la CIR y la normativa en que se basa, de la que se enviará una copia junto con la referida declaración. La declaración se deberá actualizar al menos cada dos años si se mantiene el impedimento legal para facilitar los datos de forma individualizada. Si cesara la causa que impedía el envío de datos, las entidades declarantes deberán comunicarlo al Banco de España y, a partir de ese momento, comenzar a declararlos de forma individualizada.</p>
+          <p class="parrafo">3. A efectos de esta circular, la definición de agente observado será la establecida en el artículo 1.9 del Reglamento (UE) 2016/867 del Banco Central Europeo, de 18 de mayo, sobre la recopilación de datos granulares de crédito y de riesgo crediticio (BCE/2016/13). A tal efecto, se entenderá por agente observado:</p>
+          <p class="parrafo_2">a) La parte doméstica de la entidad de crédito residente en un Estado miembro informador (negocios en el país de residencia de su sede central) y, en su caso, cada una de sus sucursales en el extranjero.</p>
+          <p class="parrafo">b) Las sucursales en un Estado miembro informador de una entidad de crédito que sea no residente en uno de esos Estados.</p>
+          <p class="parrafo">Se entiende por Estado miembro informador aquel que informe al Banco Central Europeo conforme a lo dispuesto en el Reglamento (UE) 2016/867del Banco Central Europeo, de 18 de mayo.</p>
+        </version>
+      </bloque>
+<bloque id="ns" tipo="precepto" titulo="Norma segunda">
+        <version id_norma="BOE-A-2026-22720" fecha_publicacion="20261030" fecha_vigencia="20261119">
+          <p class="articulo">Norma segunda. Riesgos declarables.</p>
+          <p class="parrafo">1. Los riesgos declarables a la CIR son las operaciones instrumentadas en forma de préstamos, valores representativos de deuda, garantías financieras, compromisos de préstamo, otros compromisos con riesgo de crédito y préstamos de valores.</p>
+          <p class="parrafo">La declaración de estas operaciones se realizará con las precisiones que se indican en los siguientes apartados y con el detalle que se establezca en las aplicaciones técnicas que a tal efecto se publicarán en la web del Banco de España.</p>
+          <p class="parrafo">A efectos de esta circular, se consideran:</p>
+          <p class="parrafo_2">a) Préstamos: Las financiaciones otorgadas por la entidad, cualquiera que sea la forma en la que estén instrumentadas, excepto los valores representativos de deuda, aunque los importes no se hayan dispuesto.</p>
+          <p class="parrafo">Los préstamos se clasifican, en función de sus características, en:</p>
+          <p class="parrafo_2">i) Crédito comercial: Los préstamos concedidos sobre la base de derechos de cobro (efectos u otros documentos) que surgen al aplazar el cobro de operaciones de compraventa de bienes o prestación de servicios. El crédito comercial incluye:</p>
+          <p class="parrafo_2">1) Operaciones con recurso: Cuando el cedente de los derechos de cobro retiene sustancialmente todos los riesgos y beneficios, con independencia de cómo se denomine la operación en el contrato, o cuando, sin transferirlos ni retenerlos sustancialmente, la entidad declarante no adquiere el control de sus flujos de efectivo.</p>
+          <p class="parrafo">2) Operaciones sin recurso: Cuando el cedente transfiere sustancialmente todos los riesgos y beneficios de los derechos de cobro, o cuando, sin transferirlos ni retenerlos sustancialmente, la entidad declarante adquiere el control de sus flujos de efectivo.</p>
+          <p class="parrafo_2">ii) Crédito financiero: Las operaciones que, siendo préstamos declarables a la CIR, no están instrumentadas como crédito comercial, arrendamiento financiero o préstamos de recompra inversa.</p>
+          <p class="parrafo">iii) Arrendamientos financieros: Las operaciones de arrendamiento que la entidad declarante debe registrar contablemente como préstamos porque ha transferido sustancialmente todos los riesgos y beneficios inherentes a la propiedad del activo objeto del contrato, aunque tengan la consideración de arrendamiento operativo para el arrendatario. Este concepto recoge las cuotas que ha de pagar el arrendatario.</p>
+          <p class="parrafo">iv) Préstamos de recompra inversa: Los préstamos concedidos a cambio de valores u oro transferidos temporalmente mediante una compra con retrocesión no opcional, así como los importes entregados como garantía en efectivo de valores recibidos en préstamo.</p>
+          <p class="parrafo_2">Las operaciones que se han de declarar como préstamos a la CIR no incluyen, aunque sean derechos de cobro a favor de la entidad, los importes pendientes de cobro por cheques, los saldos frente a cámaras y organismos liquidadores por operaciones en bolsa y mercados organizados, las fianzas dadas en efectivo, los dividendos pasivos exigidos, las comisiones por garantías financieras y los demás saldos deudores que no tengan la naturaleza de préstamo a efectos de los requerimientos estadísticos de la Unión Económica y Monetaria.</p>
+          <p class="parrafo">b) Valores representativos de deuda: Las obligaciones y demás valores que creen o reconozcan una deuda para su emisor, incluso los efectos negociables emitidos para su negociación entre un colectivo abierto de inversionistas, que devenguen una remuneración consistente en un interés, implícito o explícito, cuyo tipo, fijo o definido por referencia a otros, se establezca contractualmente, o incorporen un derivado implícito con características y riesgos económicos distintos a los del contrato principal, y se instrumenten en títulos o en anotaciones en cuenta, cualquiera que sea el sujeto emisor, excepto los hogares.</p>
+          <p class="parrafo">c) Garantías financieras: Los contratos que exigen que el emisor efectúe pagos específicos para reembolsar al acreedor por la pérdida en la que incurre cuando un deudor específico incumpla su obligación de pago de acuerdo con las condiciones, originales o modificadas, de un instrumento de deuda, con independencia de su forma jurídica.</p>
+          <p class="parrafo">d) Compromisos de préstamo: Los compromisos firmes de conceder préstamos con unas condiciones y términos preestablecidos, excepto los disponibles en operaciones que cumplen la definición de préstamo.</p>
+          <p class="parrafo">e) Otros compromisos con riesgo de crédito: Los compromisos que cumplen la definición de riesgo de crédito declarable a la CIR no incluidos en los apartados anteriores. En concreto, en esta categoría se incluyen los avales y cauciones prestados que no cumplan la definición de garantía financiera, los créditos documentarios irrevocables y los disponibles en otros compromisos (pólizas de riesgo global-multiuso y líneas de avales, créditos documentarios y créditos por disposiciones).</p>
+          <p class="parrafo">f) Préstamos de valores: Las operaciones en las que la entidad declarante cede al prestatario la plena titularidad de unos valores con el compromiso de devolver otros de la misma clase que los recibidos sin efectuar ningún desembolso, salvo el pago de comisiones. Cuando en una operación de préstamo de valores ambas entidades intercambien valores, se considerará entidad prestamista la que cobre las comisiones.</p>
+          <p class="parrafo_2">2. Las entidades de crédito y las sucursales en España de entidades de crédito extranjeras también declararán a la CIR:</p>
+          <p class="parrafo_2">a) Los préstamos concedidos por la sede central a sus sucursales en el extranjero, así como los que estas tengan con la sede central u otras sucursales de la entidad.</p>
+          <p class="parrafo">b) Los préstamos no originados por la entidad que sean administrados por alguno de sus agentes observados residente en un Estado miembro informador, siempre que: i) al menos un deudor sea una persona jurídica o entidad sin personalidad jurídica, y ii) el acreedor sea una persona jurídica distinta de un agente observado residente en un Estado miembro informador.</p>
+          <p class="parrafo">c) Los préstamos fiduciarios gestionados por los agentes observados, siempre que al menos un deudor sea una persona jurídica. A estos efectos, préstamos fiduciarios son aquellos en los que el agente observado actúa en nombre propio, pero por cuenta y riesgo de un tercero distinto de un agente observado residente en un Estado miembro informador.</p>
+          <p class="parrafo_2">3. Los riesgos declarables se clasificarán, en función de la naturaleza en la que intervengan los titulares en la operación, en:</p>
+          <p class="parrafo_2">a) Riesgos directos: Los riesgos contraídos con los primeros obligados al pago de los préstamos (con las precisiones que se indican en la norma tercera, apartado 4), los emisores de valores representativos de deuda, las personas sobre las que se ha concedido una garantía financiera u otro tipo de aval o caución, y las contrapartes de los restantes compromisos y de los préstamos de valores.</p>
+          <p class="parrafo">b) Riesgos indirectos: Los riesgos contraídos con los garantes, vendedores de protección en titulizaciones sintéticas o derivados de crédito, aseguradores, afianzadores, personas que no siendo titulares de riesgos directos hayan comprometido su firma en operaciones de cartera comercial o efectos financieros y demás personas que respondan del riesgo en caso de incumplimiento de los titulares de los riesgos directos, así como los terceros que se hayan comprometido a adquirir el activo cedido en operaciones de arrendamiento financiero si no lo hacen los arrendatarios.</p>
+          <p class="parrafo_2">4. La declaración de riesgos a la CIR debe hacerse de forma individualizada, es decir, operación a operación. Para ello, las entidades declarantes asignarán a cada operación –o a cada parte en la que se tenga que dividir conforme a lo dispuesto en la norma tercera, apartado 3– un código único, que se debe mantener invariable durante su vida. Dicho código no se podrá reutilizar en el futuro para declarar otras operaciones. Cuando, por motivos de gestión interna, resulte estrictamente necesario, el Banco de España podrá permitir un cambio de código. En este caso, las entidades se atendrán a lo dispuesto en la norma undécima.</p>
+          <p class="parrafo">No obstante lo indicado en el párrafo anterior, no se declararán las operaciones cuando se trate de préstamos a plazo (siempre que su finalidad sea el consumo, su importe al inicio de la operación sea inferior a 1.000 euros y su plazo original sea igual o inferior a veinticuatro meses), <em>factoring</em> sin recurso, tarjetas de crédito, descubiertos o resto de préstamos a la vista, y, además, todos los titulares cumplan los siguientes criterios:</p>
+          <p class="parrafo_2">a) Pertenezcan al sector institucional hogares o sean sociedades no financieras, o instituciones sin fines de lucro al servicio de los hogares, en las que no participen, en su capital o vía derechos de voto, entidades que tengan la consideración de sector público español, conforme a lo dispuesto en el artículo 2 de la Ley Orgánica 2/2012, de 27 de abril, de Estabilidad Presupuestaria y Sostenibilidad Financiera;</p>
+          <p class="parrafo">b) no tengan otro tipo de operaciones declarables a la CIR;</p>
+          <p class="parrafo">c) su riesgo acumulado, directo e indirecto, en la entidad declarante sea inferior a 1.000 euros, y</p>
+          <p class="parrafo">d) no tengan importes calificados como normales en vigilancia especial o dudosos, o el importe total de las operaciones con dichas calificaciones sea inferior a 100 euros.</p>
+          <p class="parrafo_2">5. Los riesgos transferidos y los adquiridos a terceros en los que la entidad cedente continúe con su gestión ante los titulares se declararán a la CIR conforme a lo dispuesto en la norma decimocuarta.</p>
+          <p class="parrafo">6. No obstante lo señalado en los apartados anteriores, el Fondo de Garantía de Depósitos de Entidades de Crédito no declarará las garantías que preste ante entidades declarantes como consecuencia de esquemas de protección de activos comprendidos en planes de actuación o reestructuración, o en otras medidas de apoyo a entidades de crédito adoptadas conforme a la normativa que regula su funcionamiento.</p>
+          <p class="parrafo">Por su parte, las sociedades de reafianzamiento no declararán las operaciones en las que reafiancen las garantías financieras y los avales y otras cauciones no financieros prestados por otras entidades declarantes a la CIR.</p>
+          <p class="parrafo">7. Los préstamos y valores representativos de deuda impagados continuarán declarándose a la CIR hasta la extinción de todos los derechos de la entidad (por prescripción, por condonación o por otras causas) o hasta su recuperación.</p>
+        </version>
+      </bloque>
+<bloque id="an" tipo="encabezado" titulo="ANEJO">
+        <version id_norma="BOE-A-2026-22720" fecha_publicacion="20261030" fecha_vigencia="20261119">
+          <p class="anexo_num">ANEJO</p>
+          <p class="anexo_tit">Información de los riesgos que se facilitará a las entidades declarantes y a los intermediarios de crédito inmobiliario</p>
+          <table class="tabla_ancha">
+            <colgroup>
+              <col width="21%"/>
+              <col width="79%"/>
+            </colgroup>
+            <thead>
+              <tr>
+                <th class="cabeza_tabla">Dimensión</th>
+                <th class="cabeza_tabla">Contenido</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="cuerpo_tabla_izq">Naturaleza de la intervención en la operación.</td>
+                <td class="cuerpo_tabla_izq">
+                  <p class="cuerpo_tabla_izq">Naturaleza con la que interviene el titular en la operación:</p>
+                  <p class="cuerpo_tabla_izq">– Titular de riesgo directo.</p>
+                  <p class="cuerpo_tabla_izq">– Garante.</p>
+                  <p class="cuerpo_tabla_izq">– Compromiso de firma en efectos.</p>
+                </td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_izq">Solidario/colectivo.</td>
+                <td class="cuerpo_tabla_izq">
+                  <p class="cuerpo_tabla_izq">Indica si el titular participa de forma solidaria o colectiva (junto con otros socios colectivos o integrantes de agrupaciones de interés económico) en la operación:</p>
+                  <p class="cuerpo_tabla_izq">– Solidario (número de partícipes).</p>
+                  <p class="cuerpo_tabla_izq">– Colectivo (número de partícipes).</p>
+                </td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_izq">Tipo de producto.</td>
+                <td class="cuerpo_tabla_izq">
+                  <p class="cuerpo_tabla_izq">Tipo básico de producto al que pertenece la operación:</p>
+                  <p class="cuerpo_tabla_izq">– Crédito comercial con recurso.</p>
+                  <p class="cuerpo_tabla_izq">– Crédito comercial sin recurso.</p>
+                  <p class="cuerpo_tabla_izq">– Crédito financiero.</p>
+                  <p class="cuerpo_tabla_izq">– Arrendamiento financiero para el arrendatario.</p>
+                  <p class="cuerpo_tabla_izq">– Préstamos de recompra inversa.</p>
+                  <p class="cuerpo_tabla_izq">– Valor representativo de deuda.</p>
+                  <p class="cuerpo_tabla_izq">– Aval financiero.</p>
+                  <p class="cuerpo_tabla_izq">– Depósitos a futuro.</p>
+                  <p class="cuerpo_tabla_izq">– Avales y cauciones no financieros prestados.</p>
+                  <p class="cuerpo_tabla_izq">– Créditos documentarios irrevocables.</p>
+                  <p class="cuerpo_tabla_izq">– Disponible en otros compromisos.</p>
+                  <p class="cuerpo_tabla_izq">– Valores prestados.</p>
+                </td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_izq">Moneda.</td>
+                <td class="cuerpo_tabla_izq">
+                  <p class="cuerpo_tabla_izq">Moneda en la que está denominada la operación:</p>
+                  <p class="cuerpo_tabla_izq">– Euro.</p>
+                  <p class="cuerpo_tabla_izq">– Libra esterlina.</p>
+                  <p class="cuerpo_tabla_izq">– Corona sueca.</p>
+                  <p class="cuerpo_tabla_izq">– Corona danesa.</p>
+                  <p class="cuerpo_tabla_izq">– Corona noruega.</p>
+                  <p class="cuerpo_tabla_izq">– Dólar USA.</p>
+                  <p class="cuerpo_tabla_izq">– Dólar canadiense.</p>
+                  <p class="cuerpo_tabla_izq">– Yen.</p>
+                  <p class="cuerpo_tabla_izq">– Franco suizo.</p>
+                  <p class="cuerpo_tabla_izq">– Otras.</p>
+                </td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_izq">Plazo residual.</td>
+                <td class="cuerpo_tabla_izq">
+                  <p class="cuerpo_tabla_izq">Plazo entre la fecha a la que se refiere la declaración y la de vencimiento de la operación:</p>
+                  <p class="cuerpo_tabla_izq">– Hasta tres meses.</p>
+                  <p class="cuerpo_tabla_izq">– Más de tres meses y hasta un año.</p>
+                  <p class="cuerpo_tabla_izq">– Más de un año y hasta cinco años.</p>
+                  <p class="cuerpo_tabla_izq">– Más de cinco años.</p>
+                  <p class="cuerpo_tabla_izq">– Vencimiento indeterminado.</p>
+                  <p class="cuerpo_tabla_izq">– No aplicable.</p>
+                  <p class="cuerpo_tabla_izq">Cuando la «Naturaleza de la intervención en la operación» del titular sea «Compromiso de firma en efectos», se indicará el valor «No aplicable» en esta dimensión.</p>
+                </td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_izq">
+                  <p class="cuerpo_tabla_izq">Garantía real principal.</p>
+                  <p class="cuerpo_tabla_izq">Tipo de garantía real principal.</p>
+                </td>
+                <td class="cuerpo_tabla_izq">
+                  <p class="cuerpo_tabla_izq">Tipo de garantía real que cubre las operaciones:</p>
+                  <p class="cuerpo_tabla_izq">– Sin garantía real.</p>
+                  <p class="cuerpo_tabla_izq">– Hipoteca inmobiliaria.</p>
+                  <p class="cuerpo_tabla_izq">– Garantía pignoraticia (activos financieros).</p>
+                  <p class="cuerpo_tabla_izq">– Resto de las garantías reales.</p>
+                  <p class="cuerpo_tabla_izq">– No aplicable.</p>
+                  <p class="cuerpo_tabla_izq">Cuando la «Naturaleza de la intervención en la operación» del titular sea «Compromiso de firma en efectos», se indicará el valor «No aplicable» en esta dimensión.</p>
+                </td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_izq">
+                  <p class="cuerpo_tabla_izq">Garantía real principal.</p>
+                  <p class="cuerpo_tabla_izq">Cobertura de la garantía real principal.</p>
+                </td>
+                <td class="cuerpo_tabla_izq">
+                  <p class="cuerpo_tabla_izq">Para el tipo de garantía de la dimensión «Tipo de garantía real principal», indica si la cobertura es:</p>
+                  <p class="cuerpo_tabla_izq">– Total.</p>
+                  <p class="cuerpo_tabla_izq">– Parcial.</p>
+                  <p class="cuerpo_tabla_izq">– No aplicable.</p>
+                  <p class="cuerpo_tabla_izq">Cuando la «Naturaleza de la intervención en la operación» del titular sea «Compromiso de firma en efectos», se indicará el valor «No aplicable» en esta dimensión.</p>
+                </td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_izq">
+                  <p class="cuerpo_tabla_izq">Garantía personal principal.</p>
+                  <p class="cuerpo_tabla_izq">Tipo de garantía personal principal.</p>
+                </td>
+                <td class="cuerpo_tabla_izq">
+                  <p class="cuerpo_tabla_izq">Tipo de garantía personal, adicional a la de los titulares del riesgo directo, con la que cuente la operación facilitada por garantes, salvo que la garantía sea sin conocimiento del titular, o comprometida en los efectos en los que se instrumente la operación:</p>
+                  <p class="cuerpo_tabla_izq">– Garantía de Administraciones públicas.</p>
+                  <p class="cuerpo_tabla_izq">– Garantía de Cesce o empresas públicas cuya actividad principal sea el aseguramiento o aval de crédito.</p>
+                  <p class="cuerpo_tabla_izq">– Garantía de entidad declarante a la CIR.</p>
+                  <p class="cuerpo_tabla_izq">– Resto de las garantías personales.</p>
+                </td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_izq">
+                  <p class="cuerpo_tabla_izq">Garantía personal principal.</p>
+                  <p class="cuerpo_tabla_izq">Cobertura de la garantía personal principal.</p>
+                </td>
+                <td class="cuerpo_tabla_izq">
+                  <p class="cuerpo_tabla_izq">Para el tipo de garantía de la dimensión «Tipo de garantía personal principal», indica si la cobertura es:</p>
+                  <p class="cuerpo_tabla_izq">– Total.</p>
+                  <p class="cuerpo_tabla_izq">– Parcial.</p>
+                </td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_izq">Situación de la operación.</td>
+                <td class="cuerpo_tabla_izq">
+                  <p class="cuerpo_tabla_izq">Situación que corresponde a los importes que se informan:</p>
+                  <p class="cuerpo_tabla_izq">– Operación en suspenso.</p>
+                  <p class="cuerpo_tabla_izq">– Operaciones con incumplimientos de más de cuatro años.</p>
+                  <p class="cuerpo_tabla_izq">– Operaciones con incumplimientos de más de 90 días y hasta cuatro años.</p>
+                  <p class="cuerpo_tabla_izq">– Operación incluida en un convenio de acreedores.</p>
+                  <p class="cuerpo_tabla_izq">– Operación reestructurada o reunificada al amparo del Real Decreto-ley 6/2012.</p>
+                  <p class="cuerpo_tabla_izq">– Operación de refinanciación, refinanciada o reestructurada fuera del Real Decreto-ley 6/2012.</p>
+                  <p class="cuerpo_tabla_izq">– No aplicable.</p>
+                  <p class="cuerpo_tabla_izq">Cuando la «Naturaleza de la intervención en la operación» del titular sea «Compromiso de firma en efectos», se indicará el valor «No aplicable» en esta dimensión.</p>
+                </td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_centro" colspan="2">
+                  <em>Importes: riesgos directos</em>
+                </td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_izq">Riesgo dispuesto.</td>
+                <td class="cuerpo_tabla_izq"> </td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_izq">Total.</td>
+                <td class="cuerpo_tabla_izq">Importe del riesgo correspondiente a principal vencido o no, intereses y comisiones vencidos, intereses de demora y gastos exigibles pendientes de cobro.</td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_izq">Del que: Importes vencidos.</td>
+                <td class="cuerpo_tabla_izq">Importe del riesgo correspondiente a principal vencido, intereses y comisiones vencidos, intereses de demora y gastos exigibles pendientes de cobro cuando la fecha del primer incumplimiento de la operación tenga una antigüedad de más de 90 días.</td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_izq">Del que: Intereses de demora y gastos exigibles.</td>
+                <td class="cuerpo_tabla_izq">Importe del riesgo correspondiente a intereses de demora y gastos exigibles pendientes de cobro cuando la fecha del primer incumplimiento de la operación tenga una antigüedad de más de 90 días.</td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_izq">Riesgo disponible.</td>
+                <td class="cuerpo_tabla_izq">Importe del riesgo disponible, tanto con disponibilidad inmediata como condicionada.</td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_centro" colspan="2">
+                  <em>Importes: riesgos indirectos</em>
+                </td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_izq">Riesgo dispuesto.</td>
+                <td class="cuerpo_tabla_izq"> </td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_izq">Total.</td>
+                <td class="cuerpo_tabla_izq">Importe total del riesgo dispuesto garantizado.</td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_izq">Del que: Importes vencidos.</td>
+                <td class="cuerpo_tabla_izq">Importe del riesgo dispuesto garantizado vencido cuando la fecha del primer incumplimiento de la operación tenga una antigüedad de más de 90 días.</td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_izq">Del que: Intereses de demora y gastos exigibles.</td>
+                <td class="cuerpo_tabla_izq">Importe del riesgo dispuesto garantizado correspondiente a intereses de demora y gastos pendientes de cobro cuando la fecha del primer incumplimiento de la operación tenga una antigüedad de más de 90 días.</td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_izq">Riesgo disponible.</td>
+                <td class="cuerpo_tabla_izq">«Riesgo máximo garantizado» menos «Riesgo dispuesto garantizado».</td>
+              </tr>
+            </tbody>
+          </table>
+        </version>
+      </bloque>
+</texto>
+</data>
+</response>

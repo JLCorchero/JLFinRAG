@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Origen: extracto recortado de BOE API legislacion-consolidada (BOE-A-2016-1238, Circular 2/2016) -->
+<response>
+  <status>
+    <code>200</code>
+    <text>ok</text>
+  </status>
+  <data>
+    <texto fecha_actualizacion="20240615">
+      <bloque id="te" tipo="encabezado" titulo="TÍTULO">
+        <version id_norma="BOE-A-2016-1238" fecha_publicacion="20160209" fecha_vigencia="20160210">
+          <p class="centro_redonda">BANCO DE ESPAÑA</p>
+          <p class="documento_tit">Circular 2/2016, de 2 de febrero, del Banco de España, a las entidades de crédito, sobre supervisión y solvencia.</p>
+        </version>
+      </bloque>
+      <bloque id="no" tipo="precepto" titulo="Norma 1">
+        <version id_norma="BOE-A-2016-1238" fecha_publicacion="20160209" fecha_vigencia="20160210">
+          <p class="articulo">Norma 1. Objeto.</p>
+          <p class="parrafo">Texto inicial.</p>
+        </version>
+        <version id_norma="BOE-A-2022-9999" fecha_publicacion="20220510" fecha_vigencia="20220511">
+          <p class="articulo">Norma 1. Objeto.</p>
+          <p class="parrafo">Texto consolidado vigente.</p>
+        </version>
+      </bloque>
+    </texto>
+  </data>
+</response>

@@ -40,14 +40,14 @@ def test_catalog_has_unique_ids_and_exact_norma_coverage() -> None:
 
 
 def test_catalog_source_urls_match_identifiers_and_spanish_edition() -> None:
-    """Comprueba que las URLs de origen incluyen el identificador oficial y ``/ES/`` en EUR-Lex."""
+    """Comprueba que las URLs de origen incluyen el identificador y apuntan a Cellar en UE."""
     docs = _load_catalog_documents()
 
     for doc in docs:
         source_url = str(doc.source_url)
         if doc.source_format is SourceFormat.EURLEX_HTML:
             assert doc.doc_id in source_url
-            assert "/ES/" in source_url
+            assert "publications.europa.eu/resource/celex/" in source_url
         elif doc.source_format is SourceFormat.BOE_XML:
             assert doc.doc_id in source_url
 

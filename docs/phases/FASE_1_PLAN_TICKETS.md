@@ -83,7 +83,7 @@ correcta de DORA art. 19, apartado 4 identificado, considerando y anexo tipados,
 - En el consolidado se indexa **solo la última `<version>` vigente** de cada bloque y se **excluyen los
   bloques derogados o con vigencia agotada**, que quedan registrados en un log.
 - `fecha_vigencia` = fecha de la versión consolidada indexada; en el diario, `fecha_aplicacion` del catálogo.
-- Circular 4/2017: solo cuerpo de Normas; anexos excluidos y contados en un log.
+- Anexos excluidos de las Circulares y contados en un log (la 4/2017 se sustituyó por la 5/2012 en T1.1).
 **Tests obligatorios:** sobre fixtures: Normas detectadas en ambos esquemas, numeración ("Norma 5.ª" →
 `articulo="5"`, "Norma 5 bis" → `articulo="5 bis"`), jerarquía, **regresión multi-versión** (nunca se indexa
 la versión derogada), exclusión de bloques derogados y de anexos, idempotencia.

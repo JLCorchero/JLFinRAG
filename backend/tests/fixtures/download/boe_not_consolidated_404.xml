@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Origen: respuesta XML simulada de BOE API cuando una norma no tiene versión consolidada -->
+<response>
+  <status>
+    <code>404</code>
+    <text>No se ha encontrado el texto consolidado solicitado</text>
+  </status>
+  <data/>
+</response>
