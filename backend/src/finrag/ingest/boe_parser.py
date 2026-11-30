@@ -30,6 +30,7 @@ logger = logging.getLogger(__name__)
 _IGNORED_BLOCK_TYPES = frozenset({"nota_inicial", "preambulo", "firma"})
 _IGNORED_PARAGRAPH_CLASSES = frozenset({"nota_pie", "nota_pie_2"})
 _IMAGE_PARAGRAPH_CLASSES = frozenset({"imagen", "imagen_girada"})
+IMAGE_FORMULA_PLACEHOLDER = "[Fórmula publicada como imagen: consultar el texto oficial en el BOE]"
 
 _YYYYMMDD_RE = re.compile(r"^(\d{4})(\d{2})(\d{2})$")
 _ISO_DATE_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
@@ -101,8 +102,14 @@ def _parse_boe_date(raw: str | None) -> date | None:
 def _select_latest_version(
     bloque: etree._Element,
     default_date: date,
+    *,
+    as_of: date,
 ) -> tuple[etree._Element, date, bool]:
-    """Selecciona la ``<version>`` con mayor ``fecha_vigencia`` sin asumir el orden del XML."""
+    """Selecciona la ``<version>`` vigente a ``as_of`` sin asumir el orden del XML.
+
+    Descarta las versiones con ``fecha_vigencia > as_of`` (*vacatio legis*). Si todas las
+    versiones son futuras respecto a ``as_of``, selecciona la más antigua y registra un aviso.
+    """
     versions = bloque.findall("version")
     if not versions:
         block_ref = bloque.get("id") or bloque.get("titulo")
@@ -114,7 +121,24 @@ def _select_latest_version(
         pub = (ver.get("fecha_publicacion") or "").strip()
         return (parsed_fv or date.min, pub, idx)
 
-    _, latest = max(enumerate(versions), key=_sort_key)
+    eligible: list[tuple[int, etree._Element]] = []
+    for idx, ver in enumerate(versions):
+        parsed_fv = _parse_boe_date(ver.get("fecha_vigencia"))
+        if parsed_fv is not None and parsed_fv > as_of:
+            continue
+        eligible.append((idx, ver))
+
+    if eligible:
+        _, latest = max(eligible, key=_sort_key)
+    else:
+        _, latest = min(enumerate(versions), key=_sort_key)
+        logger.warning(
+            "Bloque '%s' solo tiene versiones futuras respecto a %s; usando la más antigua (%s).",
+            bloque.get("id") or bloque.get("titulo"),
+            as_of,
+            latest.get("fecha_vigencia"),
+        )
+
     parsed_date = _parse_boe_date(latest.get("fecha_vigencia"))
     if parsed_date is None:
         logger.warning(
@@ -351,13 +375,14 @@ def _extract_heading_and_body(
             continue
         if cls in _IMAGE_PARAGRAPH_CLASSES:
             logger.warning(
-                "Bloque '%s' contiene párrafo gráfico (%s) omitido del texto.",
+                "Bloque '%s' contiene párrafo gráfico (%s); insertando marcador literal.",
                 block_label,
                 cls,
             )
             text = _element_text(el)
-            if text:
-                body_blocks.append(text)
+            body_blocks.append(
+                f"{text} {IMAGE_FORMULA_PLACEHOLDER}" if text else IMAGE_FORMULA_PLACEHOLDER
+            )
             continue
 
         text = _element_text(el)
@@ -413,17 +438,20 @@ def _group_paragraphs(body_blocks: list[str]) -> list[ParsedParagraph]:
     return paragraphs
 
 
-def parse_boe(path: Path, doc: LegalDocument) -> ParseResult:
+def parse_boe(path: Path, doc: LegalDocument, *, as_of: date | None = None) -> ParseResult:
     """Parsea un XML consolidado del BOE y devuelve las unidades estructurales vigentes.
 
     Args:
         path: Ruta local al archivo XML consolidado descargado de la API del BOE.
         doc: Entrada oficial del catálogo correspondiente al documento.
+        as_of: Fecha de referencia para descartar versiones futuras (*vacatio legis*).
+            Por defecto ``date.today()``.
 
     Returns:
         ``ParseResult`` con las unidades vigentes en orden de aparición y el registro de
         unidades excluidas (anexos y bloques derogados o suprimidos).
     """
+    effective_as_of = as_of if as_of is not None else date.today()
     if doc.source_format is not SourceFormat.BOE_XML:
         raise ValueError(
             f"parse_boe requiere source_format='boe_xml', recibido '{doc.source_format.value}'."
@@ -463,7 +491,7 @@ def parse_boe(path: Path, doc: LegalDocument) -> ParseResult:
             continue
 
         version_el, fecha_vigencia, is_multiversion = _select_latest_version(
-            bloque, doc.fecha_aplicacion
+            bloque, doc.fecha_aplicacion, as_of=effective_as_of
         )
         if is_multiversion:
             multiversion_resolved += 1

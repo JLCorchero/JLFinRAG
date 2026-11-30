@@ -9,15 +9,14 @@
 
 ## 1. Foto Actual (Snapshot)
 - **Última actualización:** 2026-11-30
-- **Fase activa:** Fase 1 — Corpus y Chunking (**COMPLETADA, en auditoría**) · rama `fase-1-corpus`
+- **Fase activa:** Fase 1 **CERRADA** · Fase 2 por planificar (siguiente sesión)
 - **Rama / Worktree principal:** `main` (Fase 0) + `fase-1-corpus` (Fase 1, sin mergear) · Remoto: `github.com/JLCorchero/JLFinRAG` (privado) · Run Orca: `run_c0b2d86477dc`
-- **Equipo activo:** Orquestador: `Opus 5.5` · Implementador: `Gemini 4 Hydrogen` (`antigravity`, `gemini-4-hydrogen-high`) · Repetitivas: `Haiku 5.5` (`claude`, `claude-haiku-5-5`) · Auditoría: `Gemini 4 Neon` (`antigravity`, `gemini-4-neon-high`)
-- **Última auditoría (Gemini 4 Neon):** Fase 0 `APROBADO CON CONDICIONES` (integrado) · Fase 1 `EN CURSO`
+- **Equipo activo:** Orquestador: `Opus 5.5` · Implementador: `Gemini 4 Hydrogen` (`antigravity`, `gemini-4-hydrogen-medium`) · Repetitivas: `Haiku 5.5` (`claude`, `claude-haiku-5-5`) · Auditoría: `Gemini 4 Neon` (`antigravity`, `gemini-4-neon-high`)
+- **Última auditoría (Gemini 4 Neon):** Fase 1 `APROBADO CON CONDICIONES` (0 P0) → condiciones integradas en T1.8 (`FASE_1_ENTREGABLE.md` §8). Worker de auditoría a reutilizar: `ctx_36f726ca5f42`
 - **Bloqueantes (`P0`) abiertos:** Ninguno
 - **Siguiente acción exacta (para retomar):**
-  1. Procesar el veredicto de la auditoría de la Fase 1 (`docs/phases/FASE_1_ENTREGABLE.md`); consultar al usuario lo que cambie lo acordado.
-  2. Mergear `fase-1-corpus` en `main` y hacer push (con el OK del usuario).
-  3. Abrir la Fase 2 (indexación Qdrant híbrida + reranker) con `docs/phases/FASE_1_PLAN_TICKETS.md` (T1.1 → T1.5 → T1.2/T1.3 → T1.4 → T1.6 → T1.7).
+  1. (Si no está hecho) mergear `fase-1-corpus` en `main` y hacer push con el OK del usuario.
+  2. Abrir la Fase 2 (indexación Qdrant híbrida + reranker): Orquestador redacta `docs/phases/FASE_2_PLAN_TICKETS.md`.
 
 ---
 
@@ -31,11 +30,11 @@
 
 ## 3. Invariantes Activos
 - **Coste:** 0 € estricto (sin tarjeta de crédito).
-- **Corpus:** 10 documentos oficiales (733 unidades → 1.691 chunks ≤ 400 tokens) en **español**, en versión consolidada vigente si existe (`docs/corpus/catalog.yaml`): AI Act, DORA, MiCA, RTS DORA 2024/1772, 1773 y 1774, RTS MiCA 2025/305 y Circulares BdE 2/2016, 5/2012 (transparencia, sustituye a la 4/2017) y 1/2026. Fuente UE: Cellar + SPARQL (EUR-Lex bloquea con WAF).
+- **Corpus:** 10 documentos oficiales (733 unidades → 1.688 chunks ≤ 400 tokens) en **español**, en versión consolidada vigente si existe (`docs/corpus/catalog.yaml`): AI Act, DORA, MiCA, RTS DORA 2024/1772, 1773 y 1774, RTS MiCA 2025/305 y Circulares BdE 2/2016, 5/2012 (transparencia, sustituye a la 4/2017) y 1/2026. Fuente UE: Cellar + SPARQL (EUR-Lex bloquea con WAF).
 - **Pipeline RAG:** chunking por artículo/Norma (≤ 400 tokens) → Qdrant híbrido (Dense + Sparse RRF, top-20) → `bge-reranker-v2-m3` (top-5) → gate τ + LLM free tier (`temperature=0`, JSON estricto) → verificador determinista de citas.
 - **Evaluación:** 80 casos (32/20/16/12), split estratificado 24 `calibration` (τ solo con casos no adversariales) / 56 `test` (para reportar métricas, con IC95 bootstrap).
 - **Respuesta:** el LLM devuelve solo `status` + `claims` (desviación de AGENTS.md §1.4 aprobada por el usuario, ADR-003); `answer` se deriva de los claims verificados (`normalize_claim` → `render_answer`).
-- **Corpus congelado:** `docs/corpus/manifest.lock.json` (sha256 por documento, se crea en T1.1).
+- **Corpus congelado:** `docs/corpus/manifest.lock.json` (sha256 por documento; `make ingest` falla si un texto oficial cambia).
 - **UI:** React (Vite) + TS + Tailwind + shadcn/ui (Split-Screen + Inspector de Evidencia). Sin Streamlit.
 
 ---
@@ -61,7 +60,7 @@
 | Fase | Descripción | Estado | Auditoría Gemini 4 Neon | Entregable |
 | :--- | :--- | :--- | :--- | :--- |
 | Fase 0 | Arquitectura, Monorepo y Contratos Pydantic | `CERRADA` | `APROBADO CON CONDICIONES` (integradas) | `docs/phases/FASE_0_ENTREGABLE.md` |
-| Fase 1 | Corpus (10 docs) + Parser Legal + Chunking por Artículo | `COMPLETADA` | `EN CURSO` | `docs/phases/FASE_1_ENTREGABLE.md` |
+| Fase 1 | Corpus (10 docs) + Parser Legal + Chunking por Artículo | `CERRADA` | `APROBADO CON CONDICIONES` (integradas) | `docs/phases/FASE_1_ENTREGABLE.md` |
 | Fase 2 | Indexación Qdrant Híbrida (RRF) + Reranker | `PENDIENTE` | `PENDIENTE` | — |
 | Fase 3 | Generación + Citas Verificadas + Gate "No lo sé" | `PENDIENTE` | `PENDIENTE` | — |
 | Fase 4 | Dataset Dorado (80) + Evaluación + Ablation Study | `PENDIENTE` | `PENDIENTE` | — |
@@ -73,7 +72,7 @@
 ## 6. Hallazgos Pendientes del Auditor (`P0` / `P1`)
 *(Eliminar cada ítem cuando esté resuelto, probado y verificado)*
 - **`P0` (Bloqueantes):** ninguno
-- **`P1` (Mejoras de alto impacto):** todos integrados; P1-3, P1-6 y P1-N4 se ejecutan en los tickets T1.1, T1.5 y T1.6 (ya especificados en el plan)
+- **`P1` (Mejoras de alto impacto):** ninguno abierto (Fases 0 y 1 integradas). Para la Fase 2: normalizar el filtro `articulo` (P2-3) y reindexar con colección versionada + alias (blue-green)
 - **Deuda conocida:** DORA indexado en versión original (Cellar no sirve su consolidado); 9 fórmulas en imagen del BOE no citables.
 
 ---
@@ -93,7 +92,7 @@ make install        # uv sync --all-groups
 make check          # ruff check + ruff format --check + pytest  (223 tests sin red)
 uv run pytest -m corpus -o addopts="-q --strict-markers"   # integridad del corpus real (12)
 uv run pytest --cov=finrag.contracts --cov-report=term-missing
-make ingest         # descarga + parseo + chunking → data/processed/chunks.jsonl (sha256 6692df62…)
+make ingest         # descarga + parseo + chunking → data/processed/chunks.jsonl (sha256 3388ebdb…)
 make ingest-parse   # solo parseo/chunking offline
 # Frontend (Fase 5):  cd frontend && npm run build
 # Evaluación (Fase 4): uv run python -m eval.run

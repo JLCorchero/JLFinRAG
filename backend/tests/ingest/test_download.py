@@ -608,3 +608,163 @@ def test_download_cli_error_exit_code(tmp_path: Path) -> None:
     """La CLI devuelve código distinto de cero cuando falla la descarga/lock."""
     exit_code = main(["--catalog", str(tmp_path / "missing.yaml")])
     assert exit_code == 1
+
+
+def test_verify_manifest_against_lock_detecta_tipo_y_version_date_distintos(tmp_path: Path) -> None:
+    """[P1-5] verify_manifest_against_lock compara también tipo y version_date."""
+    from datetime import UTC, datetime
+
+    from finrag.ingest.catalog import DEFAULT_CATALOG_PATH, load_catalog
+    from finrag.ingest.download import (
+        IdentifierVerification,
+        LockEntry,
+        ManifestEntry,
+        ManifestLock,
+        RawManifest,
+        verify_manifest_against_lock,
+    )
+
+    doc = load_catalog(DEFAULT_CATALOG_PATH)[0]
+    entry = ManifestEntry(
+        doc_id=doc.doc_id,
+        norma=doc.norma,
+        resolved_url="https://example.test/doc",
+        tipo=VersionType.CONSOLIDADO,
+        version_date=date(2026, 7, 27),
+        downloaded_at=datetime(2026, 11, 30, tzinfo=UTC),
+        sha256="abc123",
+        size_bytes=10,
+        http_status=200,
+        file_path="data/raw/doc.html",
+        verification=IdentifierVerification(
+            number_ok=True, act_type_ok=True, issuer_ok=True, language_ok=True, details=[]
+        ),
+    )
+    manifest = RawManifest(generated_at=datetime(2026, 11, 30, tzinfo=UTC), documents=[entry])
+    lock_path = tmp_path / "manifest.lock.json"
+    lock_path.write_text(
+        ManifestLock(
+            documents=[
+                LockEntry(
+                    doc_id=doc.doc_id,
+                    resolved_url="https://example.test/doc",
+                    tipo=VersionType.ORIGINAL,
+                    version_date=date(2024, 6, 13),
+                    sha256="abc123",
+                )
+            ]
+        ).model_dump_json(),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(LockVerificationError) as exc_info:
+        verify_manifest_against_lock(manifest, lock_path)
+    msg = str(exc_info.value)
+    assert "tipo distinto al lock" in msg
+    assert "version_date distinta al lock" in msg
+
+
+def test_raw_local_sin_manifest_recupera_del_lock_o_pide_force(tmp_path: Path) -> None:
+    """[P1-5] Si falta manifest.json, recupera del lock si sha256 coincide o pide --force."""
+    import yaml
+
+    from finrag.ingest.catalog import DEFAULT_CATALOG_PATH, load_catalog
+    from finrag.ingest.download import DownloadError, LockEntry, ManifestLock
+
+    doc = load_catalog(DEFAULT_CATALOG_PATH)[0]
+    catalog_path = tmp_path / "catalog.yaml"
+    catalog_path.write_text(
+        yaml.safe_dump({"documents": [doc.model_dump(mode="json")]}, sort_keys=False),
+        encoding="utf-8",
+    )
+    raw_dir = tmp_path / "raw"
+    raw_dir.mkdir()
+    raw_file = raw_dir / f"{doc.doc_id}.html"
+    content = (
+        "<html><head><title>Reglamento (UE) 2024/1689 del Parlamento Europeo y del Consejo"
+        "</title></head><body lang='es'><p>Reglamento (UE) 2024/1689 del Parlamento Europeo "
+        "y del Consejo por el que se establecen normas armonizadas en materia de inteligencia "
+        "artificial en la Unión Europea para las entidades y los sistemas.</p></body></html>"
+    ).encode()
+    raw_file.write_bytes(content)
+    sha = hashlib.sha256(content).hexdigest()
+
+    lock_path = tmp_path / "manifest.lock.json"
+    lock_path.write_text(
+        ManifestLock(
+            documents=[
+                LockEntry(
+                    doc_id=doc.doc_id,
+                    resolved_url="http://publications.europa.eu/resource/cellar/test-lock/DOC_1",
+                    tipo=VersionType.CONSOLIDADO,
+                    version_date=date(2026, 7, 27),
+                    sha256=sha,
+                )
+            ]
+        ).model_dump_json(),
+        encoding="utf-8",
+    )
+
+    # Caso 1: sha256 coincide -> recupera resolved_url, tipo y version_date del lock sin red.
+    manifest, _ = download_corpus(
+        catalog_path=catalog_path,
+        raw_dir=raw_dir,
+        manifest_path=raw_dir / "manifest.json",
+        lock_path=lock_path,
+        force=False,
+        update_lock=False,
+        request_delay=0.0,
+    )
+    assert manifest.documents[0].resolved_url == (
+        "http://publications.europa.eu/resource/cellar/test-lock/DOC_1"
+    )
+    assert manifest.documents[0].tipo is VersionType.CONSOLIDADO
+    assert manifest.documents[0].version_date == date(2026, 7, 27)
+
+    # Caso 2: falta manifest.json y sha256 no coincide -> error pidiendo --force.
+    (raw_dir / "manifest.json").unlink()
+    lock_path.write_text(
+        ManifestLock(
+            documents=[
+                LockEntry(
+                    doc_id=doc.doc_id,
+                    resolved_url="http://publications.europa.eu/resource/cellar/test-lock/DOC_1",
+                    tipo=VersionType.CONSOLIDADO,
+                    version_date=date(2026, 7, 27),
+                    sha256="0" * 64,
+                )
+            ]
+        ).model_dump_json(),
+        encoding="utf-8",
+    )
+    with pytest.raises(DownloadError, match="--force"):
+        download_corpus(
+            catalog_path=catalog_path,
+            raw_dir=raw_dir,
+            manifest_path=raw_dir / "manifest.json",
+            lock_path=lock_path,
+            force=False,
+            update_lock=False,
+            request_delay=0.0,
+        )
+
+
+def test_modelos_download_son_inmutables_y_prohiben_extras() -> None:
+    """[P2-2] Los modelos de download.py usan frozen=True y extra='forbid'."""
+    from pydantic import ValidationError
+
+    from finrag.ingest.download import LockEntry, ManifestEntry, ManifestLock, RawManifest
+
+    for cls in (ManifestEntry, RawManifest, LockEntry, ManifestLock):
+        assert cls.model_config.get("frozen") is True
+        assert cls.model_config.get("extra") == "forbid"
+
+    with pytest.raises(ValidationError):
+        LockEntry(
+            doc_id="32024R1689",
+            resolved_url="https://example.test",
+            tipo=VersionType.ORIGINAL,
+            version_date=date(2024, 6, 13),
+            sha256="abc",
+            campo_extra="prohibido",  # type: ignore[call-arg]
+        )

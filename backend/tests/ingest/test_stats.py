@@ -162,3 +162,35 @@ def test_documento_sin_chunks_no_rompe_el_informe(tmp_path: Path) -> None:
 
     assert "Ninguna unidad excluida." in markdown
     assert "| DORA | 0 | 0 | 0 | 0 | 0 | 0,0 % | 0 |" in markdown
+
+
+def test_fecha_vigencia_ue_consolidado_y_columnas_stats(tmp_path: Path) -> None:
+    """[P1-4] UE consolidado usa max(version_date, fecha_aplicacion) y STATS separa columnas."""
+    from finrag.ingest.download import VersionType
+    from finrag.ingest.pipeline import fecha_vigencia_for
+
+    doc = _dora_only_catalog()[0]  # fecha_aplicacion = 2025-01-17
+    assert (
+        fecha_vigencia_for(doc, VersionType.CONSOLIDADO, date(2024, 1, 9)) == doc.fecha_aplicacion
+    )
+    assert fecha_vigencia_for(doc, VersionType.CONSOLIDADO, date(2026, 7, 27)) == date(2026, 7, 27)
+    assert fecha_vigencia_for(doc, VersionType.ORIGINAL, date(2022, 12, 27)) == doc.fecha_aplicacion
+
+    chunks_path = tmp_path / "chunks.jsonl"
+    skipped_path = tmp_path / "skipped.jsonl"
+    chunks_path.write_text("", encoding="utf-8")
+    skipped_path.write_text("", encoding="utf-8")
+    markdown = generate_stats(
+        chunks_path=chunks_path,
+        skipped_path=skipped_path,
+        stats_path=tmp_path / "STATS.md",
+        catalog=[doc],
+        versiones={
+            doc.doc_id: DocVersion(
+                tipo="consolidado",
+                version_date=date(2024, 1, 9),
+                fecha_vigencia=date(2025, 1, 17),
+            )
+        },
+    )
+    assert "| Norma | doc_id | Tipo | Fecha de la versión | Vigencia indexada (máx.) |" in markdown

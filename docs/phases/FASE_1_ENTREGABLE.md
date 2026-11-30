@@ -2,12 +2,12 @@
 
 - **Fecha:** 2026-11-30 · **Rama:** `fase-1-corpus` · **Run Orca:** `run_c0b2d86477dc`
 - **Orquestador:** Opus 5.5 · **Implementadores:** Gemini 4 Hydrogen (T1.1–T1.4), Haiku 5.5 (T1.5, T1.6, T1.7)
-- **Estado:** listo para auditoría de Gemini 4 Neon
+- **Estado:** auditoría de Gemini 4 Neon `APROBADO CON CONDICIONES` (0 P0, 6 P1, 3 P2) → condiciones integradas (§8) → **Fase 1 CERRADA**
 
 ## 1. Resultado
 `make ingest` descarga, verifica, parsea y trocea los 10 documentos oficiales en **733 unidades estructurales →
-1.691 chunks** (`data/processed/chunks.jsonl`), de forma **determinista**: dos ejecuciones dan el mismo sha256
-`6692df628dbc024e479f5374316cbbd1836c7fdbc9c2a660dd4cbb3a3b95e067`. Las estadísticas completas están en
+1.688 chunks** (1.691 antes de T1.8) (`data/processed/chunks.jsonl`), de forma **determinista**: dos ejecuciones dan el mismo sha256
+`3388ebdba86655e52288864fc2fd9720596b1ebfa073c8df81d421c1524d5748` (tras T1.8). Las estadísticas completas están en
 `docs/corpus/STATS.md` (generado).
 
 | Norma | Tipo de versión | Fecha de versión | Unidades | Chunks | Excluidas |
@@ -84,3 +84,29 @@ uv run pytest -m corpus -o addopts="-q --strict-markers"   # 12 passed (integrid
 - 1.691 chunks × (denso 1024 + disperso) siguen muy por debajo del 1 GB de Qdrant Cloud Free.
 - Indexar con bge-m3 en CPU llevará minutos; hay que medirlo y documentarlo.
 - El lockfile hará fallar la ingesta si un texto oficial cambia (es intencionado): habrá que revisar y actualizar el lock a propósito.
+
+## 8. Auditoría (Gemini 4 Neon: APROBADO CON CONDICIONES, 0 P0)
+| ID | Resolución | Responsable |
+| :--- | :--- | :--- |
+| P1-1 | `parse_boe(..., as_of)` descarta las versiones futuras (*vacatio legis*) | T1.8 ✅ (Hydrogen medium) |
+| P1-2 | Rúbrica de los anexos CONVEX (`title-gr-seq-level-1`): MiCA I–VI y AI Act XIV | T1.8 ✅ |
+| P1-3 | Sin chunks huérfanos de solo epígrafe (p. ej. "A) Entidades cedentes.", 8 tokens) | T1.8 ✅ |
+| P1-4 | **Decisión del usuario:** `fecha_vigencia` UE consolidado = la más tardía entre versión y aplicación; resumen con el máximo por documento | T1.8 ✅ + ADR-001 |
+| P1-5 | El lock verifica también el tipo y la fecha de versión; el raw local sin manifest se recupera del lock | T1.8 ✅ |
+| P1-6 | Integridad: limpieza de texto, Normas desde 1, raw = lock, `embedding_text ≤ 512` | T1.8 ✅ |
+| P2-1 | Cabecera del catálogo y `MEMORY.md` al día | Orquestador ✅ |
+| P2-2 | **Decisión del usuario:** marcador `[Fórmula publicada como imagen…]` + caso trampa en el dataset; `ConfigDict` en los modelos de `download.py` | T1.8 ✅ + ADR-001/003 |
+| P2-3 | `Counter` en integridad; la normalización del filtro `articulo` se define en el plan de la Fase 2 | T1.8 ✅ + plan F2 |
+
+**Verificación del Orquestador tras T1.8:** ruff limpio, tests en verde, 15 tests @corpus en verde; dos ejecuciones de
+`parse` dan el mismo sha256 `3388ebdb…`; "A) Entidades cedentes." queda unido a su apartado 1; los 6 anexos de MiCA tienen
+rúbrica; vigencias RTS 2024/1774 → 2024-07-15, MiCA → 2024-12-30, AI Act → 2026-08-02; marcador de fórmula en los 5
+chunks afectados; chunks < 30 tokens: de 11 a 9.
+
+**Respuestas a las preguntas de desafío:**
+1. *¿Qué fecha mostrar en los consolidados UE?* La más tardía entre versión y aplicación (decisión del usuario, ADR-001).
+2. *¿Riesgo de que el LLM invente fórmulas en imagen?* Marcador explícito en el texto y caso trampa obligatorio en el
+   dataset dorado (ADR-003 §4).
+3. *¿Reindexación ante cambios del lock?* En la Fase 2: recreación completa en una colección nueva versionada por el
+   sha256 de `chunks.jsonl` y cambio atómico de alias en Qdrant (*blue-green*), sin upserts parciales. El CI solo usa
+   fixtures y un mini-corpus versionado, nunca la red.

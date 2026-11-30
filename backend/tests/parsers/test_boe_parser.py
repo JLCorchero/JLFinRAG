@@ -448,3 +448,121 @@ def test_boe_parser_idempotente(
     second = parse_boe(path, doc)
     assert first == second
     assert first.model_dump_json() == second.model_dump_json()
+
+
+def test_vacatio_legis_descarta_version_futura(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """[P1-1] Descarta versiones futuras; si todas lo son, usa la más antigua con aviso."""
+    xml_path = tmp_path / "vacatio.xml"
+    xml_path.write_text(
+        """<?xml version="1.0" encoding="utf-8"?>
+<response><data>
+  <metadatos><identificador>BOE-A-2026-22720</identificador></metadatos>
+  <texto>
+    <bloque id="n1" tipo="precepto" titulo="Norma 1. Vigencia">
+      <version id_norma="BOE-A-2026-22720" fecha_publicacion="20240101" fecha_vigencia="20240115">
+        <p class="articulo">Norma 1. Vigencia.</p>
+        <p class="parrafo">1. Redacción vigente en 2026.</p>
+      </version>
+      <version id_norma="BOE-A-2099-99999" fecha_publicacion="20990101" fecha_vigencia="20990101">
+        <p class="articulo">Norma 1. Vigencia.</p>
+        <p class="parrafo">1. Redacción futura en vacatio legis.</p>
+      </version>
+    </bloque>
+    <bloque id="n2" tipo="precepto" titulo="Norma 2. Solo futura">
+      <version id_norma="BOE-A-2099-99998" fecha_publicacion="20980601" fecha_vigencia="20980701">
+        <p class="articulo">Norma 2. Solo futura.</p>
+        <p class="parrafo">1. Primera versión futura.</p>
+      </version>
+      <version id_norma="BOE-A-2099-99999" fecha_publicacion="20990101" fecha_vigencia="20990101">
+        <p class="articulo">Norma 2. Solo futura.</p>
+        <p class="parrafo">1. Segunda versión futura.</p>
+      </version>
+    </bloque>
+  </texto>
+</data></response>""",
+        encoding="utf-8",
+    )
+    doc = _make_boe_doc(
+        norma=Norma.BDE_CIRCULAR_1_2026,
+        doc_id="BOE-A-2026-22720",
+        short_label="CBE 1/2026",
+        fecha_aplicacion=date(2024, 1, 15),
+    )
+
+    with caplog.at_level("WARNING", logger="finrag.ingest.boe_parser"):
+        result = parse_boe(xml_path, doc, as_of=date(2026, 11, 30))
+
+    assert [u.unit_id for u in result.units] == ["norma-1", "norma-2"]
+    assert result.units[0].fecha_vigencia == date(2024, 1, 15)
+    assert "Redacción vigente en 2026" in result.units[0].text
+    assert "vacatio legis" not in result.units[0].text
+    assert result.units[1].fecha_vigencia == date(2098, 7, 1)
+    assert "Primera versión futura" in result.units[1].text
+    assert "versiones futuras" in caplog.text
+
+
+def test_formulas_en_imagen_inserta_marcador_y_registra_en_summary(tmp_path: Path) -> None:
+    """[P2-2] Párrafos imagen insertan el marcador literal y se registran en ingest_summary.json."""
+    from finrag.ingest.boe_parser import IMAGE_FORMULA_PLACEHOLDER
+    from finrag.ingest.chunker import chunk_document
+    from finrag.ingest.pipeline import SUMMARY_FILENAME, write_processed_outputs
+    from finrag.ingest.stats import DocVersion
+
+    xml_path = tmp_path / "imagen.xml"
+    xml_path.write_text(
+        """<?xml version="1.0" encoding="utf-8"?>
+<response><data>
+  <metadatos><identificador>BOE-A-2016-1238</identificador></metadatos>
+  <texto>
+    <bloque id="n8" tipo="precepto" titulo="Norma 8. Cálculo">
+      <version id_norma="BOE-A-2016-1238" fecha_publicacion="20220112" fecha_vigencia="20220112">
+        <p class="articulo">Norma 8. Cálculo.</p>
+        <p class="parrafo">1. La fórmula aplicable es:</p>
+        <p class="imagen"><img src="formula.png"/></p>
+      </version>
+    </bloque>
+  </texto>
+</data></response>""",
+        encoding="utf-8",
+    )
+    doc = _make_boe_doc(
+        norma=Norma.BDE_CIRCULAR_2_2016,
+        doc_id="BOE-A-2016-1238",
+        short_label="CBE 2/2016",
+        fecha_aplicacion=date(2016, 2, 10),
+    )
+
+    result = parse_boe(xml_path, doc, as_of=date(2026, 11, 30))
+    assert IMAGE_FORMULA_PLACEHOLDER in result.units[0].text
+
+    class _WordCounter:
+        def count(self, text: str) -> int:
+            return len(text.split())
+
+    from finrag.ingest.pipeline import DocBuild
+
+    chunks = chunk_document(result, doc, _WordCounter(), max_tokens=400)
+    build = DocBuild(
+        doc=doc,
+        version=DocVersion(
+            tipo="consolidado",
+            version_date=date(2022, 1, 12),
+            fecha_vigencia=date(2022, 1, 12),
+        ),
+        result=result,
+        chunks=chunks,
+    )
+    processed = tmp_path / "processed"
+    write_processed_outputs(
+        [build],
+        processed_dir=processed,
+        stats_path=tmp_path / "STATS.md",
+        catalog=[doc],
+    )
+    import json
+
+    summary = json.loads((processed / SUMMARY_FILENAME).read_text(encoding="utf-8"))
+    assert summary["formulas_en_imagen"] == ["BOE-A-2016-1238:norma-8"]
+    assert summary["documentos"][0]["formulas_en_imagen"] == ["norma-8"]

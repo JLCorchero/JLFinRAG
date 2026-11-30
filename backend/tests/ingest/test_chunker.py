@@ -477,3 +477,87 @@ def test_load_bge_m3_counter_y_dora_art_28_real(
     assert all(chunk.token_count <= 400 for chunk in chunks)
     assert all(counter.count(chunk.embedding_text) <= 512 for chunk in chunks)
     assert _reconstruct(chunks) == _normalize_ws(art28.text)
+
+
+def test_evita_chunks_huerfanos_epigrafe_item_y_cierre(
+    catalog_by_norma: dict[Norma, LegalDocument],
+    word_counter,
+) -> None:
+    """[P1-3] Epígrafes e ítems breves (< 30 tokens) no se emiten solos ni cierran chunk."""
+    doc = catalog_by_norma[Norma.AI_ACT]
+    counter = word_counter
+
+    # 1) Epígrafe inicial breve ("A) Entidades cedentes.") seguido de párrafo largo.
+    unit_epigrafe = ParsedUnit(
+        doc_id=doc.doc_id,
+        norma=doc.norma,
+        unit_type=UnitType.ARTICULO,
+        unit_id="art-901",
+        articulo="901",
+        heading="Epígrafe inicial",
+        paragraphs=[
+            ParsedParagraph(label=None, text="A) Entidades cedentes."),
+            ParsedParagraph(
+                label="1",
+                text=(
+                    "1. " + " ".join(["palabra"] * 220) + ". Otra " + " ".join(["otra"] * 219) + "."
+                ),
+            ),
+        ],
+        fecha_vigencia=doc.fecha_aplicacion,
+        source_order=0,
+    )
+    chunks_epi = chunk_unit(unit_epigrafe, doc, counter, max_tokens=400)
+    assert all(c.token_count >= 30 for c in chunks_epi)
+    assert chunks_epi[0].text.startswith("A) Entidades cedentes.")
+
+    # 2) Epígrafe intermedio ("3. Eurodac") no cierra chunk, sino que encabeza el siguiente.
+    unit_cierre = ParsedUnit(
+        doc_id=doc.doc_id,
+        norma=doc.norma,
+        unit_type=UnitType.ANEXO,
+        unit_id="anx-x",
+        heading="Sistemas",
+        paragraphs=[
+            ParsedParagraph(label="1", text="1. Sistema uno " + " ".join(["texto"] * 240) + "."),
+            ParsedParagraph(label="2", text="2. Sistema dos " + " ".join(["dato"] * 80) + "."),
+            ParsedParagraph(label=None, text="3. Eurodac"),
+            ParsedParagraph(
+                label=None, text="Reglamento Eurodac " + " ".join(["norma"] * 180) + "."
+            ),
+        ],
+        fecha_vigencia=doc.fecha_aplicacion,
+        source_order=1,
+    )
+    chunks_cierre = chunk_unit(unit_cierre, doc, counter, max_tokens=400)
+    assert not chunks_cierre[0].text.endswith("3. Eurodac")
+    assert chunks_cierre[1].text.startswith("3. Eurodac\n\nReglamento Eurodac")
+
+    # 3) Ítem breve suelto tras chunk casi lleno se une al siguiente si cabe.
+    unit_item = ParsedUnit(
+        doc_id=doc.doc_id,
+        norma=doc.norma,
+        unit_type=UnitType.ARTICULO,
+        unit_id="art-902",
+        articulo="902",
+        heading="Ítem suelto",
+        paragraphs=[
+            ParsedParagraph(
+                label="5",
+                text=(
+                    "5. En particular:\n"
+                    + "a) "
+                    + " ".join(["clausula"] * 375)
+                    + ";\n"
+                    + "k) los conflictos de intereses, de conformidad con el artículo 32."
+                ),
+            ),
+            ParsedParagraph(label=None, text="Cuando los emisores celebren acuerdos adicionales."),
+        ],
+        fecha_vigencia=doc.fecha_aplicacion,
+        source_order=2,
+    )
+    chunks_item = chunk_unit(unit_item, doc, counter, max_tokens=400)
+    assert all(c.token_count >= 30 for c in chunks_item)
+    assert "k) los conflictos de intereses" in chunks_item[-1].text
+    assert "Cuando los emisores" in chunks_item[-1].text

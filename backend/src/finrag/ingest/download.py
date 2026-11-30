@@ -25,7 +25,7 @@ from typing import Any
 import httpx
 from lxml import etree
 from lxml import html as lxml_html
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from finrag.contracts import LegalDocument, Norma, SourceFormat
 from finrag.ingest.catalog import (
@@ -126,6 +126,8 @@ class IdentifierVerification(BaseModel):
 class ManifestEntry(BaseModel):
     """Entrada detallada de descarga en ``data/raw/manifest.json``."""
 
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
     doc_id: str
     norma: Norma
     resolved_url: str
@@ -143,12 +145,16 @@ class ManifestEntry(BaseModel):
 class RawManifest(BaseModel):
     """Manifiesto completo de descarga local (``data/raw/manifest.json``)."""
 
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
     generated_at: datetime
     documents: list[ManifestEntry]
 
 
 class LockEntry(BaseModel):
     """Entrada congelada en ``docs/corpus/manifest.lock.json``."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     doc_id: str
     resolved_url: str
@@ -159,6 +165,8 @@ class LockEntry(BaseModel):
 
 class ManifestLock(BaseModel):
     """Fichero lock versionado en Git para verificar integridad del corpus."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     documents: list[LockEntry]
 
@@ -912,11 +920,22 @@ def verify_manifest_against_lock(
         l_entry = lock_by_id.get(doc_id)
         if l_entry is None:
             errors.append(f"{doc_id}: presente en manifest pero ausente en el lockfile.")
-        elif l_entry.sha256 != m_entry.sha256:
-            errors.append(
-                f"{doc_id}: sha256 distinto al lock "
-                f"(actual={m_entry.sha256[:12]}, lock={l_entry.sha256[:12]})."
-            )
+        else:
+            if l_entry.sha256 != m_entry.sha256:
+                errors.append(
+                    f"{doc_id}: sha256 distinto al lock "
+                    f"(actual={m_entry.sha256[:12]}, lock={l_entry.sha256[:12]})."
+                )
+            if l_entry.tipo != m_entry.tipo:
+                errors.append(
+                    f"{doc_id}: tipo distinto al lock "
+                    f"(actual={m_entry.tipo.value}, lock={l_entry.tipo.value})."
+                )
+            if l_entry.version_date != m_entry.version_date:
+                errors.append(
+                    f"{doc_id}: version_date distinta al lock "
+                    f"(actual={m_entry.version_date}, lock={l_entry.version_date})."
+                )
 
     if not partial:
         for doc_id in lock_by_id:
@@ -940,6 +959,8 @@ def download_document(
     timeout: float = 30.0,
     today: date | None = None,
     existing_entry: ManifestEntry | None = None,
+    lock_entry: LockEntry | None = None,
+    allow_lock_mismatch: bool = False,
 ) -> tuple[ManifestEntry, bool]:
     """Descarga (o reutiliza si ya existe) un documento y verifica sus identificadores.
 
@@ -956,20 +977,37 @@ def download_document(
                 + "; ".join(verification.details)
             )
         sha256 = _sha256_hex(content)
-        resolved_url = existing_entry.resolved_url if existing_entry else str(doc.source_url)
-        tipo = (
-            existing_entry.tipo
-            if existing_entry
-            else (
+        if existing_entry is not None:
+            resolved_url = existing_entry.resolved_url
+            tipo = existing_entry.tipo
+            version_date = existing_entry.version_date
+            downloaded_at = existing_entry.downloaded_at
+            http_status = existing_entry.http_status
+            warnings = list(existing_entry.warnings)
+        elif lock_entry is not None:
+            if sha256 != lock_entry.sha256 and not allow_lock_mismatch:
+                raise LockVerificationError(
+                    f"{doc.doc_id}: falta su entrada en manifest.json y el sha256 del fichero "
+                    f"local '{dest_path}' ({sha256[:12]}) no coincide con el lock "
+                    f"({lock_entry.sha256[:12]}). Re-descarga con --force."
+                )
+            resolved_url = lock_entry.resolved_url
+            tipo = lock_entry.tipo
+            version_date = lock_entry.version_date
+            downloaded_at = datetime.now(UTC)
+            http_status = 200
+            warnings = []
+        else:
+            resolved_url = str(doc.source_url)
+            tipo = (
                 VersionType.CONSOLIDADO
                 if "/legislacion-consolidada/" in resolved_url
                 else VersionType.ORIGINAL
             )
-        )
-        version_date = existing_entry.version_date if existing_entry else doc.publication_date
-        downloaded_at = existing_entry.downloaded_at if existing_entry else datetime.now(UTC)
-        http_status = existing_entry.http_status if existing_entry else 200
-        warnings = list(existing_entry.warnings) if existing_entry else []
+            version_date = doc.publication_date
+            downloaded_at = datetime.now(UTC)
+            http_status = 200
+            warnings = []
 
         entry = ManifestEntry(
             doc_id=doc.doc_id,
@@ -1117,6 +1155,8 @@ def download_corpus(
     all_documents = load_catalog(catalog_path)
     documents = _filter_catalog_documents(all_documents, only=only, exclude=exclude)
     existing_manifest = _load_existing_manifest(manifest_path)
+    existing_lock = _load_existing_lock(lock_path) if lock_path is not None else None
+    lock_by_id = {e.doc_id: e for e in existing_lock.documents} if existing_lock else {}
 
     entries: list[ManifestEntry] = []
     errors: list[str] = []
@@ -1146,6 +1186,8 @@ def download_corpus(
                     timeout=timeout,
                     today=today,
                     existing_entry=existing_manifest.get(doc.doc_id),
+                    lock_entry=lock_by_id.get(doc.doc_id),
+                    allow_lock_mismatch=update_lock,
                 )
                 entries.append(entry)
                 last_fetched_http = fetched_http

@@ -5,7 +5,8 @@
 #   - publication_date: fecha de publicación en el DOUE/BOE.
 #   - fecha_aplicacion: fecha de aplicación general de la norma (≠ publicación; p. ej. DORA se publicó el
 #     2022-12-27 y se aplica desde el 2025-01-17). Regla para LegalChunk.fecha_vigencia:
-#       * texto consolidado (EUR-Lex o BOE): fecha de la versión consolidada vigente que se indexa;
+#       * UE consolidado: la más tardía entre la fecha de la versión consolidada y fecha_aplicacion (decisión del usuario);
+#       * BOE consolidado: fecha de la versión vigente de cada bloque;
 #       * texto original (DOUE o diario del BOE): fecha_aplicacion.
 #   - Las fechas marcadas con "verificar en T1.1" se confirman contra la disposición final del texto descargado.
 #   - prefer_consolidated: true ⇒ T1.1 intenta primero la última versión consolidada vigente (EUR-Lex CELEX
@@ -13,11 +14,8 @@
 #     El doc_id canónico sigue siendo el CELEX del acto (sector 3) o el BOE-A original; la versión resuelta se
 #     registra en data/raw/manifest.json (decisión del usuario: "consolidado si existe").
 #
-# Estado de verificación de identificadores (2026-11-30):
-#   - Confirmados en la fuente oficial: 32025R0305, BOE-A-2012-9058, BOE-A-2026-22720, BOE-A-2016-1238.
-#   - CELEX derivados del ELI (patrón determinista): 32024R1689, 32022R2554, 32023R1114, 32024R1772/1773/1774.
-#   - BOE-A-2016-1238 (Circular 2/2016): CONFIRMADO en T1.1 (metadatos de la API consolidada del BOE).
-#   T1.1 debe validar título + número de norma + órgano emisor de cada documento descargado.
+# Estado de verificación de identificadores: los 10 están CONFIRMADOS por T1.1 (número de la norma, tipo de acto,
+#   órgano emisor e idioma verificados en el texto descargado; hash congelado en docs/corpus/manifest.lock.json).
 #
 # Estrategia de parsing:
 #   - Fuente UE (decisión del usuario, 2026-11-30): eur-lex.europa.eu bloquea las descargas automáticas con un
@@ -29,12 +27,9 @@
 #   - eurlex_html: HTML de EUR-Lex. Hay DOS marcados: el anterior a octubre de 2023 (DORA, MiCA) y el XHTML
 #     "eli-subdivision" posterior (AI Act, RTS 2024-2025), donde los artículos son <div id="art_N">, los
 #     capítulos/secciones "cpt_*"/"sct_*", los considerandos "rct_N" y los anexos "anx_*". El parser (T1.2) soporta ambos.
-#   - boe_xml: DOS esquemas.
-#       * Consolidado (API /datosabiertos/api/legislacion-consolidada/..., cabecera Accept: application/xml):
-#         <response><data><texto><bloque tipo="precepto"> con varios <version> históricos por bloque. Se indexa
-#         SOLO la última <version> vigente y se excluyen los bloques derogados o con vigencia agotada.
-#       * Diario (diario_boe/xml.php?id=...): <documento><texto><p class="..."> sin <bloque>; las Normas se
-#         detectan por párrafos de encabezado ("Norma 1.ª ...").
+#   - boe_xml: XML consolidado de la API del BOE (<bloque tipo=...> con varios <version>): se indexa solo la última
+#     <version> vigente (sin vacatio legis) y se excluyen los bloques "(Suprimida)". Las tres Circulares lo tienen,
+#     así que el XML del diario quedó fuera de alcance en la Fase 1.
 
 documents:
   - norma: AI_ACT

@@ -192,6 +192,7 @@ def detect_eurlex_markup(root: etree._Element) -> EurlexMarkup:
     has_oj = any(el.tag == "p" and _has_class(el, "oj-ti-art") for el in root.iter("p"))
     has_convex = any(
         (el.tag == "p" and _has_class(el, "title-article-norm"))
+        or (el.tag == "p" and _has_class(el, "title-annex-1"))
         or (el.tag == "span" and _has_class(el, "no-parag"))
         or (el.tag == "div" and _has_class(el, "grid-container") and _has_class(el, "grid-list"))
         for el in root.iter()
@@ -689,6 +690,18 @@ def _extract_annex_heading_and_body(
         if tag == "p" and _has_class(child, title_2_cls):
             txt = _normalize_inline(child.text_content())
             if txt and heading is None:
+                heading = txt
+                continue
+
+        if (
+            markup is EurlexMarkup.CONVEX
+            and seen_title_1
+            and heading is None
+            and tag == "p"
+            and _has_class(child, "title-gr-seq-level-1")
+        ):
+            txt = _normalize_inline(child.text_content())
+            if txt:
                 heading = txt
                 continue
 

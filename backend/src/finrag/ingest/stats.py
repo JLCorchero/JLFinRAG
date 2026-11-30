@@ -174,7 +174,7 @@ def render_stats(
         "## Documentos y versiones",
         "",
         *_md_table(
-            ["Norma", "doc_id", "Tipo", "Fecha de versión", "Fecha de vigencia indexada"],
+            ["Norma", "doc_id", "Tipo", "Fecha de la versión", "Vigencia indexada (máx.)"],
             [
                 [
                     s.doc.norma.value,

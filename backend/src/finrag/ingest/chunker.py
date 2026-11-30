@@ -66,6 +66,9 @@ _LINE_PREFIX_RE = re.compile(
     re.IGNORECASE,
 )
 _DOTTED_NUMBER_RE = re.compile(r"\d+(?:\.\d+)+")
+_ORPHAN_MAX_TOKENS = 30
+_BRIEF_INTRO_MAX_TOKENS = 60
+_EPIGRAPH_RE = re.compile(r"^(?:[A-ZÁÉÍÓÚÑ]\)\s+.{1,120}|\d+(?:\.\d+)*\.\s+[^.\n]{1,120})$")
 
 # Abreviaturas jurídicas y generales habituales en español que no cierran frase.
 _ABBREVIATIONS = frozenset(
@@ -487,6 +490,80 @@ def _split_oversized_paragraph(
     ]
 
 
+def _is_epigraph_or_intro(text: str, token_count: int) -> bool:
+    """Devuelve ``True`` si el texto es un epígrafe o introducción breve sin cuerpo."""
+    stripped = text.strip()
+    if not stripped or token_count >= _BRIEF_INTRO_MAX_TOKENS:
+        return False
+    return stripped.endswith(":") or _EPIGRAPH_RE.fullmatch(stripped) is not None
+
+
+def _is_orphan_draft(draft: _ChunkDraft) -> bool:
+    """Devuelve ``True`` si un borrador es demasiado breve o solo contiene un epígrafe/intro."""
+    return draft.token_count < _ORPHAN_MAX_TOKENS or _is_epigraph_or_intro(
+        draft.text, draft.token_count
+    )
+
+
+def _merge_apartados(first: str | None, second: str | None) -> str | None:
+    """Combina dos etiquetas ``apartado`` consecutivas en un rango coherente."""
+    if first is None:
+        return second
+    if second is None or first == second:
+        return first
+    start = first.split("-", 1)[0]
+    end = second.split("-", 1)[-1]
+    return start if start == end else f"{start}-{end}"
+
+
+def _try_merge_drafts(
+    left: _ChunkDraft,
+    right: _ChunkDraft,
+    counter: TokenCounter,
+    max_tokens: int,
+) -> _ChunkDraft | None:
+    """Une dos borradores consecutivos si el resultado cabe en ``max_tokens``."""
+    combined_text = f"{left.text}\n\n{right.text}"
+    combined_tokens = counter.count(combined_text)
+    if combined_tokens > max_tokens:
+        return None
+    return _ChunkDraft(
+        text=combined_text,
+        token_count=combined_tokens,
+        apartado=_merge_apartados(left.apartado, right.apartado),
+    )
+
+
+def _merge_orphan_drafts(
+    drafts: list[_ChunkDraft],
+    counter: TokenCounter,
+    max_tokens: int,
+) -> list[_ChunkDraft]:
+    """Evita emitir borradores huérfanos uniéndolos al siguiente o, si no cabe, al anterior."""
+    result = list(drafts)
+    idx = 0
+    while idx < len(result) and len(result) > 1:
+        if not _is_orphan_draft(result[idx]):
+            idx += 1
+            continue
+
+        if idx + 1 < len(result):
+            merged_next = _try_merge_drafts(result[idx], result[idx + 1], counter, max_tokens)
+            if merged_next is not None:
+                result[idx : idx + 2] = [merged_next]
+                continue
+
+        if idx > 0:
+            merged_prev = _try_merge_drafts(result[idx - 1], result[idx], counter, max_tokens)
+            if merged_prev is not None:
+                result[idx - 1 : idx + 1] = [merged_prev]
+                idx -= 1
+                continue
+
+        idx += 1
+    return result
+
+
 def _build_drafts(
     unit: ParsedUnit,
     counter: TokenCounter,
@@ -501,37 +578,80 @@ def _build_drafts(
     drafts: list[_ChunkDraft] = []
     current_group: list[ParsedParagraph] = []
 
-    def _flush_group() -> None:
-        if not current_group:
-            return
-        group_text = "\n\n".join(p.text for p in current_group)
-        drafts.append(
-            _ChunkDraft(
-                text=group_text,
-                token_count=counter.count(group_text),
-                apartado=_format_apartado_range(current_group),
-            )
+    def _make_group_draft(group: list[ParsedParagraph]) -> _ChunkDraft:
+        group_text = "\n\n".join(p.text for p in group)
+        return _ChunkDraft(
+            text=group_text,
+            token_count=counter.count(group_text),
+            apartado=_format_apartado_range(group),
         )
+
+    def _flush_group(pending_next: list[_ChunkDraft] | None = None) -> list[_ChunkDraft]:
+        if not current_group:
+            return pending_next or []
+        trailing_epigraphs: list[ParsedParagraph] = []
+        while len(current_group) >= 2 and _is_epigraph_or_intro(
+            current_group[-1].text, counter.count(current_group[-1].text)
+        ):
+            trailing_epigraphs.insert(0, current_group.pop())
+
+        if trailing_epigraphs and pending_next:
+            epigraph_draft = _make_group_draft(trailing_epigraphs)
+            merged = _try_merge_drafts(epigraph_draft, pending_next[0], counter, max_tokens)
+            if merged is not None:
+                drafts.append(_make_group_draft(current_group))
+                current_group.clear()
+                return [merged, *pending_next[1:]]
+            # Si no cabe en el siguiente chunk, se queda con el anterior.
+            current_group.extend(trailing_epigraphs)
+        elif trailing_epigraphs:
+            current_group.extend(trailing_epigraphs)
+
+        drafts.append(_make_group_draft(current_group))
         current_group.clear()
+        return pending_next or []
 
     for paragraph in unit.paragraphs:
+        p_tokens = counter.count(paragraph.text)
         if current_group:
             candidate_text = "\n\n".join([*(p.text for p in current_group), paragraph.text])
-            if (
-                counter.count(paragraph.text) <= max_tokens
-                and counter.count(candidate_text) <= max_tokens
-            ):
+            if p_tokens <= max_tokens and counter.count(candidate_text) <= max_tokens:
                 current_group.append(paragraph)
                 continue
-            _flush_group()
 
-        if counter.count(paragraph.text) <= max_tokens:
+            if p_tokens <= max_tokens:
+                trailing_epigraphs: list[ParsedParagraph] = []
+                while len(current_group) >= 2 and _is_epigraph_or_intro(
+                    current_group[-1].text, counter.count(current_group[-1].text)
+                ):
+                    trailing_epigraphs.insert(0, current_group.pop())
+
+                if trailing_epigraphs:
+                    carried_text = "\n\n".join(
+                        [*(p.text for p in trailing_epigraphs), paragraph.text]
+                    )
+                    if counter.count(carried_text) <= max_tokens:
+                        drafts.append(_make_group_draft(current_group))
+                        current_group.clear()
+                        current_group.extend([*trailing_epigraphs, paragraph])
+                        continue
+                    current_group.extend(trailing_epigraphs)
+
+                _flush_group()
+                current_group.append(paragraph)
+                continue
+
+            next_drafts = _flush_group(_split_oversized_paragraph(paragraph, counter, max_tokens))
+            drafts.extend(next_drafts)
+            continue
+
+        if p_tokens <= max_tokens:
             current_group.append(paragraph)
         else:
             drafts.extend(_split_oversized_paragraph(paragraph, counter, max_tokens))
 
     _flush_group()
-    return drafts
+    return _merge_orphan_drafts(drafts, counter, max_tokens)
 
 
 def chunk_unit(

@@ -25,7 +25,7 @@ from pydantic import ValidationError
 
 from finrag.contracts import LegalChunk, LegalDocument, SourceFormat
 from finrag.ingest import download as download_mod
-from finrag.ingest.boe_parser import parse_boe
+from finrag.ingest.boe_parser import IMAGE_FORMULA_PLACEHOLDER, parse_boe
 from finrag.ingest.catalog import DEFAULT_CATALOG_PATH, load_catalog, raw_document_path
 from finrag.ingest.chunker import TokenCounter, chunk_document, load_bge_m3_counter
 from finrag.ingest.download import (
@@ -129,11 +129,11 @@ def load_verified_raw_manifest(
 def fecha_vigencia_for(doc: LegalDocument, version_type: VersionType, version_date: date) -> date:
     """Fecha de vigencia que se indexa para un documento UE (ADR-001 y catálogo).
 
-    Consolidado → fecha de la versión del manifest; original → ``fecha_aplicacion`` del catálogo.
+    Consolidado → ``max(version_date, doc.fecha_aplicacion)``; original → ``fecha_aplicacion``.
     Para BOE el parser deriva la fecha del propio XML, así que este valor no se usa.
     """
     if version_type is VersionType.CONSOLIDADO:
-        return version_date
+        return max(version_date, doc.fecha_aplicacion)
     return doc.fecha_aplicacion
 
 
@@ -143,6 +143,7 @@ def parse_document(
     path: Path,
     version_type: VersionType,
     version_date: date,
+    as_of: date | None = None,
 ) -> ParseResult:
     """Despacha al parser según ``source_format``; no soporta PDF (solo último recurso)."""
     try:
@@ -150,7 +151,8 @@ def parse_document(
             fecha = fecha_vigencia_for(doc, version_type, version_date)
             return parse_eurlex(path, doc, fecha)
         if doc.source_format is SourceFormat.BOE_XML:
-            return parse_boe(path, doc)
+            effective_as_of = as_of if as_of is not None else date.today()
+            return parse_boe(path, doc, as_of=effective_as_of)
     except ValueError as exc:
         raise IngestError(f"Error al parsear {doc.doc_id}: {exc}") from exc
     raise IngestError(f"Formato no soportado para {doc.doc_id}: '{doc.source_format.value}'.")
@@ -162,8 +164,10 @@ def build_corpus(
     raw_dir: Path,
     manifest: RawManifest,
     counter: TokenCounter,
+    as_of: date | None = None,
 ) -> list[DocBuild]:
     """Parsea y chunkea todos los documentos en el orden del catálogo."""
+    effective_as_of = as_of if as_of is not None else date.today()
     entries = {entry.doc_id: entry for entry in manifest.documents}
     builds: list[DocBuild] = []
     for doc in catalog:
@@ -174,13 +178,14 @@ def build_corpus(
             path=path,
             version_type=entry.tipo,
             version_date=entry.version_date,
+            as_of=effective_as_of,
         )
         chunks = chunk_document(result, doc, counter, max_tokens=MAX_CHUNK_TOKENS)
         version = DocVersion(
             tipo=entry.tipo.value,
             version_date=entry.version_date,
             fecha_vigencia=(
-                result.units[0].fecha_vigencia
+                max(u.fecha_vigencia for u in result.units)
                 if result.units
                 else fecha_vigencia_for(doc, entry.tipo, entry.version_date)
             ),
@@ -208,6 +213,8 @@ def write_processed_outputs(
     skipped_lines: list[str] = []
     summary_docs: list[dict[str, object]] = []
 
+    formula_units_all: list[str] = []
+
     for build in builds:
         chunk_lines.extend(chunk.model_dump_json() + "\n" for chunk in build.chunks)
         for skipped in build.result.skipped:
@@ -217,6 +224,10 @@ def write_processed_outputs(
                 "reason": skipped.reason,
             }
             skipped_lines.append(json.dumps(record, ensure_ascii=False) + "\n")
+        doc_formula_units = [
+            u.unit_id for u in build.result.units if IMAGE_FORMULA_PLACEHOLDER in u.text
+        ]
+        formula_units_all.extend(f"{build.doc.doc_id}:{uid}" for uid in doc_formula_units)
         summary_docs.append(
             {
                 "doc_id": build.doc.doc_id,
@@ -227,6 +238,7 @@ def write_processed_outputs(
                 "unidades": len(build.result.units),
                 "chunks": len(build.chunks),
                 "excluidas": len(build.result.skipped),
+                "formulas_en_imagen": doc_formula_units,
             }
         )
 
@@ -242,6 +254,7 @@ def write_processed_outputs(
         "chunks_sha256": chunks_sha256,
         "chunks_total": sum(len(b.chunks) for b in builds),
         "excluidas_total": sum(len(b.result.skipped) for b in builds),
+        "formulas_en_imagen": formula_units_all,
         "documentos": summary_docs,
     }
     _write_text_atomic(summary_path, json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
@@ -297,6 +310,7 @@ def run_parse(
     processed_dir: Path = DEFAULT_PROCESSED_DIR,
     stats_path: Path = DEFAULT_STATS_PATH,
     counter_factory: Callable[[], TokenCounter] | None = None,
+    as_of: date | None = None,
 ) -> ParseOutputs:
     """Parsea el corpus verificado y genera las salidas de ``data/processed/`` y STATS.
 
@@ -312,7 +326,14 @@ def run_parse(
         lock_path=lock_path,
     )
     counter = counter_factory() if counter_factory is not None else load_bge_m3_counter()
-    builds = build_corpus(catalog, raw_dir=raw_dir, manifest=manifest, counter=counter)
+    execution_date = as_of if as_of is not None else date.today()
+    builds = build_corpus(
+        catalog,
+        raw_dir=raw_dir,
+        manifest=manifest,
+        counter=counter,
+        as_of=execution_date,
+    )
     return write_processed_outputs(
         builds,
         processed_dir=processed_dir,

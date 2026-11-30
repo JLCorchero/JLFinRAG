@@ -8,14 +8,21 @@ from __future__ import annotations
 
 import json
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 
 from finrag.contracts import LegalChunk, LegalDocument, SourceFormat, UnitType
-from finrag.ingest.catalog import load_catalog
+from finrag.ingest.catalog import load_catalog, raw_document_path
+from finrag.ingest.chunker import (
+    DEFAULT_BGE_M3_REPO_ID,
+    DEFAULT_TOKENIZER_FILENAME,
+    RERANKER_MAX_TOKENS,
+    BgeM3TokenCounter,
+)
+from finrag.ingest.download import DEFAULT_LOCK_PATH, DEFAULT_RAW_DIR, ManifestLock
 from finrag.ingest.pipeline import (
     CHUNKS_FILENAME,
     DEFAULT_PROCESSED_DIR,
@@ -28,6 +35,8 @@ pytestmark = pytest.mark.corpus
 
 MAX_TOKENS = 400
 _BASE_NUMBER_RE = re.compile(r"^(\d+)")
+_HTML_TAG_RE = re.compile(r"<[a-zA-Z/][^>]*>")
+_BOE_EDITORIAL_RE = re.compile(r"(?:Redacción anterior|Se modifica por)", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -92,8 +101,8 @@ def test_todas_las_lineas_validan_como_legal_chunk(corpus: CorpusView) -> None:
 
 
 def test_chunk_id_unicos(corpus: CorpusView) -> None:
-    ids = [c.chunk_id for c in corpus.chunks]
-    duplicated = sorted({i for i in ids if ids.count(i) > 1})
+    counts = Counter(c.chunk_id for c in corpus.chunks)
+    duplicated = sorted(cid for cid, n in counts.items() if n > 1)
     assert not duplicated, f"chunk_id duplicados: {duplicated[:5]}"
 
 
@@ -176,7 +185,7 @@ def test_bde_normas_monotonas_y_huecos_declarados_como_derogadas(corpus: CorpusV
         if bases != sorted(bases):
             errores.append(f"{doc.norma}: el orden de las Normas no es monótono")
         presentes = set(bases)
-        for numero in range(min(presentes), max(presentes) + 1):
+        for numero in range(1, max(presentes) + 1):
             if numero in presentes:
                 continue
             if (doc_id, f"norma-{numero}") not in derogadas:
@@ -206,3 +215,53 @@ def test_summary_sha256_coincide_con_chunks(corpus: CorpusView) -> None:
     summary_path = DEFAULT_PROCESSED_DIR / SUMMARY_FILENAME
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     assert summary["chunks_sha256"] == sha256_of(corpus.chunks_path)
+
+
+def test_textos_sin_artefactos_ni_notas_editoriales(corpus: CorpusView) -> None:
+    forbidden_chars = ("▼", "►", "◄", "\u00a0", "\u00ad")
+    errores: list[str] = []
+    for chunk in corpus.chunks:
+        text = chunk.text
+        for ch in forbidden_chars:
+            if ch in text:
+                errores.append(f"{chunk.chunk_id}: contiene carácter prohibido {ch!r}")
+        if _HTML_TAG_RE.search(text):
+            errores.append(f"{chunk.chunk_id}: contiene etiqueta HTML residual")
+        if _BOE_EDITORIAL_RE.search(text):
+            errores.append(f"{chunk.chunk_id}: contiene nota editorial del BOE")
+    assert not errores, "\n".join(errores[:10])
+
+
+def test_raw_coincide_en_sha256_con_manifest_lock(corpus: CorpusView) -> None:
+    assert DEFAULT_LOCK_PATH.exists(), f"No existe '{DEFAULT_LOCK_PATH}'"
+    lock = ManifestLock.model_validate_json(DEFAULT_LOCK_PATH.read_text(encoding="utf-8"))
+    lock_by_id = {entry.doc_id: entry for entry in lock.documents}
+    assert set(lock_by_id) == set(corpus.catalog)
+    for doc_id, doc in corpus.catalog.items():
+        raw_path = raw_document_path(doc, DEFAULT_RAW_DIR)
+        assert raw_path.exists(), f"Falta el fichero raw '{raw_path}'"
+        assert sha256_of(raw_path) == lock_by_id[doc_id].sha256, (
+            f"{doc_id}: sha256 de '{raw_path.name}' no coincide con manifest.lock.json"
+        )
+
+
+def test_embedding_text_no_supera_512_tokens_bge_m3(corpus: CorpusView) -> None:
+    from huggingface_hub import hf_hub_download
+    from tokenizers import Tokenizer
+
+    try:
+        tokenizer_path = hf_hub_download(
+            repo_id=DEFAULT_BGE_M3_REPO_ID,
+            filename=DEFAULT_TOKENIZER_FILENAME,
+            local_files_only=True,
+        )
+    except OSError as exc:
+        pytest.skip(f"Tokenizer {DEFAULT_BGE_M3_REPO_ID} no está en caché local de HF: {exc}")
+
+    counter = BgeM3TokenCounter(Tokenizer.from_file(tokenizer_path))
+    excedidos = [
+        (c.chunk_id, counter.count(c.embedding_text))
+        for c in corpus.chunks
+        if counter.count(c.embedding_text) > RERANKER_MAX_TOKENS
+    ]
+    assert not excedidos, f"embedding_text > {RERANKER_MAX_TOKENS} tokens: {excedidos[:5]}"

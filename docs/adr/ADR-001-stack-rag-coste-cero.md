@@ -33,13 +33,23 @@ existe, se usa la edición original del DOUE. El `doc_id` canónico sigue siendo
 versión resuelta queda en `data/raw/manifest.json`. Criterio coherente con las circulares del BdE
 (versión consolidada del BOE, indexando solo la última versión vigente de cada bloque).
 
-**Vigencia (P0-3):** `LegalDocument.fecha_aplicacion` registra la aplicación general, que no coincide con
-la publicación. `LegalChunk.fecha_vigencia` toma la fecha de la versión consolidada indexada, o
-`fecha_aplicacion` si el texto es original.
+**Vigencia (P0-3; revisado tras la auditoría de la Fase 1, decisión del usuario):** `LegalDocument.fecha_aplicacion`
+registra la aplicación general, que no coincide con la publicación. `LegalChunk.fecha_vigencia` indica desde cuándo es
+exigible el texto:
+- UE consolidado: la más tardía entre la fecha de la versión y `fecha_aplicacion` (p. ej. RTS 2024/1774: versión
+  2024-06-25 → vigencia 2024-07-15);
+- UE original: `fecha_aplicacion`;
+- BOE: fecha de la versión vigente de cada bloque, descartando versiones futuras (*vacatio legis*).
+La fecha de la versión consolidada se conserva en el manifest y el Inspector la puede mostrar aparte.
 
 **Texto literal vs texto para embeddings (P1-2):** `LegalChunk.text` es siempre el texto literal, que es
 el que muestra el Inspector y sobre el que se calcula `content_hash`. La cabecera jerárquica que mejora el
 retrieval solo se antepone al indexar (`LegalChunk.embedding_text`) y nunca se guarda en `text`.
+
+**Fórmulas publicadas como imagen (auditoría de la Fase 1, decisión del usuario):** 9 párrafos del BOE son
+imágenes sin texto. En su lugar se inserta el marcador literal `[Fórmula publicada como imagen: consultar el texto
+oficial en el BOE]`, única excepción documentada a la regla de texto literal, para que el LLM no rellene la fórmula
+de memoria. Los `unit_id` afectados quedan en `ingest_summary.json`, y el dataset dorado incluye un caso trampa.
 
 **Considerandos:** se parsean y guardan (`UnitType.CONSIDERANDO`) pero **no se indexan en v1**: no son
 vinculantes y diluyen el ranking. Indexarlos es una variante candidata para el ablation (Fase 4+).

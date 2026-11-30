@@ -269,3 +269,20 @@ def test_idempotencia_json_identico(catalog_by_norma: dict[Norma, LegalDocument]
     c2 = parse_eurlex(FIXTURES / "eurlex_consolidado_ai_act.html", ai_act, date(2026, 7, 27))
     assert c1 == c2
     assert c1.model_dump_json() == c2.model_dump_json()
+
+
+def test_anexo_mica_convex_usa_title_gr_seq_level_1_como_heading(
+    catalog_by_norma: dict[Norma, LegalDocument],
+) -> None:
+    """[P1-2] En CONVEX, p.title-gr-seq-level-1 tras title-annex-1 pasa a heading sin duplicarse."""
+    mica = catalog_by_norma[Norma.MICA]
+    result = parse_eurlex(FIXTURES / "eurlex_consolidado_mica_anexo.html", mica, date(2024, 1, 9))
+
+    assert len(result.units) == 1
+    anexo = result.units[0]
+    expected_heading = (
+        "REQUISITOS MÍNIMOS DE CAPITAL DE LOS PROVEEDORES DE SERVICIOS DE CRIPTOACTIVOS"
+    )
+    assert anexo.unit_id == "anx-iv"
+    assert anexo.heading == expected_heading
+    assert expected_heading not in anexo.text

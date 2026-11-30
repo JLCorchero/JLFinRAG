@@ -83,6 +83,8 @@ candidato para v2 si Faithfulness muestra afirmaciones citadas pero no respaldad
   32 lookup exacto (40 %) · 20 cruce multi-norma (25 %) · 16 fuera de corpus (20 %) ·
   12 adversariales / prompt injection (15 %).
 - Los adversariales indican si deben contestarse ignorando la inyección (`answer`) o abstenerse.
+- Caso trampa obligatorio (auditoría de la Fase 1): pedir una fórmula publicada como imagen (p. ej. el cálculo del
+  colchón de capital anticíclico, Norma 8 de la CBE 2/2016). El sistema debe remitir al texto oficial sin inventarla.
 - Etiquetas *gold* a nivel de **artículo** (`article_id = {NORMA}:{unit_id}`). El contrato valida el
   formato y que el prefijo sea una `Norma` del catálogo. Los multi-norma necesitan ≥ 2 normas en sus gold.
 - **Split estratificado por categoría:** 24 casos en `calibration` (30 %) y 56 en `test` (70 %), fijado
