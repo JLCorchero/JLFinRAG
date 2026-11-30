@@ -27,7 +27,7 @@ Todo agente que trabaje en este repositorio **debe leer `AGENTS.md` y `MEMORY.md
    - Etapa 2: Cross-Encoder Reranker (`bge-reranker-v2-m3`) reduciendo a top-3/5.
 4. **Citas obligatorias y Abstención real ("No lo sé") en doble capa:**
    - **Capa 1 (Pre-LLM determinista):** Si el score máximo del reranker `< τ` (umbral calibrado empíricamente sobre el dataset dorado), devolver abstención estructurada sin invocar al LLM.
-   - **Capa 2 (Post-LLM determinista):** Respuesta en JSON estricto (`status`, `answer`, `claims[{text, citation_ids}]`). Un verificador determinista comprueba que todo `citation_id` existe en los chunks recuperados y que ninguna afirmación queda sin respaldo; si falla, degrada a abstención.
+   - **Capa 2 (Post-LLM determinista):** El LLM responde en JSON estricto con `status` y `claims[{text, citation_ids}]`, sin texto libre `answer` (ADR-003). Un verificador determinista comprueba que todo `citation_id` existe en los chunks recuperados y que ninguna afirmación queda sin respaldo; si falla, degrada a abstención. El campo `answer` de la respuesta final de la API se construye de forma determinista a partir de los claims verificados.
 5. **Evaluación con Dataset Dorado + Ablation Study:**
    - Dataset dorado de **60–80 preguntas** (40% lookup exacto, 25% cruce multi-norma, 20% fuera de corpus / trampa para abstención, 15% adversariales / prompt injection).
    - Métricas obligatorias: `Recall@5`, `MRR`, `NDCG@5`, **RAGAS** (`Faithfulness`, `Answer Relevancy`), `Citation Precision/Recall`, `Abstention F1` y latencia `P50/P95`.
