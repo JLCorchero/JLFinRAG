@@ -220,8 +220,12 @@ class LegalChunk(BaseModel):
         return f"{self.short_label} · {unit_label}{suffix}"
 
     @property
-    def embedding_text(self) -> str:
-        """Texto enriquecido con la cabecera jerárquica para embeddings (no serializado)."""
+    def embedding_header(self) -> str:
+        """Cabecera jerárquica determinista que se antepone al texto solo al indexar.
+
+        Depende únicamente de la unidad (no del apartado), así que es igual para todos los
+        sub-chunks de una unidad y el chunker puede descontar sus tokens del presupuesto.
+        """
         unit_label = f"{self._unit_prefix()} {self._unit_number()}"
         header_parts = [
             part
@@ -235,4 +239,9 @@ class LegalChunk(BaseModel):
             )
             if part is not None
         ]
-        return f"{' · '.join(header_parts)}\n\n{self.text}"
+        return " · ".join(header_parts)
+
+    @property
+    def embedding_text(self) -> str:
+        """Texto enriquecido con la cabecera jerárquica para embeddings (no serializado)."""
+        return f"{self.embedding_header}\n\n{self.text}"
