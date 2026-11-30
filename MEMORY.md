@@ -10,13 +10,12 @@
 ## 1. Foto Actual (Snapshot)
 - **Última actualización:** 2026-11-30
 - **Fase activa:** Fase 1 **CERRADA** · Fase 2 por planificar (siguiente sesión)
-- **Rama / Worktree principal:** `main` (Fase 0) + `fase-1-corpus` (Fase 1, sin mergear) · Remoto: `github.com/JLCorchero/JLFinRAG` (privado) · Run Orca: `run_c0b2d86477dc`
+- **Rama / Worktree principal:** `main` (Fases 0 y 1 mergeadas y subidas) · Remoto: `github.com/JLCorchero/JLFinRAG` (privado) · Run Orca: `run_c0b2d86477dc`
 - **Equipo activo:** Orquestador: `Opus 5.5` · Implementador: `Gemini 4 Hydrogen` (`antigravity`, `gemini-4-hydrogen-medium`) · Repetitivas: `Haiku 5.5` (`claude`, `claude-haiku-5-5`) · Auditoría: `Gemini 4 Neon` (`antigravity`, `gemini-4-neon-high`)
 - **Última auditoría (Gemini 4 Neon):** Fase 1 `APROBADO CON CONDICIONES` (0 P0) → condiciones integradas en T1.8 (`FASE_1_ENTREGABLE.md` §8). Worker de auditoría a reutilizar: `ctx_36f726ca5f42`
 - **Bloqueantes (`P0`) abiertos:** Ninguno
 - **Siguiente acción exacta (para retomar):**
-  1. (Si no está hecho) mergear `fase-1-corpus` en `main` y hacer push con el OK del usuario.
-  2. Abrir la Fase 2 (indexación Qdrant híbrida + reranker): Orquestador redacta `docs/phases/FASE_2_PLAN_TICKETS.md`.
+  1. Abrir la Fase 2 (indexación Qdrant híbrida + reranker): Orquestador redacta `docs/phases/FASE_2_PLAN_TICKETS.md`.
 
 ---
 
