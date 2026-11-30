@@ -8,30 +8,30 @@ __pycache__/
 htmlcov/
 build/
 
-# uv / virtualenv
+# uv / entorno virtual
 .venv/
 
-# Node (frontend, scaffolded in Fase 5)
+# Node (frontend, se genera en la Fase 5)
 node_modules/
 dist/
 
-# Secrets: only the template is versioned
+# Secretos: solo la plantilla va versionada
 .env*
 !.env.example
 
-# Data: downloaded corpus and derived artifacts stay local
+# Datos: el corpus descargado y los artefactos derivados se quedan en local
 data/raw/*
 data/processed/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 
-# Local services and runtime state
+# Servicios locales y estado de ejecución
 qdrant_storage/
 .phoenix/
 
-# Model caches
+# Cachés de modelos
 .cache/
 *.safetensors
 
-# OS
+# Sistema operativo
 .DS_Store

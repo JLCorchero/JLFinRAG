@@ -1,1 +1,1 @@
-"""Evaluation package: golden dataset, retrieval/RAGAS metrics and ablation study."""
+"""Paquete de evaluación: dataset dorado, métricas de retrieval/RAGAS y ablation study."""

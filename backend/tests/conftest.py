@@ -1,1 +1,1 @@
-"""Shared pytest fixtures for the FinRAG backend test suite."""
+"""Fixtures compartidas para la suite de tests del backend de FinRAG."""

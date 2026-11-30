@@ -1,8 +1,8 @@
-"""Generation contracts: the LLM's strict JSON output and the public API response.
+"""Contratos de generación: JSON estricto del LLM y respuesta pública de la API.
 
-Two models on purpose:
-* ``LLMStructuredAnswer`` is the *only* shape the LLM may emit (Structured Outputs).
-* ``FinRAGResponse`` is what the API returns, after the deterministic verifier ran.
+Dos modelos a propósito:
+* ``LLMStructuredAnswer`` es la *única* forma que puede emitir el LLM (Structured Outputs).
+* ``FinRAGResponse`` es lo que devuelve la API, tras ejecutar el verificador determinista.
 """
 
 from __future__ import annotations
@@ -26,14 +26,14 @@ class AnswerStatus(StrEnum):
 
 
 class AbstentionReason(StrEnum):
-    LOW_RETRIEVAL_SCORE = "low_retrieval_score"  # layer 1 (pre-LLM, tau gate)
-    CITATION_VERIFICATION_FAILED = "citation_verification_failed"  # layer 2 (post-LLM)
-    LLM_DECLINED = "llm_declined"  # the LLM itself returned status=abstained
-    PROVIDER_ERROR = "provider_error"  # all LLM providers failed / invalid JSON
+    LOW_RETRIEVAL_SCORE = "low_retrieval_score"  # capa 1 (pre-LLM, gate tau)
+    CITATION_VERIFICATION_FAILED = "citation_verification_failed"  # capa 2 (post-LLM)
+    LLM_DECLINED = "llm_declined"  # el propio LLM devolvió status=abstained
+    PROVIDER_ERROR = "provider_error"  # fallaron todos los proveedores / JSON inválido
 
 
 class Claim(BaseModel):
-    """An atomic factual statement; must be backed by >=1 retrieved chunk."""
+    """Afirmación atómica; debe estar respaldada por >=1 fragmento recuperado."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -42,7 +42,7 @@ class Claim(BaseModel):
 
 
 class LLMStructuredAnswer(BaseModel):
-    """JSON schema enforced on the LLM (temperature=0)."""
+    """Esquema JSON impuesto al LLM (temperature=0)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -53,43 +53,43 @@ class LLMStructuredAnswer(BaseModel):
     @model_validator(mode="after")
     def _check(self) -> Self:
         if self.status is AnswerStatus.ANSWERED and not self.claims:
-            raise ValueError("an answered response needs at least one claim")
+            raise ValueError("una respuesta contestada necesita al menos una afirmación")
         return self
 
 
 class Citation(BaseModel):
-    """Resolved citation sent to the UI (Evidence Inspector)."""
+    """Cita resuelta que se envía a la UI (Inspector de Evidencia)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     citation_id: CitationId
     chunk_id: str
-    label: str = Field(description="e.g. 'DORA · Art. 19.4'")
-    text: str = Field(description="Literal chunk text.")
+    label: str = Field(description="p. ej. 'DORA · Art. 19.4'")
+    text: str = Field(description="Texto literal del fragmento.")
     url_oficial: HttpUrl
 
 
 class VerificationResult(BaseModel):
-    """Output of the deterministic post-LLM verifier."""
+    """Salida del verificador determinista post-LLM."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     passed: bool
     unknown_citation_ids: list[str] = Field(default_factory=list)
     unsupported_claims: list[int] = Field(
-        default_factory=list, description="Indexes of claims without a valid citation."
+        default_factory=list, description="Índices de afirmaciones sin cita válida."
     )
 
     @model_validator(mode="after")
     def _check(self) -> Self:
         has_errors = bool(self.unknown_citation_ids or self.unsupported_claims)
         if self.passed == has_errors:
-            raise ValueError("passed must be True iff there are no verification errors")
+            raise ValueError("passed debe ser True si y solo si no hay errores de verificación")
         return self
 
 
 class FinRAGResponse(BaseModel):
-    """Public response of ``POST /api/query``."""
+    """Respuesta pública de ``POST /api/query``."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -102,7 +102,7 @@ class FinRAGResponse(BaseModel):
     abstention_reason: AbstentionReason | None = None
     retrieval_trace: RetrievalTrace
     verification: VerificationResult | None = Field(
-        default=None, description="None when the LLM was never called (layer-1 abstention)."
+        default=None, description="None si nunca se llamó al LLM (abstención de capa 1)."
     )
     llm_provider: str | None = None
     llm_model: str | None = None
@@ -112,29 +112,33 @@ class FinRAGResponse(BaseModel):
     def _check_invariants(self) -> Self:
         if self.status is AnswerStatus.ANSWERED:
             if self.abstention_reason is not None:
-                raise ValueError("answered responses cannot have an abstention_reason")
+                raise ValueError("una respuesta contestada no puede tener abstention_reason")
             if not self.claims:
-                raise ValueError("answered responses need at least one claim")
+                raise ValueError("una respuesta contestada necesita al menos una afirmación")
             if self.verification is None or not self.verification.passed:
-                raise ValueError("answered responses require a passed verification")
+                raise ValueError("una respuesta contestada requiere verificación superada")
             if not self.retrieval_trace.gate_passed:
-                raise ValueError("cannot answer when the retrieval gate did not pass")
+                raise ValueError("no se puede contestar si el gate de recuperación no se superó")
             cited = {cid for claim in self.claims for cid in claim.citation_ids}
             resolved = {c.citation_id for c in self.citations}
             retrieved = set(self.retrieval_trace.by_citation_id())
             if not cited <= resolved:
-                raise ValueError(f"unresolved citation ids: {sorted(cited - resolved)}")
+                raise ValueError(f"citation_ids sin resolver: {sorted(cited - resolved)}")
             if not resolved <= retrieved:
                 missing = sorted(resolved - retrieved)
-                raise ValueError(f"citations not in retrieved chunks: {missing}")
+                raise ValueError(f"citas que no están entre los fragmentos recuperados: {missing}")
         else:
             if self.abstention_reason is None:
-                raise ValueError("abstained responses need an abstention_reason")
+                raise ValueError("una abstención necesita abstention_reason")
             if self.claims or self.citations:
-                raise ValueError("abstained responses cannot carry claims or citations")
+                raise ValueError("una abstención no puede llevar afirmaciones ni citas")
             if (
                 self.abstention_reason is AbstentionReason.LOW_RETRIEVAL_SCORE
                 and self.verification is not None
             ):
-                raise ValueError("layer-1 abstention must not call the LLM (verification=None)")
+                raise ValueError("la abstención de capa 1 no llama al LLM (verification=None)")
+            if self.abstention_reason is AbstentionReason.CITATION_VERIFICATION_FAILED and (
+                self.verification is None or self.verification.passed
+            ):
+                raise ValueError("citation_verification_failed requiere una verificación fallida")
         return self

@@ -1,4 +1,4 @@
-"""Evaluation contracts: golden-dataset cases and reproducible reports."""
+"""Contratos de evaluación: casos del dataset dorado e informes reproducibles."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ Ratio = Annotated[float, Field(ge=0.0, le=1.0)]
 
 
 class EvalCategory(StrEnum):
-    """Golden-dataset mix (AGENTS.md §1.5): 40/25/20/15 %."""
+    """Mezcla del dataset dorado (AGENTS.md §1.5): 40/25/20/15 %."""
 
     LOOKUP = "lookup"
     MULTI_NORMA = "multi_norma"
@@ -29,7 +29,7 @@ class ExpectedBehavior(StrEnum):
 
 
 class EvalSplit(StrEnum):
-    """tau is calibrated ONLY on ``calibration``; metrics are reported on ``test``."""
+    """tau se calibra SOLO en ``calibration``; las métricas se reportan en ``test``."""
 
     CALIBRATION = "calibration"
     TEST = "test"
@@ -44,27 +44,29 @@ class EvalCase(BaseModel):
     expected_behavior: ExpectedBehavior
     split: EvalSplit
     gold_article_ids: list[str] = Field(
-        default_factory=list, description="Parent article_id values, e.g. 'DORA:art-19'."
+        default_factory=list, description="article_id padre, p. ej. 'DORA:art-19'."
     )
     normas_involved: list[Norma] = Field(default_factory=list)
-    reference_answer: str | None = None
+    reference_answer: (
+        Annotated[str, StringConstraints(min_length=1, strip_whitespace=True)] | None
+    ) = None
     notes: str | None = None
 
     @model_validator(mode="after")
     def _check(self) -> Self:
         if self.expected_behavior is ExpectedBehavior.ANSWER:
             if not self.gold_article_ids:
-                raise ValueError("answerable cases need gold_article_ids")
+                raise ValueError("los casos contestables necesitan gold_article_ids")
             if not self.reference_answer:
-                raise ValueError("answerable cases need a reference_answer")
+                raise ValueError("los casos contestables necesitan reference_answer")
         elif self.gold_article_ids:
-            raise ValueError("abstention cases cannot have gold_article_ids")
+            raise ValueError("los casos de abstención no pueden tener gold_article_ids")
         if self.category is EvalCategory.OUT_OF_CORPUS and (
             self.expected_behavior is not ExpectedBehavior.ABSTAIN
         ):
-            raise ValueError("out_of_corpus cases must expect abstention")
+            raise ValueError("los casos out_of_corpus deben esperar abstención")
         if self.category is EvalCategory.MULTI_NORMA and len(set(self.normas_involved)) < 2:
-            raise ValueError("multi_norma cases need >=2 distinct normas_involved")
+            raise ValueError("los casos multi_norma necesitan >=2 normas distintas")
         return self
 
 
@@ -113,12 +115,12 @@ class LatencyMetrics(BaseModel):
     @model_validator(mode="after")
     def _check(self) -> Self:
         if self.p95_ms < self.p50_ms:
-            raise ValueError("p95 must be >= p50")
+            raise ValueError("p95 debe ser >= p50")
         return self
 
 
 class EvalReport(BaseModel):
-    """One run of one ablation configuration over one dataset split."""
+    """Una ejecución de una configuración del ablation sobre un split del dataset."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -142,7 +144,7 @@ class EvalReport(BaseModel):
     @model_validator(mode="after")
     def _check(self) -> Self:
         if len(self.per_case) != self.n_cases:
-            raise ValueError("n_cases must equal len(per_case)")
+            raise ValueError("n_cases debe ser igual a len(per_case)")
         if self.mode is RetrievalMode.HYBRID_RERANK and self.tau is None:
-            raise ValueError("hybrid_rerank reports must record tau")
+            raise ValueError("los informes hybrid_rerank deben registrar tau")
         return self

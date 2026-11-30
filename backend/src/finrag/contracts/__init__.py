@@ -1,4 +1,4 @@
-"""Public data contracts (Pydantic v2) shared by backend, eval and the OpenAPI schema."""
+"""Contratos de datos públicos (Pydantic v2) compartidos por backend, eval y el esquema OpenAPI."""
 
 from finrag.contracts.eval import (
     AbstentionMetrics,

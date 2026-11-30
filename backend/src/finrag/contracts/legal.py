@@ -1,8 +1,8 @@
-"""Legal corpus contracts: catalogue entries and structural chunks.
+"""Contratos del corpus legal: entradas del catálogo y fragmentos estructurales.
 
-A ``LegalChunk`` is the atomic retrievable unit. It always belongs to exactly one
-structural unit of a legal text (article, BdE "norma", recital, annex...) and carries
-its full hierarchy so a citation can be rendered and verified without re-parsing.
+Un ``LegalChunk`` es la unidad atómica recuperable. Pertenece siempre a una única
+unidad estructural de un texto legal (artículo, "norma" del BdE, considerando, anexo...)
+y lleva su jerarquía completa para poder renderizar y verificar la cita sin re-parsear.
 """
 
 from __future__ import annotations
@@ -15,18 +15,20 @@ from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, model_validator
 
-# CELEX for EU regulations/directives/decisions (sector 3), e.g. 32022R2554.
+# CELEX de reglamentos/directivas/decisiones UE (sector 3), p. ej. 32022R2554.
 CELEX_PATTERN = r"^3\d{4}[RLD]\d{4}$"
-# BOE identifier, e.g. BOE-A-2017-14334.
+# Identificador BOE, p. ej. BOE-A-2017-14334.
 BOE_PATTERN = r"^BOE-A-\d{4}-\d{1,6}$"
 DOC_ID_PATTERN = rf"(?:{CELEX_PATTERN[1:-1]})|(?:{BOE_PATTERN[1:-1]})"
 
 DocId = Annotated[str, StringConstraints(pattern=rf"^(?:{DOC_ID_PATTERN})$")]
 NonEmptyStr = Annotated[str, StringConstraints(min_length=1, strip_whitespace=True)]
+# Opcional, pero si viene no puede ser vacío ni solo espacios.
+OptionalStr = NonEmptyStr | None
 
 
 class Norma(StrEnum):
-    """Short code of each catalogued legal instrument (used in citation labels)."""
+    """Código corto de cada instrumento normativo del catálogo."""
 
     AI_ACT = "AI_ACT"
     DORA = "DORA"
@@ -43,11 +45,11 @@ class Norma(StrEnum):
 class SourceFormat(StrEnum):
     EURLEX_HTML = "eurlex_html"
     BOE_XML = "boe_xml"
-    PDF = "pdf"  # last-resort fallback only (AGENTS.md §1.2)
+    PDF = "pdf"  # solo como último recurso (AGENTS.md §1.2)
 
 
 class UnitType(StrEnum):
-    """Kind of structural unit. BdE circulars use "Norma" instead of "Artículo"."""
+    """Tipo de unidad estructural. Las circulares del BdE usan "Norma" en vez de "Artículo"."""
 
     ARTICULO = "articulo"
     NORMA = "norma"
@@ -57,53 +59,55 @@ class UnitType(StrEnum):
 
 
 class LegalDocument(BaseModel):
-    """One entry of the official corpus catalogue (``docs/corpus/catalog.yaml``)."""
+    """Una entrada del catálogo oficial del corpus (``docs/corpus/catalog.yaml``)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     norma: Norma
     doc_id: DocId
-    short_label: NonEmptyStr = Field(description="Label used in citations, e.g. 'DORA'.")
+    short_label: NonEmptyStr = Field(description="Etiqueta usada en las citas, p. ej. 'DORA'.")
     title: NonEmptyStr
     issuer: NonEmptyStr
     publication_date: date
     url_oficial: HttpUrl
-    source_url: HttpUrl = Field(description="Machine-readable source actually downloaded.")
+    source_url: HttpUrl = Field(description="Fuente legible por máquina que se descarga.")
     source_format: SourceFormat
     language: Annotated[str, StringConstraints(pattern=r"^[a-z]{2}$")] = "es"
-    unit_type: UnitType = Field(description="Primary binding unit (articulo / norma).")
+    unit_type: UnitType = Field(description="Unidad vinculante principal (articulo / norma).")
 
     @model_validator(mode="after")
     def _doc_id_matches_format(self) -> Self:
         is_celex = re.fullmatch(CELEX_PATTERN, self.doc_id) is not None
         if self.source_format is SourceFormat.EURLEX_HTML and not is_celex:
-            raise ValueError("EUR-Lex sources require a CELEX doc_id")
+            raise ValueError("las fuentes EUR-Lex requieren un doc_id CELEX")
         if self.source_format is SourceFormat.BOE_XML and is_celex:
-            raise ValueError("BOE sources require a BOE-A doc_id")
+            raise ValueError("las fuentes BOE requieren un doc_id BOE-A")
         return self
 
 
 class LegalChunk(BaseModel):
-    """Retrievable chunk bound to a single structural unit (never crosses articles)."""
+    """Fragmento recuperable ligado a una única unidad estructural (nunca cruza artículos)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    chunk_id: NonEmptyStr = Field(description="Deterministic: '{doc_id}:{unit_id}:{sub_index}'.")
+    chunk_id: NonEmptyStr = Field(description="Determinista: '{doc_id}:{unit_id}:{sub_index}'.")
     doc_id: DocId
     norma: Norma
     short_label: NonEmptyStr
     unit_type: UnitType
     unit_id: NonEmptyStr = Field(
-        description="Parent unit key, e.g. 'art-19', 'norma-5', 'cons-12'."
+        description="Clave de la unidad padre, p. ej. 'art-19', 'norma-5', 'cons-12'."
     )
-    article_id: NonEmptyStr = Field(description="Global parent key: '{norma}:{unit_id}'.")
+    article_id: NonEmptyStr = Field(description="Clave global del padre: '{norma}:{unit_id}'.")
 
-    titulo: str | None = None
-    capitulo: str | None = None
-    seccion: str | None = None
-    articulo: str | None = Field(default=None, description="Article/norma number, e.g. '19'.")
-    apartado: str | None = Field(default=None, description="Paragraph, e.g. '4' or '4.b'.")
-    heading: str | None = Field(default=None, description="Article heading/title text.")
+    titulo: OptionalStr = None
+    capitulo: OptionalStr = None
+    seccion: OptionalStr = None
+    articulo: OptionalStr = Field(
+        default=None, description="Número de artículo/norma, p. ej. '19'."
+    )
+    apartado: OptionalStr = Field(default=None, description="Apartado, p. ej. '4' o '4.b'.")
+    heading: OptionalStr = Field(default=None, description="Rúbrica (título) del artículo.")
 
     text: NonEmptyStr
     sub_chunk_index: int = Field(ge=0)
@@ -126,21 +130,21 @@ class LegalChunk(BaseModel):
     @model_validator(mode="after")
     def _check_consistency(self) -> Self:
         if self.sub_chunk_index >= self.sub_chunk_total:
-            raise ValueError("sub_chunk_index must be < sub_chunk_total")
+            raise ValueError("sub_chunk_index debe ser < sub_chunk_total")
         expected_id = self.make_chunk_id(self.doc_id, self.unit_id, self.sub_chunk_index)
         if self.chunk_id != expected_id:
-            raise ValueError(f"chunk_id must be '{expected_id}'")
+            raise ValueError(f"chunk_id debe ser '{expected_id}'")
         if self.article_id != f"{self.norma.value}:{self.unit_id}":
-            raise ValueError("article_id must be '{norma}:{unit_id}'")
+            raise ValueError("article_id debe ser '{norma}:{unit_id}'")
         if self.content_hash != self.hash_text(self.text):
-            raise ValueError("content_hash does not match sha256(text)")
+            raise ValueError("content_hash no coincide con sha256(text)")
         if self.unit_type in (UnitType.ARTICULO, UnitType.NORMA) and not self.articulo:
-            raise ValueError("articulo is required for articulo/norma units")
+            raise ValueError("articulo es obligatorio en unidades articulo/norma")
         return self
 
     @property
     def citation_label(self) -> str:
-        """Human label rendered inline in the UI, e.g. 'DORA · Art. 19.4'."""
+        """Etiqueta que la UI muestra inline, p. ej. 'DORA · Art. 19.4'."""
         prefix = {
             UnitType.ARTICULO: "Art.",
             UnitType.NORMA: "Norma",

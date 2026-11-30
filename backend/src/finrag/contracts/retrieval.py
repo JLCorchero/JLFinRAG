@@ -1,4 +1,4 @@
-"""Retrieval contracts: per-chunk scores and the full, UI-inspectable trace."""
+"""Contratos de recuperación: puntuaciones por fragmento y traza completa inspeccionable."""
 
 from __future__ import annotations
 
@@ -13,11 +13,11 @@ CitationId = Annotated[str, StringConstraints(pattern=r"^C\d{1,2}$")]
 
 
 class RetrievalMode(StrEnum):
-    """The three ablation configurations (AGENTS.md §1.5)."""
+    """Las tres configuraciones del Ablation Study (AGENTS.md §1.5)."""
 
     DENSE = "dense"
-    HYBRID = "hybrid"  # dense + sparse fused with RRF
-    HYBRID_RERANK = "hybrid_rerank"  # + cross-encoder reranker and tau gate
+    HYBRID = "hybrid"  # denso + disperso fusionados con RRF
+    HYBRID_RERANK = "hybrid_rerank"  # + reranker cross-encoder y gate tau
 
 
 class QueryFilters(BaseModel):
@@ -28,11 +28,11 @@ class QueryFilters(BaseModel):
 
 
 class RetrievedChunk(BaseModel):
-    """A chunk as returned by retrieval, with every stage's score for the trace."""
+    """Fragmento devuelto por la recuperación, con la puntuación de cada etapa."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    citation_id: CitationId = Field(description="Short id shown to the LLM, e.g. 'C1'.")
+    citation_id: CitationId = Field(description="Id corto que ve el LLM, p. ej. 'C1'.")
     chunk: LegalChunk
     dense_score: float | None = None
     dense_rank: int | None = Field(default=None, ge=1)
@@ -40,15 +40,15 @@ class RetrievedChunk(BaseModel):
     sparse_rank: int | None = Field(default=None, ge=1)
     rrf_score: float | None = None
     rrf_rank: int | None = Field(default=None, ge=1)
-    rerank_score: float | None = Field(default=None, description="Sigmoid-normalised [0,1].")
+    rerank_score: float | None = Field(default=None, description="Normalizado con sigmoide [0,1].")
     final_rank: int = Field(ge=1)
 
     @model_validator(mode="after")
     def _check_scores(self) -> Self:
         if self.dense_score is None and self.sparse_score is None:
-            raise ValueError("a retrieved chunk needs at least a dense or sparse score")
+            raise ValueError("un fragmento recuperado necesita puntuación densa o dispersa")
         if self.rerank_score is not None and not 0.0 <= self.rerank_score <= 1.0:
-            raise ValueError("rerank_score must be normalised to [0, 1]")
+            raise ValueError("rerank_score debe estar normalizado en [0, 1]")
         return self
 
 
@@ -61,19 +61,19 @@ class StageLatencies(BaseModel):
 
 
 class RetrievalTrace(BaseModel):
-    """Everything needed to explain *why* these chunks were (or were not) used."""
+    """Todo lo necesario para explicar *por qué* se usaron (o no) estos fragmentos."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    query: Annotated[str, StringConstraints(min_length=1)]
+    query: Annotated[str, StringConstraints(min_length=1, strip_whitespace=True)]
     mode: RetrievalMode
     filters: QueryFilters = Field(default_factory=QueryFilters)
     embedding_model: str
     reranker_model: str | None = None
     top_k_candidates: int = Field(default=20, ge=1)
     top_k_final: int = Field(default=5, ge=1)
-    candidates: list[RetrievedChunk] = Field(description="Stage-1 results (RRF or dense).")
-    final: list[RetrievedChunk] = Field(description="Chunks passed to the LLM.")
+    candidates: list[RetrievedChunk] = Field(description="Resultados de etapa 1 (RRF o denso).")
+    final: list[RetrievedChunk] = Field(description="Fragmentos que se pasan al LLM.")
     tau: float | None = Field(default=None, ge=0.0, le=1.0)
     max_rerank_score: float | None = Field(default=None, ge=0.0, le=1.0)
     gate_passed: bool
@@ -82,18 +82,18 @@ class RetrievalTrace(BaseModel):
     @model_validator(mode="after")
     def _check_gate(self) -> Self:
         if len(self.final) > self.top_k_final:
-            raise ValueError("final has more chunks than top_k_final")
+            raise ValueError("final tiene más fragmentos que top_k_final")
         ids = [c.citation_id for c in self.final]
         if len(ids) != len(set(ids)):
-            raise ValueError("citation_id values must be unique within final")
+            raise ValueError("los citation_id deben ser únicos dentro de final")
         if self.mode is RetrievalMode.HYBRID_RERANK:
             if self.tau is None or self.reranker_model is None:
-                raise ValueError("hybrid_rerank requires tau and reranker_model")
+                raise ValueError("hybrid_rerank requiere tau y reranker_model")
             if self.final and self.max_rerank_score is None:
-                raise ValueError("hybrid_rerank with results requires max_rerank_score")
+                raise ValueError("hybrid_rerank con resultados requiere max_rerank_score")
             expected = self.max_rerank_score is not None and self.max_rerank_score >= self.tau
             if self.gate_passed != expected:
-                raise ValueError("gate_passed must equal max_rerank_score >= tau")
+                raise ValueError("gate_passed debe ser igual a max_rerank_score >= tau")
         return self
 
     def by_citation_id(self) -> dict[str, RetrievedChunk]:

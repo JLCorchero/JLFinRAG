@@ -1,3 +1,3 @@
-"""FinRAG: normative compliance RAG assistant for banking."""
+"""FinRAG: asistente RAG de cumplimiento normativo para banca."""
 
 __version__ = "0.0.1"
