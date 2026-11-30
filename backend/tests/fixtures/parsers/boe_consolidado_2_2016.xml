@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Extracto de la Circular 2/2016 del Banco de España (BOE-A-2016-1238), consolidado (API de legislación consolidada del BOE). Reutilización: aviso legal del BOE; cita de fuente. -->
+<response>
+<status>
+    <code>200</code>
+    <text>ok</text>
+  </status>
+<data>
+<metadatos>
+      <fecha_actualizacion>20251219T191805Z</fecha_actualizacion>
+      <identificador>BOE-A-2016-1238</identificador>
+      <ambito codigo="1">Estatal</ambito>
+      <departamento codigo="1020">Banco de España</departamento>
+      <rango codigo="1390">Circular</rango>
+      <fecha_disposicion>20160202</fecha_disposicion>
+      <numero_oficial>2/2016</numero_oficial>
+      <titulo>Circular 2/2016, de 2 de febrero, del Banco de España, a las entidades de crédito, sobre supervisión y solvencia, que completa la adaptación del ordenamiento jurídico español a la Directiva 2013/36/UE y al Reglamento (UE) n.º 575/2013.</titulo>
+      <diario>Boletín Oficial del Estado</diario>
+      <fecha_publicacion>20160209</fecha_publicacion>
+      <diario_numero>34</diario_numero>
+      <fecha_vigencia>20160210</fecha_vigencia>
+      <estatus_derogacion>N</estatus_derogacion>
+      <estatus_anulacion>N</estatus_anulacion>
+      <vigencia_agotada>N</vigencia_agotada>
+      <estado_consolidacion codigo="3">Finalizado</estado_consolidacion>
+      <url_eli>https://www.boe.es/eli/es/cir/2016/02/02/2</url_eli>
+      <url_html_consolidada>https://www.boe.es/buscar/act.php?id=BOE-A-2016-1238</url_html_consolidada>
+    </metadatos>
+<texto>
+<bloque id="p" tipo="nota_inicial">
+        <version id_norma="BOE-A-2016-1238" fecha_publicacion="20160209" fecha_vigencia="20160210">
+          <p class="textoCompleto">Incluye la corrección de errores publicada en BOE núm. 182, de 29 de julio de 2016. <a class="refPost">Ref. BOE-A-2016-7305</a>.</p>
+        </version>
+      </bloque>
+<bloque id="c1" tipo="encabezado" titulo="CAPÍTULO 1">
+        <version id_norma="BOE-A-2016-1238" fecha_publicacion="20160209" fecha_vigencia="20160210">
+          <p class="capitulo_num">CAPÍTULO 1</p>
+          <p class="capitulo_tit">Definiciones y ámbito de aplicación</p>
+        </version>
+      </bloque>
+<bloque id="n1" tipo="precepto" titulo="Norma 1">
+        <version id_norma="BOE-A-2016-1238" fecha_publicacion="20160209" fecha_vigencia="20160210">
+          <p class="articulo">Norma 1. Definiciones.</p>
+          <p class="parrafo">Los términos y conceptos utilizados en la presente circular se entenderán de acuerdo con las definiciones establecidas en el Reglamento (UE) n.º 575/2013, la Directiva 2013/36/UE y sus normas de transposición al derecho español, con las particularidades que en su caso se establezcan.</p>
+          <p class="parrafo">Adicionalmente, a los efectos de esta circular se aplicarán las siguientes definiciones:</p>
+          <p class="parrafo_2">1. «Autoridad competente» será aquella autoridad que resulte competente para el ejercicio de facultades supervisoras en aplicación del Reglamento (UE) n.º 1024/2013.</p>
+          <p class="parrafo">2. «Entidad significativa» será aquella entidad de crédito que tenga tal condición de acuerdo con el artículo 6.4 del Reglamento (UE) n.º 1024/2013.</p>
+          <p class="parrafo">3. «Sucursal significativa», a los efectos de la aplicación del artículo 59.2 de la Ley 10/2014 y de los artículos 86 y 91 del Real Decreto 84/2015, será aquella sucursal en España de una entidad de crédito con sede en otro Estado miembro de la UE que cumpla alguno de los siguientes requisitos:</p>
+          <p class="parrafo_2">a) El valor total de sus activos sea mayor o igual a 10.000 millones de euros.</p>
+          <p class="parrafo">b) La cuota de mercado de la sucursal en términos de importe de depósitos exceda del 2% en el mercado español o su número de depositantes en España exceda de 150.000.</p>
+          <p class="parrafo_2">Para el cálculo de los umbrales anteriores, la cifra de depósitos de la sucursal será el total de depósitos garantizados que sirve de base para el cálculo de las aportaciones al sistema de garantía de depósitos y el número de depositantes será la suma de primeros titulares de cuentas corrientes, cuentas de ahorro, imposiciones a plazo y certificados de depósito.</p>
+          <p class="parrafo">Asimismo, la autoridad competente podrá determinar que una sucursal en España de una entidad de crédito con sede en otro Estado miembro de la UE es significativa cuando sea relevante por la incidencia probable de la suspensión o el cese de las operaciones de la entidad en la liquidez sistémica y en los sistemas de pago, compensación y liquidación españoles, en función de las características de sus actividades o de su perfil de riesgos. La autoridad competente adoptará esa decisión de acuerdo con el procedimiento establecido en el artículo 91 del Real Decreto 84/2015, promoviendo la adopción de la decisión de forma conjunta con la autoridad del Estado miembro de origen.</p>
+          <p class="parrafo">4. «Subgrupo único de liquidez» será aquel grupo o subgrupo consolidable de entidades de crédito, formado por una matriz y una o varias filiales, que cumpla las condiciones establecidas en el artículo 8 del Reglamento (UE) n.º 575/2013.</p>
+          <p class="parrafo">5. «Conglomerado financiero» será aquel que cumpla los requisitos establecidos en el artículo 2.1 de la Ley 5/2005.</p>
+          <p class="parrafo">6. «Coordinador de la supervisión del conglomerado financiero» será la autoridad responsable, según el artículo 5.2 de la Ley 5/2005, del ejercicio y la coordinación de la supervisión adicional de las entidades reguladas de los conglomerados financieros en los que el sector financiero de mayor dimensión sea el sector bancario y de servicios de inversión.</p>
+          <p class="parrafo">7. «Colectivo identificado» será aquel formado por los consejeros, altos directivos o empleados cuyas actividades profesionales tengan una incidencia importante en el perfil de riesgo de una entidad, debiendo incluirse al menos los que cumplan los criterios establecidos en los artículos 2, 3 y 4 del Reglamento Delegado (UE) n.º 604/2014.</p>
+        </version>
+        <version id_norma="BOE-A-2022-5524" fecha_publicacion="20220406" fecha_vigencia="20220407">
+          <p class="articulo">Norma 1. Definiciones.</p>
+          <p class="parrafo">Los términos y conceptos utilizados en la presente circular se entenderán de acuerdo con las definiciones establecidas en el Reglamento (UE) n.º 575/2013, la Directiva 2013/36/UE y sus normas de transposición al derecho español, con las particularidades que en su caso se establezcan.</p>
+          <p class="parrafo">Adicionalmente, a los efectos de esta circular se aplicarán las siguientes definiciones:</p>
+          <p class="parrafo_2">1. «Autoridad competente» será aquella autoridad que resulte competente para el ejercicio de facultades supervisoras en aplicación del Reglamento (UE) n.º 1024/2013.</p>
+          <p class="parrafo">2. «Entidad significativa» será aquella entidad de crédito que tenga tal condición de acuerdo con el artículo 6.4 del Reglamento (UE) n.º 1024/2013.</p>
+          <p class="parrafo">3. «Sucursal significativa», a los efectos de la aplicación del artículo 59.2 de la Ley 10/2014 y de los artículos 86 y 91 del Real Decreto 84/2015, será aquella sucursal en España de una entidad de crédito con sede en otro Estado miembro de la UE que cumpla alguno de los siguientes requisitos:</p>
+          <p class="parrafo_2">a) El valor total de sus activos sea mayor o igual a 10.000 millones de euros.</p>
+          <p class="parrafo">b) La cuota de mercado de la sucursal en términos de importe de depósitos exceda del 2% en el mercado español o su número de depositantes en España exceda de 150.000.</p>
+          <p class="parrafo_2">Para el cálculo de los umbrales anteriores, la cifra de depósitos de la sucursal será el total de depósitos garantizados que sirve de base para el cálculo de las aportaciones al sistema de garantía de depósitos y el número de depositantes será la suma de primeros titulares de cuentas corrientes, cuentas de ahorro, imposiciones a plazo y certificados de depósito.</p>
+          <p class="parrafo">Asimismo, la autoridad competente podrá determinar que una sucursal en España de una entidad de crédito con sede en otro Estado miembro de la UE es significativa cuando sea relevante por la incidencia probable de la suspensión o el cese de las operaciones de la entidad en la liquidez sistémica y en los sistemas de pago, compensación y liquidación españoles, en función de las características de sus actividades o de su perfil de riesgos. La autoridad competente adoptará esa decisión de acuerdo con el procedimiento establecido en el artículo 91 del Real Decreto 84/2015, promoviendo la adopción de la decisión de forma conjunta con la autoridad del Estado miembro de origen.</p>
+          <p class="parrafo">4. «Subgrupo único de liquidez» será aquel grupo o subgrupo consolidable de entidades de crédito, formado por una matriz y una o varias filiales, que cumpla las condiciones establecidas en el artículo 8 del Reglamento (UE) n.º 575/2013.</p>
+          <p class="parrafo">5. «Conglomerado financiero» será aquel que cumpla los requisitos establecidos en el artículo 2.1 de la Ley 5/2005.</p>
+          <p class="parrafo">6. «Coordinador de la supervisión del conglomerado financiero» será la autoridad responsable, según el artículo 5.2 de la Ley 5/2005, del ejercicio y la coordinación de la supervisión adicional de las entidades reguladas de los conglomerados financieros en los que el sector financiero de mayor dimensión sea el sector bancario y de servicios de inversión.</p>
+          <p class="parrafo">7. “Colectivo identificado” será aquel formado por los consejeros, altos directivos o empleados cuyas actividades profesionales tengan una incidencia importante en el perfil de riesgo de una entidad, debiendo incluirse al menos los que se recogen en el artículo 32.1 de la Ley 10/2014 y los que cumplan los criterios establecidos en los artículos 2 a 6 del Reglamento Delegado (UE) n.º 2021/923.</p>
+          <p class="parrafo">8. “Delegación” será un acuerdo entre una entidad y un proveedor de servicios, que podrá pertenecer al mismo grupo de la entidad o a un tercero, por el que dicho proveedor de servicios realiza, de forma continuada o recurrente, un proceso, un servicio o una actividad que, de otro modo, podría realizar razonablemente la propia entidad, incluyendo la prestación de servicios de computación en la nube. A los efectos de esta circular, el concepto de “delegación” se entenderá equivalente al término “externalización”. La delegación puede abarcar la prestación de cualesquiera servicios o funciones, incluso aunque no sean necesariamente actividades bancarias. No obstante, las actividades reservadas a las entidades de crédito no podrán ser objeto de delegación, sin perjuicio de lo dispuesto en relación con los agentes de las entidades de crédito.</p>
+          <blockquote>
+            <p class="nota_pie">Se modifica la definición 7 y se añade la 8 por la norma primera.2 de la Circular 3/2022, de 30 de marzo. <a class="refPost">Ref. BOE-A-2022-5524#np</a></p>
+          </blockquote>
+        </version>
+      </bloque>
+<bloque id="n3" tipo="precepto" titulo="Norma 3">
+        <version id_norma="BOE-A-2016-1238" fecha_publicacion="20160209" fecha_vigencia="20160210">
+          <p class="articulo">Norma 3. Sucursales en España de entidades de crédito con sede en Estados miembros de la Unión Europea.</p>
+          <p class="parrafo">Los requerimientos establecidos en la presente circular no serán aplicables a las sucursales en España de entidades de crédito con sede en Estados miembros de la UE, sin perjuicio de que tengan que enviar a la autoridad competente los datos sobre el mercado inmobiliario español a los que se refiere el artículo 101 del Reglamento (UE) n.º 575/2013, y conforme al estado C-15.00 establecido en el anexo VI del Reglamento de Ejecución (UE) n.º 680/2014.</p>
+          <p class="parrafo">No obstante, por consideraciones de estabilidad financiera, la autoridad competente podrá requerir a estas sucursales información adicional sobre sus actividades.</p>
+        </version>
+        <version id_norma="BOE-A-2021-21220" fecha_publicacion="20211223" fecha_vigencia="20220112">
+          <p class="articulo">Norma 3. Sucursales en España de entidades de crédito con sede en Estados miembros de la Unión Europea.</p>
+          <p class="parrafo">Los requerimientos establecidos en la presente circular no serán aplicables de forma general a las sucursales en España de entidades de crédito con sede en Estados miembros de la UE; esta exclusión no alcanzará a lo previsto en los capítulos 10 y 11 de esta circular. Ello sin perjuicio de que tengan que enviar a la autoridad competente los datos sobre el mercado inmobiliario español a los que se refiere el artículo 430 bis del Reglamento (UE) n.º 575/2013, y conforme al estado C 15.00 establecido en el anexo VI del Reglamento de Ejecución (UE) n.º 2021/451, de 17 de diciembre de 2020, por el que se establecen normas técnicas de ejecución para la aplicación del Reglamento (UE) n.º 575/2013 del Parlamento Europeo y del Consejo en relación con la comunicación de información con fines de supervisión por parte de las entidades, y por el que se deroga el Reglamento de Ejecución (UE) n.º 680/2014.</p>
+          <p class="parrafo">No obstante, por consideraciones de estabilidad financiera, la autoridad competente podrá requerir a estas sucursales información adicional sobre sus actividades.</p>
+          <blockquote>
+            <p class="nota_pie">Se modifica por la norma única.b) de la Circular 5/2021, de 22 de septiembre. <a class="refPost">Ref. BOE-A-2021-21220</a></p>
+          </blockquote>
+        </version>
+      </bloque>
+<bloque id="c1-2" tipo="encabezado" titulo="CAPÍTULO 10">
+        <version id_norma="BOE-A-2021-21220" fecha_publicacion="20211223" fecha_vigencia="20220112">
+          <p class="capitulo_num">CAPÍTULO 10</p>
+          <p> </p>
+          <p class="capitulo_tit">Límites a la concentración sectorial</p>
+          <blockquote>
+            <p class="nota_pie">Se añade por la norma única.e) de la Circular 5/2021, de 22 de septiembre. <a class="refPost">Ref. BOE-A-2021-21220</a></p>
+          </blockquote>
+        </version>
+      </bloque>
+<bloque id="n7-2" tipo="precepto" titulo="Norma 70">
+        <version id_norma="BOE-A-2021-21220" fecha_publicacion="20211223" fecha_vigencia="20220112">
+          <p class="articulo">Norma 70. Fijación de un límite a la concentración a un sector de actividad económica.</p>
+          <p class="parrafo">1. El Banco de España calculará la concentración de las entidades a un sector de actividad económica sobre la base de la información financiera reservada que las entidades le remitan con arreglo al título II de la Circular 4/2017, al título II de la Circular 4/2019 y al Reglamento de Ejecución (UE) n.º 2021/451 de la Comisión, de 17 de diciembre de 2020, por el que se establecen normas técnicas de ejecución para la aplicación del Reglamento (UE) n.º 575/2013 del Parlamento Europeo y del Consejo en relación con la comunicación de información con fines de supervisión por parte de las entidades, y por el que se deroga el Reglamento de Ejecución (UE) n.º 680/2014.</p>
+          <p class="parrafo">2. Sobre la base de la información obtenida con arreglo al apartado anterior, el Banco de España evaluará periódicamente si procede fijar un límite a la concentración a un sector de actividad económica, de acuerdo con los indicadores contemplados en la norma 12 bis.4, y, adicionalmente, también lo siguiente:</p>
+          <p class="parrafo_2">a) La concentración agregada y su evolución en el tiempo.</p>
+          <p class="parrafo">b) La concentración para conjuntos de entidades y su evolución en el tiempo.</p>
+          <p class="parrafo">c) El peso de la exposición crediticia en el producto interior bruto nominal que publica el Instituto Nacional de Estadística y su evolución, así como sobre los componentes del producto interior bruto más directamente relacionados con el sector de actividad económica implicado.</p>
+          <p class="parrafo">d) La valoración sobre el riesgo sistémico existente en España.</p>
+          <p class="parrafo">e) La fase del ciclo de crédito en el que se encuentre el sistema financiero.</p>
+          <p class="parrafo">f) Los efectos en la economía real que pueda conllevar la adopción de medidas relativas a la concentración a un sector de actividad económica.</p>
+          <p class="parrafo">g) Los criterios que, en su caso, establezcan la JERS, la Autoridad Bancaria Europea (ABE), el Banco Central Europeo, el FMI, el Consejo de Estabilidad Financiera y el BCBS, o cualesquiera otros organismos y autoridades europeas e internacionales, en relación con los objetivos, instrumentos e indicadores de naturaleza macroprudencial.</p>
+          <p class="parrafo_2">3. Con arreglo a los resultados obtenidos del análisis al que se refiere el apartado anterior, el Banco de España podría decidir fijar un límite a la concentración a un sector de actividad económica o mantener, modificar o finalizar la aplicación de uno existente. El Banco de España notificará su decisión a las entidades afectadas, que tendrán un plazo de diez días hábiles para presentar las alegaciones que interesen.</p>
+          <blockquote>
+            <p class="nota_pie">Se añade por la norma única.e) de la Circular 5/2021, de 22 de septiembre. <a class="refPost">Ref. BOE-A-2021-21220</a></p>
+          </blockquote>
+        </version>
+      </bloque>
+</texto>
+</data>
+</response>
