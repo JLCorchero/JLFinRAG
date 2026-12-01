@@ -92,11 +92,19 @@
 ## 8. Comandos Rápidos de Verificación
 ```bash
 make install        # uv sync --all-groups
-make check          # ruff check + ruff format --check + pytest  (223 tests sin red)
+make check          # ruff check + ruff format --check + pytest (sin red, pesos ni servidor)
 uv run pytest -m corpus -o addopts="-q --strict-markers"   # integridad del corpus real (12)
 uv run pytest --cov=finrag.contracts --cov-report=term-missing
 make ingest         # descarga + parseo + chunking → data/processed/chunks.jsonl (sha256 3388ebdb…)
 make ingest-parse   # solo parseo/chunking offline
+make check          # ahora 371 passed, 6 deselected (Mac, sin Docker)
+# Fase 2 (retrieval): modelos en el contenedor ml (D10)
+make qdrant-up && curl -s localhost:6333/healthz        # Qdrant v1.20.2
+make ml-build && make index                            # 1.ª vez ~43 min; luego reutiliza la caché
+make test-models                                       # embedder y reranker reales (contenedor)
+docker compose run --rm ml uv run pytest backend/tests/retrieval/test_smoke_real.py -m "models and corpus" -o addopts="-q --strict-markers -s"   # humo 7/8
+uv run pytest backend/tests/retrieval/test_qdrant_server.py -m qdrant -o addopts="-q --strict-markers"
+docker compose run --rm ml uv run python -m finrag.retrieval search "<consulta>" --mode hybrid_rerank --tau 0.0
 # Frontend (Fase 5):  cd frontend && npm run build
 # Evaluación (Fase 4): uv run python -m eval.run
 ```
