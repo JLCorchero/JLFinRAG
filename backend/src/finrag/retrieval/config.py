@@ -1,0 +1,52 @@
+"""Configuración de la capa de recuperación leída desde variables de entorno o ``.env``."""
+
+from __future__ import annotations
+
+from typing import Literal, Self
+
+from pydantic import Field, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class RetrievalSettings(BaseSettings):
+    """Ajustes de Qdrant, embeddings y reranker (sin prefijo en las variables).
+
+    Las cadenas vacías de ``QDRANT_API_KEY`` y ``RERANK_TAU`` se tratan como
+    ``None`` para que ``.env`` pueda dejar esos campos en blanco (Docker local y
+    τ pendiente de calibrar en la Fase 4).
+    """
+
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    qdrant_url: str = "http://localhost:6333"
+    qdrant_api_key: str | None = None
+    qdrant_timeout_s: float = Field(default=60.0, gt=0, allow_inf_nan=False)
+    qdrant_collection_alias: str = "finrag_chunks"
+
+    embedding_model: str = "BAAI/bge-m3"
+    reranker_model: str = "BAAI/bge-reranker-v2-m3"
+    embed_device: Literal["auto", "cpu", "mps", "cuda"] = "auto"
+    use_fp16: bool = False
+
+    top_k_candidates: int = Field(default=20, ge=1, le=99)
+    top_k_final: int = Field(default=5, ge=1, le=99)
+    rrf_k: int = Field(default=60, ge=1)
+    rerank_max_length: int = Field(default=512, ge=1)
+    rerank_batch_size: int = Field(default=8, ge=1)
+    embed_batch_size: int = Field(default=8, ge=1)
+    rerank_tau: float | None = Field(default=None, ge=0.0, le=1.0, allow_inf_nan=False)
+
+    @field_validator("qdrant_api_key", "rerank_tau", mode="before")
+    @classmethod
+    def _blank_to_none(cls, value: object) -> object:
+        """Convierte las cadenas vacías (o solo espacios) en ``None``."""
+        if isinstance(value, str) and value.strip() == "":
+            return None
+        return value
+
+    @model_validator(mode="after")
+    def _check_top_k_relationship(self) -> Self:
+        """Garantiza ``1 <= top_k_final <= top_k_candidates <= 99``."""
+        if self.top_k_final > self.top_k_candidates:
+            raise ValueError("top_k_final debe ser <= top_k_candidates")
+        return self

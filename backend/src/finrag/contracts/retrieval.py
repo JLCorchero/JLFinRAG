@@ -3,14 +3,57 @@
 from __future__ import annotations
 
 import math
+import re
 from enum import StrEnum
 from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from finrag.contracts.legal import LegalChunk, NonEmptyStr, Norma, OptionalStr
 
 CitationId = Annotated[str, StringConstraints(pattern=r"^C[1-9]\d?$")]
+
+# Prefijos que anteceden al número de artículo/norma y que se descartan al normalizar.
+# Orden: primero las formas más largas, para que "artículo" no coincida con "art".
+_ARTICULO_PREFIX_RE = re.compile(r"^(?:artículo|articulo|art\.|art|norma)\s*")
+# Ordinales españoles (º, ª) y el símbolo de grado (°), con o sin punto previo.
+_ORDINAL_RE = re.compile(r"\.?\s*[ºª°]")
+# Sufijos latinos admitidos tras el número (p. ej. "43 bis", "35 ter").
+_ARTICULO_SUFFIX = r"(?:bis|ter|quater|quinquies|sexies|septies|octies|nonies|decies)"
+_ARTICULO_RESULT_RE = re.compile(rf"^[1-9]\d*(?: {_ARTICULO_SUFFIX})?$")
+
+
+def normalize_articulo(raw: str) -> str:
+    """Normaliza una referencia de artículo/norma a su forma canónica.
+
+    Aplica, en orden: minúsculas y colapso de espacios, descarte de prefijos
+    (``art.``, ``art``, ``artículo``, ``articulo``, ``norma``), descarte de
+    ordinales (``º``, ``ª``, ``°``) con o sin punto previo, eliminación de ceros
+    a la izquierda y descarte de todo lo que siga al primer ``.`` del número
+    (apartado y letra). El resultado debe cumplir ``^[1-9]\\d*( sufijo)?$``; en
+    caso contrario lanza ``ValueError`` con un mensaje en español.
+
+    Los ordinales en letra (p. ej. ``"Norma quinta"``) no se admiten: es una
+    limitación documentada y produce un error explícito.
+    """
+    texto = re.sub(r"\s+", " ", raw).strip().lower()
+    texto = _ARTICULO_PREFIX_RE.sub("", texto)
+    texto = _ORDINAL_RE.sub("", texto)
+    numero = texto.split(".", 1)[0].strip()
+    numero = numero.lstrip("0") or "0"
+    resultado = _ARTICULO_RESULT_RE.match(numero)
+    if resultado is None:
+        raise ValueError(
+            f"articulo no válido: '{raw}' no se puede normalizar a un número de artículo/norma"
+        )
+    return resultado.group(0)
 
 
 class RetrievalMode(StrEnum):
@@ -26,6 +69,19 @@ class QueryFilters(BaseModel):
 
     normas: list[Norma] = Field(default_factory=list)
     articulo: OptionalStr = None
+
+    @field_validator("articulo", mode="after")
+    @classmethod
+    def _normalize_articulo(cls, value: OptionalStr) -> OptionalStr:
+        """Normaliza ``articulo`` tras el ``strip``/no-vacío del contrato.
+
+        El ``strip`` y el ``min_length=1`` de ``OptionalStr`` siguen aplicándose
+        antes, así que ``""`` y ``"   "`` continúan rechazándose con
+        ``ValidationError``.
+        """
+        if value is None:
+            return None
+        return normalize_articulo(value)
 
 
 class RetrievedChunk(BaseModel):
