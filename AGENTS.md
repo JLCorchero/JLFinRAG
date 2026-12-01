@@ -52,17 +52,20 @@ Todo agente que trabaje en este repositorio **debe leer `AGENTS.md` y `MEMORY.md
 - **Mantiene actualizado `MEMORY.md`** al cerrar cada fase o sesión.
 - **Despacha automáticamente al Auditor vía Orca** al finalizar cada fase y resuelve sus hallazgos antes de avanzar.
 
-### B. Implementador Principal — **DeepSeek V4 Pro (OpenCode CLI, plan OpenCode Go)**
-- Desde la Fase 2 sustituye a Gemini 4 Hydrogen, que implementó las Fases 0 y 1.
+### B. Implementador Principal — **Gemini 4 Hydrogen (Antigravity CLI)**
+- Modelo por defecto `gemini-4-hydrogen-medium`. Solo sube a `high` si Opus 5.5 lo justifica en el ticket (p. ej. verificador de citas en la Fase 3 o pipeline de evaluación en la Fase 4).
+- Implementó las Fases 0 y 1 y es el implementador definitivo desde la Fase 2 (DeepSeek V4 Pro vía OpenCode se usó en T2.2–T2.4 hasta agotar su cuota).
 - Ejecuta los tickets técnicos principales (parsers legales, Qdrant híbrido, reranker, FastAPI, verificador de citas, frontend React/Tailwind/shadcn) respetando estrictamente los contratos Pydantic/OpenAPI y el stack definido en `MEMORY.md`.
+- Consulta Context7 para las APIs de librerías (Qdrant, FlagEmbedding, RAGAS, Phoenix…) antes de escribir código contra ellas.
 - Prohibido introducir dependencias de pago, cambiar el stack sin ADR aprobado o dejar código sin tests unitarios ni lint (`ruff` / `tsc`).
 - No edita `MEMORY.md` directamente; reporta resultados, salidas de tests y diffs a **Opus 5.5**.
 
-### C. Tareas Repetitivas / Soporte — **Haiku 5.5 (Claude Code)**
-- Ejecuta tareas mecánicas, repetitivas o de alto volumen bajo especificación cerrada de Opus 5.5 (scaffolding, fixtures de tests, formateo de documentación, validación de enlaces/metadatos, checklists).
+### C. Soporte / Repetitivas — **Haiku 5.5 (Claude Code)**
+- Ejecuta tareas mecánicas, repetitivas o de alto volumen bajo especificación cerrada de Opus 5.5 (scaffolding, fixtures de tests, formateo de documentación, validación de enlaces/metadatos, checklists, búsquedas de información con entregable).
+- Las exploraciones rápidas del repo durante una sesión las hace Opus 5.5 con sus propios subagentes (más barato que un worker de Orca).
 - No toma decisiones de arquitectura ni modifica contratos Pydantic/OpenAPI.
 
-### D. Revisor / Auditor Estricto — **Gemini 4 Neon (Antigravity CLI)**
+### D. Revisor / Auditor Estricto — **Gemini 4 Neon (Antigravity CLI, `gemini-4-neon-high`)**
 - Mentalidad de **Staff AI Engineer / Tech Lead de banca regulada**.
 - Audita cada fase bajo criterios de producción 2027: calidad de chunking legal, fugas de datos (*data leakage*), calibración de `τ`, resistencia a alucinaciones y *prompt injection*, rigor del dataset dorado, coste 0€, reproducibilidad e higiene de `MEMORY.md`.
 - **Regla de oro:** Nunca aprueba con un simple "todo bien"; siempre propone mejoras concretas y accionables a **Opus 5.5**.
@@ -72,19 +75,39 @@ Todo agente que trabaje en este repositorio **debe leer `AGENTS.md` y `MEMORY.md
   - **`P1` (Alto impacto 2027):** Mejoras fuertes de arquitectura, métricas, seguridad o UX.
   - **`P2` (Polish):** Refinamientos menores de estilo, DX o docs.
   - **Preguntas de desafío para Opus 5.5:** 2–3 preguntas técnicas sobre trade-offs.
+- **Etiqueta cada hallazgo** como `aplicable-directo` (dentro del diseño vigente: bugs, edge cases, tests, lint, refactors internos) o `escalar` (toca rutas protegidas, ver §3.1). Verifica las APIs con Context7.
 
 ---
 
 ## 3. Protocolo de Ejecución y Auditoría Automática (Orca)
 
 1. **Inicio de sesión / fase:** Leer `MEMORY.md` y verificar que no hay `P0` abiertos.
-2. **Desarrollo:** Opus 5.5 define tickets → Implementadores ejecutan en worktrees/ramas limpias con tests y lint en verde → Opus 5.5 integra.
+2. **Desarrollo:** Opus 5.5 define tickets → Hydrogen (o Haiku, si es mecánico) ejecuta con tests y lint en verde → Opus 5.5 revisa e integra. Una rama por fase (`fase-N-...`) con los tickets en serie; sin worktree por ticket salvo que haya trabajo realmente paralelo.
 3. **Cierre de fase:** Opus 5.5 redacta `docs/phases/FASE_X_ENTREGABLE.md` (decisiones, archivos tocados, comandos ejecutados, salidas de tests y métricas).
-4. **Auditoría automática en Orca:** Opus 5.5 despacha un worker de revisión a **Antigravity CLI (Gemini 4 Neon)** pasando la ruta del entregable, los archivos/diffs clave y el formato obligatorio de auditoría (`Veredicto`, `P0`, `P1`, `P2`, preguntas de desafío).
-5. **Regla de avance:**
-   - Si el veredicto es `BLOQUEADO` o existe cualquier `P0`: **prohibido avanzar**. Corregir y relanzar auditoría en Orca.
+4. **Auditoría con bucle directo Auditor → Implementador** (cadena de tareas de Orca con dependencias, no mensajes entre workers):
+   1. **Neon audita** el entregable y el diff de la fase y escribe sus hallazgos en `docs/phases/audits/FASE_X_auditoria.md`, con el formato obligatorio (§2.D) y cada hallazgo etiquetado `aplicable-directo` o `escalar`.
+   2. **Hydrogen aplica solo los `aplicable-directo`** (los `P2` solo si son triviales; el resto quedan como mejoras opcionales) y deja `make check` en verde. Nunca toca rutas protegidas (§3.1): si un arreglo las necesita, para y lo marca `escalar`.
+   3. **Si hubo algún `P0`,** Neon verifica solo el diff del arreglo antes de cerrar.
+   4. **Tope:** 1 ronda directa (2 como máximo absoluto si hubo `P0`).
+   5. **Informe consolidado a Opus 5.5:** correcciones aplicadas, `make check`, hallazgos escalados y mejoras opcionales.
+5. **Revisión de Opus 5.5:** comprueba con `git diff --stat` que no se ha tocado ninguna ruta protegida, revisa el diff final, da al usuario el resumen con su opinión técnica y, tras su visto bueno, integra y commitea. Los hallazgos `escalar` se deciden con el usuario.
+6. **Regla de avance:**
+   - Si el veredicto es `BLOQUEADO` o queda cualquier `P0` abierto: **prohibido avanzar**.
    - Si hay mejoras `P1`: integrarlas o justificar su descarte/aplazamiento en un ADR.
-6. **Actualización de memoria:** Al aprobarse la fase, Opus 5.5 actualiza `MEMORY.md` (sobrescribiendo el estado, nunca acumulando logs largos).
+7. **Actualización de memoria:** Al aprobarse la fase, Opus 5.5 actualiza `MEMORY.md` (sobrescribiendo el estado, nunca acumulando logs largos).
+
+### 3.1 Rutas protegidas (fuera del bucle directo)
+Cualquier cambio en estas rutas se escala a Opus 5.5 y al usuario antes de aplicarse:
+- `backend/src/finrag/contracts/` (contratos Pydantic/OpenAPI)
+- `docs/adr/` y `docs/corpus/` (decisiones y corpus congelado)
+- `pyproject.toml` y `uv.lock` (dependencias)
+- `AGENTS.md` y `MEMORY.md`
+- `eval/datasets/` y cualquier fichero de umbrales (`τ`) o de configuración de evaluación
+- **Desde la Fase 5:** los endpoints de FastAPI (`backend/src/finrag/api/` o equivalente), es decir, la API pública.
+
+### 3.2 MCP
+- **Dev-time:** Context7 MCP (coste 0 €) en Antigravity, OpenCode y Claude Code para consultar documentación actual de librerías.
+- **Producto:** FinRAG **no consume MCPs** en su pipeline (determinismo, puntuaciones intermedias para el Inspector y latencia). Exponer FinRAG **como servidor MCP** (`finrag-mcp`) es un candidato para la Fase 5/6 que requiere un ADR propio y la aprobación del usuario.
 
 ---
 

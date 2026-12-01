@@ -9,13 +9,15 @@
 
 ## 1. Foto Actual (Snapshot)
 - **Última actualización:** 2026-12-01
-- **Fase activa:** Fase 2 **EN CURSO** · rama `fase-2-retrieval` · plan `docs/phases/FASE_2_PLAN_TICKETS.md` rev. 3 (D1–D4 validadas por el usuario; pre-auditoría Neon `BLOQUEADO` → reauditoría `APROBADO CON CONDICIONES`, condiciones integradas)
+- **Fase activa:** Fase 2 **EN CIERRE** · rama `fase-2-retrieval` · plan `docs/phases/FASE_2_PLAN_TICKETS.md` rev. 3.1 · T2.1–T2.8 integrados (371 tests); índice real `finrag_chunks` (1.523 puntos); humo real 7/8
 - **Rama / Worktree principal:** `main` (Fases 0 y 1 mergeadas y subidas) · Remoto: `github.com/JLCorchero/JLFinRAG` (privado) · Run Orca: `run_c0b2d86477dc`
-- **Equipo activo:** Orquestador: `Opus 5.5` · Implementador: `DeepSeek V4 Pro` (`opencode`, plan OpenCode Go; desde la Fase 2, sustituye a Gemini 4 Hydrogen) · Repetitivas: `Haiku 5.5` (`claude`, `claude-haiku-5-5`) · Auditoría: `Gemini 4 Neon` (`antigravity`, `gemini-4-neon-high`, siempre estricta y proponiendo mejoras)
+- **Equipo activo (definitivo, AGENTS.md §2):** Orquestador: `Opus 5.5` · Implementador: `Gemini 4 Hydrogen` (`antigravity`, `gemini-4-hydrogen-medium`; `high` solo justificado) · Soporte: `Haiku 5.5` (`claude`, `claude-haiku-5-5`) · Auditoría: `Gemini 4 Neon` (`antigravity`, `gemini-4-neon-high`)
 - **Última auditoría (Gemini 4 Neon):** Fase 1 `APROBADO CON CONDICIONES` (0 P0) → condiciones integradas en T1.8 (`FASE_1_ENTREGABLE.md` §8). Worker de auditoría a reutilizar: `ctx_8308fe28c74b` (con Context7)
 - **Bloqueantes (`P0`) abiertos:** Ninguno
 - **Siguiente acción exacta (para retomar):**
-  1. T2.1 (infra, Haiku 5.5) despachado; al cerrarlo, T2.2 (DeepSeek V4 Pro) y después T2.3→T2.9 según el grafo del plan.
+  1. Anotar los números de `bench` (4 y 2 hilos, 512 y 640) e investigar smoke-7 (`MICA_RTS_CASP_AUTH:art-6`, falla en los 3 modos).
+  2. T2.9 (docs, Haiku) → `FASE_2_ENTREGABLE.md` + revisión de ADR-001 (D1–D10).
+  3. Auditoría de cierre con el **bucle directo** nuevo (AGENTS.md §3.4): Neon → Hydrogen → informe a Opus.
 - **Candidatos de alcance (no aprobados):** `finrag-mcp`, un servidor MCP sobre el core ya evaluado (Fase 5/6). Requiere un ADR propio y la aprobación del usuario. Nunca MCP dentro del pipeline RAG (rompería el determinismo).
 
 ---
@@ -24,6 +26,7 @@
 - **Idioma:** todo en español (docstrings, comentarios, mensajes de error, commits, README, ADRs, docs e informes de workers) **salvo los identificadores de código**, que van en inglés. Los campos de dominio que ya están en español (`norma`, `articulo`, `apartado`, `fecha_vigencia`) se mantienen.
 - **Consultar siempre** antes de decisiones críticas (corpus, modelos, umbrales, métricas, arquitectura, servicios) o de cualquier desviación respecto a `AGENTS.md` o a lo acordado.
 - Los workers no hacen commit; integra y commitea el Orquestador.
+- **Auditoría con bucle directo** Neon → Hydrogen (AGENTS.md §3.4) bajo **rutas protegidas** (§3.1); Opus revisa `git diff --stat` y el diff final antes de commitear. Desde la Fase 5, añadir los endpoints FastAPI a las rutas protegidas.
 - `docs/DIARIO_TECNICO.md` es **personal**: solo en local, en `.gitignore`, nunca se publica.
 
 ---
