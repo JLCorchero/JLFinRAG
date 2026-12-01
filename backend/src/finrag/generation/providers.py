@@ -269,6 +269,7 @@ class OpenAICompatibleProvider:
         max_output_tokens: int = 1024,
         schema_mode: SchemaMode = SchemaMode.JSON_OBJECT,
         default_headers: Mapping[str, str] | None = None,
+        extra_body: Mapping[str, Any] | None = None,
         http_client: httpx.Client | None = None,
     ) -> None:
         self.name = name
@@ -278,6 +279,7 @@ class OpenAICompatibleProvider:
         self._api_key = api_key
         self._timeout_s = timeout_s
         self._max_output_tokens = max_output_tokens
+        self._extra_body = dict(extra_body) if extra_body else None
         self._client: openai.OpenAI | None = None
         if api_key is not None:
             self._client = openai.OpenAI(
@@ -348,6 +350,7 @@ class OpenAICompatibleProvider:
                 temperature=0.0,
                 max_tokens=self._max_output_tokens,
                 response_format=response_format,  # type: ignore[arg-type]
+                extra_body=self._extra_body,
             )
         except openai.APITimeoutError as exc:
             raise ProviderError(ErrorKind.TIMEOUT, None, f"{self.name} request timeout") from exc
@@ -592,6 +595,9 @@ def build_provider_chain(
                         "HTTP-Referer": settings.openrouter_http_referer,
                         "X-Title": settings.openrouter_app_title,
                     },
+                    # Los modelos :free de OpenRouter activan reasoning por defecto y consumen
+                    # el presupuesto de salida antes de emitir JSON (T3.7b).
+                    extra_body={"reasoning": {"enabled": False}},
                 )
             )
         else:

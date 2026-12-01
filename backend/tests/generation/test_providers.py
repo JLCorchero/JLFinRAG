@@ -61,6 +61,7 @@ def _make_openai_compat(
     schema_mode: SchemaMode = SchemaMode.JSON_SCHEMA_STRICT,
     base_url: str = GROQ_BASE_URL,
     default_headers: dict[str, str] | None = None,
+    extra_body: dict[str, Any] | None = None,
 ) -> OpenAICompatibleProvider:
     client = httpx.Client(transport=httpx.MockTransport(handler))
     return OpenAICompatibleProvider(
@@ -72,6 +73,7 @@ def _make_openai_compat(
         max_output_tokens=256,
         schema_mode=schema_mode,
         default_headers=default_headers,
+        extra_body=extra_body,
         http_client=client,
     )
 
@@ -558,9 +560,45 @@ def test_served_model_propagates_to_chain_result_and_attempt(
 def test_openrouter_default_model_is_concrete_free_not_router() -> None:
     """Por defecto OpenRouter usa un modelo ``:free`` concreto, no ``openrouter/free``."""
     settings = GenerationSettings(_env_file=None)  # type: ignore[call-arg]
+    assert settings.openrouter_model == "baidu/ernie-5.5-flash-preview:free"
     assert settings.openrouter_model.endswith(":free")
     assert settings.openrouter_model != "openrouter/free"
     assert settings.openrouter_schema_mode is SchemaMode.JSON_SCHEMA_STRIPPED
+    assert settings.llm_max_output_tokens == 2048
+
+
+def test_openrouter_disables_reasoning_in_extra_body(
+    sample_messages: list[dict[str, str]],
+) -> None:
+    """``build_provider_chain`` configura ``reasoning.enabled=False`` solo para OpenRouter."""
+    settings = GenerationSettings(
+        _env_file=None,  # type: ignore[call-arg]
+        groq_api_key=SecretStr("gsk-test"),
+        openrouter_api_key=SecretStr("or-test"),
+        provider_order=["groq", "openrouter"],
+    )
+    chain = build_provider_chain(settings)
+    groq_provider, openrouter_provider = chain._providers
+    assert isinstance(groq_provider, OpenAICompatibleProvider)
+    assert isinstance(openrouter_provider, OpenAICompatibleProvider)
+    assert groq_provider._extra_body is None
+    assert openrouter_provider._extra_body == {"reasoning": {"enabled": False}}
+
+    captured_bodies: list[dict[str, Any]] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        captured_bodies.append(json.loads(req.content.decode("utf-8")))
+        return openai_ok_response(VALID_ABSTAINED_JSON)
+
+    openrouter_mock = _make_openai_compat(
+        "openrouter",
+        handler,
+        base_url=OPENROUTER_BASE_URL,
+        schema_mode=SchemaMode.JSON_SCHEMA_STRIPPED,
+        extra_body={"reasoning": {"enabled": False}},
+    )
+    openrouter_mock.complete(sample_messages, LLMStructuredAnswer, SchemaMode.JSON_SCHEMA_STRIPPED)
+    assert captured_bodies[0].get("reasoning") == {"enabled": False}
 
 
 @pytest.mark.network

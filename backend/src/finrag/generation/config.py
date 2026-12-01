@@ -36,7 +36,7 @@ class GenerationSettings(BaseSettings):
 
     llm_primary: str = "gemini-3.8-flash"
     groq_model: str = "openai/gpt-oss-20b"
-    openrouter_model: str = "nvidia/nemotron-3.5-super-vl:free"
+    openrouter_model: str = "baidu/ernie-5.5-flash-preview:free"
 
     # Groq primero: latencia (~1,2 s) y fiabilidad medidas en el humo real de T3.7; Gemini Flash
     # gratuito devolvía 503/504 (revisión de ADR-001, aprobada por el usuario el 2026-12-02).
@@ -47,7 +47,7 @@ class GenerationSettings(BaseSettings):
     openrouter_schema_mode: SchemaMode = SchemaMode.JSON_SCHEMA_STRIPPED
 
     llm_timeout_s: float = Field(default=10.0, gt=0, allow_inf_nan=False)
-    llm_max_output_tokens: int = Field(default=1024, ge=1)
+    llm_max_output_tokens: int = Field(default=2048, ge=1)
     llm_cache_dir: Path | None = None
 
     openrouter_http_referer: str = "https://github.com/finrag"
