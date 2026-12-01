@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, mod
 from finrag.contracts.legal import NonEmptyStr, OptionalStr
 from finrag.contracts.retrieval import CitationId, RetrievalTrace
 
-_INLINE_CITATION_RE = re.compile(r"\[(C\d+)\]")
+_INLINE_CITATION_RE = re.compile(r"\[\s*([Cc](?:\s*\d)+)\s*\]")
 _UNSUPPORTED_LLM_SCHEMA_KEYWORDS = frozenset(
     {
         "pattern",
@@ -83,17 +83,27 @@ class Claim(BaseModel):
         return value
 
 
+def _normalize_inline_citation_id(raw_id: str) -> str:
+    """Normaliza un identificador capturado de marca inline a ASCII en mayúsculas."""
+    compact = re.sub(r"\s+", "", raw_id).upper()
+    return "".join(str(int(ch)) if ch.isdecimal() else ch for ch in compact)
+
+
 def normalize_claim(raw: LLMClaim) -> Claim:
     """Convierte un ``LLMClaim`` en ``Claim`` limpiando marcas ``[C#]`` y duplicados.
 
     Elimina del texto las marcas ``[C#]`` declaradas en ``raw.citation_ids`` y los
     espacios sobrantes previos a puntuación, y deduplica ``citation_ids`` manteniendo
-    el orden. Si el texto incluye una marca cuyo identificador no está en
-    ``raw.citation_ids``, lanza ``ValueError`` para que el verificador de Fase 3 lo
-    degrade a ``citation_verification_failed``.
+    el orden. Normaliza las marcas capturadas (mayúscula, sin espacios y dígitos a
+    ASCII) antes de compararlas con ``raw.citation_ids``; si el texto incluye una
+    marca cuyo identificador normalizado no está en ``raw.citation_ids``, lanza
+    ``ValueError`` para que el verificador de Fase 3 lo degrade a
+    ``citation_verification_failed``.
     """
     declared = set(raw.citation_ids)
-    found_ids = _INLINE_CITATION_RE.findall(raw.text)
+    found_ids = [
+        _normalize_inline_citation_id(cid) for cid in _INLINE_CITATION_RE.findall(raw.text)
+    ]
     undeclared = [cid for cid in found_ids if cid not in declared]
     if undeclared:
         raise ValueError(

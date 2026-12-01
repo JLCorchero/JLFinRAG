@@ -59,7 +59,7 @@ def test_retrieved_chunk_accepts_valid_citation_id(good_id: str) -> None:
 
 @pytest.mark.parametrize(
     "bad_id",
-    ["C0", "C00", "C01", "X1", "C100", "C", "1", "c1"],
+    ["C0", "C00", "C01", "X1", "C100", "C", "1", "c1", "C\uff11", "C1\uff11"],
     ids=[
         "cero",
         "doble_cero",
@@ -69,10 +69,12 @@ def test_retrieved_chunk_accepts_valid_citation_id(good_id: str) -> None:
         "sin_digito",
         "sin_prefijo",
         "minuscula",
+        "unicode_ancho_completo_1",
+        "unicode_ancho_completo_2",
     ],
 )
 def test_retrieved_chunk_rejects_invalid_citation_id(bad_id: str) -> None:
-    """Rechaza ``citation_id`` que no cumple el patrón ``^C[1-9]\\d?$`` (incluyendo C0/C00)."""
+    """Rechaza ``citation_id`` fuera de ``^C[1-9][0-9]?$`` (incluyendo C0 y Unicode)."""
     with pytest.raises(ValidationError) as exc_info:
         make_retrieved(citation_id=bad_id)
     assert exc_info.value.errors()[0]["loc"] == ("citation_id",)

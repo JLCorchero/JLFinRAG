@@ -246,9 +246,24 @@ def test_verify_orders_citations_by_first_appearance_across_claims() -> None:
     assert [c.citation_id for c in outcome.citations] == ["C14", "C1", "C3"]
 
 
-@pytest.mark.parametrize("weird_mark", ["[C1 ]", "[C\uff11]"])
-def test_verify_rejects_weird_inline_marks(weird_mark: str) -> None:
-    """Rechaza marcas raras en ``claim.text`` (espacio antes de ``]`` o dígito ancho completo)."""
+@pytest.mark.parametrize("weird_mark", ["[ C1]", "[c1]", "[C1 ]", "[ c 1 ]", "[C\uff11]"])
+def test_verify_cleans_listed_weird_inline_marks(weird_mark: str) -> None:
+    """Limpia marcas raras (espacios, minúsculas, dígito ancho completo) si el id está listado."""
+    trace = _make_three_chunk_trace()
+    answer = make_llm_answer(
+        claims=[LLMClaim(text=f"Obligación normativa {weird_mark}.", citation_ids=["C1"])]
+    )
+
+    outcome = verify(answer, trace)
+
+    assert outcome.result.passed is True
+    assert [c.text for c in outcome.claims] == ["Obligación normativa."]
+    assert [c.citation_ids for c in outcome.claims] == [["C1"]]
+
+
+@pytest.mark.parametrize("weird_mark", ["[ C2]", "[c2]", "[C2 ]", "[ c 2 ]", "[C1\uff11]"])
+def test_verify_rejects_unlisted_weird_inline_marks(weird_mark: str) -> None:
+    """Rechaza marcas raras en ``claim.text`` cuando el id normalizado no está listado."""
     trace = _make_three_chunk_trace()
     answer = make_llm_answer(
         claims=[LLMClaim(text=f"Obligación normativa {weird_mark}.", citation_ids=["C1"])]
@@ -499,15 +514,8 @@ def test_verify_property_500_random_responses_with_fixed_seed() -> None:
     assert rejected_count > 0
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Hueco de contrato en contracts/retrieval.py: CitationId usa '\\d' sin ASCII/r'[0-9]', "
-        "por lo que acepta dígitos Unicode en la segunda cifra (p. ej. 'C1\\uff11')."
-    ),
-)
-def test_contract_gap_citation_id_accepts_unicode_second_digit() -> None:
-    """Demuestra que ``CitationId`` debería rechazar dígitos Unicode como ``C1\\uff11``."""
+def test_contract_citation_id_rejects_unicode_second_digit() -> None:
+    """``CitationId`` rechaza dígitos Unicode como ``C1\\uff11`` al exigir ASCII ``[0-9]``."""
     from pydantic import ValidationError
 
     adapter = TypeAdapter(CitationId)
@@ -515,16 +523,17 @@ def test_contract_gap_citation_id_accepts_unicode_second_digit() -> None:
         adapter.validate_python("C1\uff11")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Hueco de contrato en contracts/generation.py: _INLINE_CITATION_RE no contempla "
-        "espacio tras '[' ni minúsculas ('[ C1]', '[c1]'), dejando marcas residuales en Claim.text."
-    ),
-)
-def test_contract_gap_normalize_claim_allows_leading_space_inline_mark() -> None:
-    """Demuestra que ``normalize_claim`` deja pasar ``[ C1]`` sin limpiar ni rechazar."""
-    from finrag.contracts.generation import normalize_claim
+def test_contract_normalize_claim_handles_leading_space_inline_mark() -> None:
+    """``normalize_claim`` limpia ``[ C1]`` listado, rechaza no listado y ``Claim`` lo prohíbe."""
+    from pydantic import ValidationError
+
+    from finrag.contracts.generation import Claim, normalize_claim
+
+    cleaned = normalize_claim(LLMClaim(text="Obligación normativa [ C1].", citation_ids=["C1"]))
+    assert cleaned == Claim(text="Obligación normativa.", citation_ids=["C1"])
 
     with pytest.raises(ValueError):
-        normalize_claim(LLMClaim(text="Obligación normativa [ C1].", citation_ids=["C1"]))
+        normalize_claim(LLMClaim(text="Obligación normativa [ C2].", citation_ids=["C1"]))
+
+    with pytest.raises(ValidationError):
+        Claim(text="Obligación normativa [ C1].", citation_ids=["C1"])

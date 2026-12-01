@@ -149,3 +149,61 @@ Mide p50/p95 por etapa (embed, búsqueda, reranker, total) y el RSS pico. Opcion
 > Las opciones (menos candidatos, reranker más pequeño, pasajes más cortos o aceptar la limitación) se decidirán con
 > un ADR al empezar la Fase 3, midiendo antes en hardware equivalente al de Hugging Face Spaces.
 > Detalle en `docs/phases/FASE_2_ENTREGABLE.md`, §6.
+
+## Generación (Fase 3)
+
+Generación con `temperature=0`, JSON estricto (`LLMStructuredAnswer`: `status` + `claims`), verificación determinista de citas y abstención en doble capa (pre-LLM con `τ` y post-LLM con `verify`).
+
+### Comando `ask`
+
+Desde la raíz del repositorio (en el contenedor `ml`, con Qdrant levantado y claves en `.env`):
+
+```bash
+# Atajo con Makefile (TAU=0.1 por defecto, provisional y NO calibrado)
+make ask Q="¿Qué exige el art. 19 de DORA?" TAU=0.1
+
+# Invocación directa con opciones completas
+docker compose run --rm ml uv run python -m finrag.generation ask \
+  "¿Qué exige el art. 19 de DORA?" \
+  --tau 0.1 \
+  --mode hybrid_rerank \
+  --norma DORA \
+  --json \
+  --no-cache
+```
+
+Opciones principales:
+
+- `--tau <τ>`: umbral del gate de reranker en `[0, 1]`. **Obligatorio en `hybrid_rerank` (D5)**; en `dense` e `hybrid` no se usa.
+- `--mode`: `dense`, `hybrid` o `hybrid_rerank` (por defecto).
+- `--norma` (repetible) y `--articulo`: filtros de recuperación.
+- `--json`: vuelca el `FinRAGResponse` completo por `stdout` (el aviso de `τ` no calibrado va a `stderr`).
+- `--no-cache`: desactiva la caché en disco aunque `LLM_CACHE_DIR` esté definida.
+
+> **`τ` no calibrado (D5):** `0.1` es un valor provisional solo para pruebas de humo y cableado. La calibración empírica de `τ` se realiza en la Fase 4 sobre el split `calibration` del dataset dorado.
+
+### Cadena de proveedores y caché
+
+- **Cadena de fallback (D1, D3):** `gemini` (`google-genai`) → `groq` (`openai` compatible) → `openrouter` (`openai` compatible `:free`).
+  - Errores de transporte, `429`, timeouts, `5xx` o `4xx` no reintentables pasan directamente al siguiente proveedor sin reintentos internos.
+  - Si un proveedor devuelve JSON que no valida contra `LLMStructuredAnswer`, se realiza **1 único reintento** en el mismo proveedor con un turno de corrección (errores de Pydantic, sin reinyectar la salida inválida); si vuelve a fallar, pasa al siguiente proveedor.
+  - Si todos fallan, el motor devuelve abstención con `abstention_reason="provider_error"` sin lanzar excepciones.
+- **Caché en disco (D7):** `data/cache/llm/{sha256}.json` (escritura atómica, sin `pickle`). Está desactivada por defecto en `GenerationSettings` (`LLM_CACHE_DIR` vacío), y el CLI la activa en `data/cache/llm` salvo `--no-cache`. Solo cachea respuestas `LLMStructuredAnswer` válidas (tanto `answered` como `abstained`).
+
+### Variables de entorno
+
+Configúralas en `.env` (nunca subas `.env` ni valores de claves a Git):
+
+- Claves (opcionales individualmente; los proveedores sin clave se omiten): `GEMINI_API_KEY` (o `GOOGLE_API_KEY`), `GROQ_API_KEY`, `OPENROUTER_API_KEY`.
+- Modelos y orden: `LLM_PRIMARY`, `GROQ_MODEL`, `OPENROUTER_MODEL`, `PROVIDER_ORDER`.
+- Modos de esquema (D2): `GEMINI_SCHEMA_MODE`, `GROQ_SCHEMA_MODE`, `OPENROUTER_SCHEMA_MODE` (`json_schema_strict`, `json_schema_stripped`, `json_object`).
+- Límites y caché: `LLM_TIMEOUT_S` (20.0 s), `LLM_MAX_OUTPUT_TOKENS` (1024), `LLM_CACHE_DIR`, `RERANK_TAU`.
+
+### Humo extremo a extremo
+
+```bash
+docker compose run --rm ml uv run pytest backend/tests/generation/test_e2e_real.py \
+  -m "network and models and corpus and qdrant" -o addopts="-q --strict-markers -s"
+```
+
+Si no hay claves LLM en `.env`, el test se salta limpiamente (`pytest.skip`).

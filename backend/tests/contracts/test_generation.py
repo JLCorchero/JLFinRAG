@@ -105,6 +105,11 @@ def test_claim_rejects_empty_citation_ids_blank_text_inline_marks_and_duplicates
         Claim(text="Afirmación con marca [C99].", citation_ids=["C1"])
     assert inline_exc.value.errors()[0]["loc"] == ("text",)
 
+    for weird_mark in ("[ C1]", "[c1]", "[C1 ]", "[ c 1 ]", "[C\uff11]", "[C1\uff11]"):
+        with pytest.raises(ValidationError) as weird_exc:
+            Claim(text=f"Afirmación con marca {weird_mark}.", citation_ids=["C1"])
+        assert weird_exc.value.errors()[0]["loc"] == ("text",)
+
     with pytest.raises(ValidationError) as dup_exc:
         Claim(text="Afirmación con cita repetida.", citation_ids=["C1", "C1"])
     assert dup_exc.value.errors()[0]["loc"] == ("citation_ids",)
@@ -124,6 +129,14 @@ def test_llm_claim_and_normalize_claim() -> None:
         text="Primero, segundo y tercero.",
         citation_ids=["C2", "C1"],
     )
+
+    for variant in ("[ C1]", "[c1]", "[C1 ]", "[ c 1 ]", "[C\uff11]"):
+        cleaned = normalize_claim(LLMClaim(text=f"Notificarán X {variant}.", citation_ids=["C1"]))
+        assert cleaned == Claim(text="Notificarán X.", citation_ids=["C1"])
+
+    for unlisted in ("[ C2]", "[c2]", "[C2 ]", "[ c 2 ]", "[C1\uff11]"):
+        with pytest.raises(ValueError):
+            normalize_claim(LLMClaim(text=f"Notificarán X {unlisted}.", citation_ids=["C1"]))
 
     with pytest.raises(ValueError):
         normalize_claim(LLMClaim(text="Notificarán X [C99].", citation_ids=["C1"]))

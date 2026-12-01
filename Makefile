@@ -1,4 +1,4 @@
-.PHONY: install lint test check ingest ingest-download ingest-parse qdrant-up qdrant-down ml-build index index-cloud test-models test-smoke
+.PHONY: install lint test check ingest ingest-download ingest-parse qdrant-up qdrant-down ml-build index index-cloud test-models test-smoke ask
 
 install:
 	uv sync --all-groups
@@ -43,3 +43,8 @@ test-models:
 
 test-smoke:
 	docker compose run --rm ml uv run pytest backend/tests/retrieval/test_smoke_real.py -m "models and corpus" -o addopts="-q --strict-markers -s"
+
+# Fase 3: consulta extremo a extremo en el contenedor ml (TAU=0.1 es provisional, NO calibrado).
+TAU ?= 0.1
+ask:
+	docker compose run --rm ml uv run python -m finrag.generation ask "$(Q)" --tau $(TAU)
