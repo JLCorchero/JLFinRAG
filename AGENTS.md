@@ -52,12 +52,13 @@ Todo agente que trabaje en este repositorio **debe leer `AGENTS.md` y `MEMORY.md
 - **Mantiene actualizado `MEMORY.md`** al cerrar cada fase o sesión.
 - **Despacha automáticamente al Auditor vía Orca** al finalizar cada fase y resuelve sus hallazgos antes de avanzar.
 
-### B. Implementador Principal — **Gemini 4 Hydrogen**
+### B. Implementador Principal — **DeepSeek V4 Pro (OpenCode CLI, plan OpenCode Go)**
+- Desde la Fase 2 sustituye a Gemini 4 Hydrogen, que implementó las Fases 0 y 1.
 - Ejecuta los tickets técnicos principales (parsers legales, Qdrant híbrido, reranker, FastAPI, verificador de citas, frontend React/Tailwind/shadcn) respetando estrictamente los contratos Pydantic/OpenAPI y el stack definido en `MEMORY.md`.
 - Prohibido introducir dependencias de pago, cambiar el stack sin ADR aprobado o dejar código sin tests unitarios ni lint (`ruff` / `tsc`).
 - No edita `MEMORY.md` directamente; reporta resultados, salidas de tests y diffs a **Opus 5.5**.
 
-### C. Tareas Repetitivas / Soporte — **Haiku 5.5**
+### C. Tareas Repetitivas / Soporte — **Haiku 5.5 (Claude Code)**
 - Ejecuta tareas mecánicas, repetitivas o de alto volumen bajo especificación cerrada de Opus 5.5 (scaffolding, fixtures de tests, formateo de documentación, validación de enlaces/metadatos, checklists).
 - No toma decisiones de arquitectura ni modifica contratos Pydantic/OpenAPI.
 

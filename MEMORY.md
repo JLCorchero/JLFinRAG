@@ -8,14 +8,15 @@
 ---
 
 ## 1. Foto Actual (Snapshot)
-- **Última actualización:** 2026-11-30
-- **Fase activa:** Fase 1 **CERRADA** · Fase 2 por planificar (siguiente sesión)
+- **Última actualización:** 2026-12-01
+- **Fase activa:** Fase 2 **EN CURSO** · rama `fase-2-retrieval` · plan `docs/phases/FASE_2_PLAN_TICKETS.md` rev. 3 (D1–D4 validadas por el usuario; pre-auditoría Neon `BLOQUEADO` → reauditoría `APROBADO CON CONDICIONES`, condiciones integradas)
 - **Rama / Worktree principal:** `main` (Fases 0 y 1 mergeadas y subidas) · Remoto: `github.com/JLCorchero/JLFinRAG` (privado) · Run Orca: `run_c0b2d86477dc`
-- **Equipo activo:** Orquestador: `Opus 5.5` · Implementador: `Gemini 4 Hydrogen` (`antigravity`, `gemini-4-hydrogen-medium`) · Repetitivas: `Haiku 5.5` (`claude`, `claude-haiku-5-5`) · Auditoría: `Gemini 4 Neon` (`antigravity`, `gemini-4-neon-high`)
-- **Última auditoría (Gemini 4 Neon):** Fase 1 `APROBADO CON CONDICIONES` (0 P0) → condiciones integradas en T1.8 (`FASE_1_ENTREGABLE.md` §8). Worker de auditoría a reutilizar: `ctx_36f726ca5f42`
+- **Equipo activo:** Orquestador: `Opus 5.5` · Implementador: `DeepSeek V4 Pro` (`opencode`, plan OpenCode Go; desde la Fase 2, sustituye a Gemini 4 Hydrogen) · Repetitivas: `Haiku 5.5` (`claude`, `claude-haiku-5-5`) · Auditoría: `Gemini 4 Neon` (`antigravity`, `gemini-4-neon-high`, siempre estricta y proponiendo mejoras)
+- **Última auditoría (Gemini 4 Neon):** Fase 1 `APROBADO CON CONDICIONES` (0 P0) → condiciones integradas en T1.8 (`FASE_1_ENTREGABLE.md` §8). Worker de auditoría a reutilizar: `ctx_f8da04358ecf` (nuevo, con Context7)
 - **Bloqueantes (`P0`) abiertos:** Ninguno
 - **Siguiente acción exacta (para retomar):**
-  1. Abrir la Fase 2 (indexación Qdrant híbrida + reranker): Orquestador redacta `docs/phases/FASE_2_PLAN_TICKETS.md`.
+  1. T2.1 (infra, Haiku 5.5) despachado; al cerrarlo, T2.2 (DeepSeek V4 Pro) y después T2.3→T2.9 según el grafo del plan.
+- **Candidatos de alcance (no aprobados):** `finrag-mcp`, un servidor MCP sobre el core ya evaluado (Fase 5/6). Requiere un ADR propio y la aprobación del usuario. Nunca MCP dentro del pipeline RAG (rompería el determinismo).
 
 ---
 
@@ -60,7 +61,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | Fase 0 | Arquitectura, Monorepo y Contratos Pydantic | `CERRADA` | `APROBADO CON CONDICIONES` (integradas) | `docs/phases/FASE_0_ENTREGABLE.md` |
 | Fase 1 | Corpus (10 docs) + Parser Legal + Chunking por Artículo | `CERRADA` | `APROBADO CON CONDICIONES` (integradas) | `docs/phases/FASE_1_ENTREGABLE.md` |
-| Fase 2 | Indexación Qdrant Híbrida (RRF) + Reranker | `PENDIENTE` | `PENDIENTE` | — |
+| Fase 2 | Indexación Qdrant Híbrida (RRF) + Reranker | `EN CURSO` | Plan: `APROBADO CON CONDICIONES` (integradas) | — |
 | Fase 3 | Generación + Citas Verificadas + Gate "No lo sé" | `PENDIENTE` | `PENDIENTE` | — |
 | Fase 4 | Dataset Dorado (80) + Evaluación + Ablation Study | `PENDIENTE` | `PENDIENTE` | — |
 | Fase 5 | API FastAPI + Observabilidad + UI React Split-Screen | `PENDIENTE` | `PENDIENTE` | — |
