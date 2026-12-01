@@ -9,15 +9,14 @@
 
 ## 1. Foto Actual (Snapshot)
 - **Última actualización:** 2026-12-01
-- **Fase activa:** Fase 2 **EN CIERRE** · rama `fase-2-retrieval` · plan `docs/phases/FASE_2_PLAN_TICKETS.md` rev. 3.1 · T2.1–T2.8 integrados (371 tests); índice real `finrag_chunks` (1.523 puntos); humo real 7/8
-- **Rama / Worktree principal:** `main` (Fases 0 y 1 mergeadas y subidas) · Remoto: `github.com/JLCorchero/JLFinRAG` (privado) · Run Orca: `run_c0b2d86477dc`
+- **Fase activa:** Fase 2 **CERRADA** · Fase 3 por planificar (empieza por el ADR del reranker)
+- **Rama / Worktree principal:** `main` (Fases 0, 1 y 2 mergeadas y subidas) · Remoto: `github.com/JLCorchero/JLFinRAG` (privado) · Run Orca: `run_c0b2d86477dc`
 - **Equipo activo (definitivo, AGENTS.md §2):** Orquestador: `Opus 5.5` · Implementador: `Gemini 4 Hydrogen` (`antigravity`, `gemini-4-hydrogen-medium`; `high` solo justificado) · Soporte: `Haiku 5.5` (`claude`, `claude-haiku-5-5`) · Auditoría: `Gemini 4 Neon` (`antigravity`, `gemini-4-neon-high`)
-- **Última auditoría (Gemini 4 Neon):** Fase 1 `APROBADO CON CONDICIONES` (0 P0) → condiciones integradas en T1.8 (`FASE_1_ENTREGABLE.md` §8). Worker de auditoría a reutilizar: `ctx_8308fe28c74b` (con Context7)
+- **Última auditoría (Gemini 4 Neon):** Fase 2 `APROBADO CON CONDICIONES` (0 P0, 11 P1, 5 P2) → 10 `aplicable-directo` aplicados por Hydrogen en el bucle directo, 3 escalados y decididos (`FASE_2_ENTREGABLE.md` §7, `docs/phases/audits/FASE_2_auditoria.md`)
 - **Bloqueantes (`P0`) abiertos:** Ninguno
 - **Siguiente acción exacta (para retomar):**
-  1. Anotar los números de `bench` (4 y 2 hilos, 512 y 640) e investigar smoke-7 (`MICA_RTS_CASP_AUTH:art-6`, falla en los 3 modos).
-  2. T2.9 (docs, Haiku) → `FASE_2_ENTREGABLE.md` + revisión de ADR-001 (D1–D10).
-  3. Auditoría de cierre con el **bucle directo** nuevo (AGENTS.md §3.4): Neon → Hydrogen → informe a Opus.
+  1. Fase 3: el Orquestador redacta el **ADR del reranker** antes del plan de tickets (P1-9): verificar con una medición el doble *forward* de `FlagEmbedding` 1.4.2, medir en hardware equivalente a HF Spaces (Space temporal o runner Linux) y comparar `FlagReranker` con `transformers` directo / ONNX INT8 / menos candidatos. Consultar al usuario antes de cambiar D3.
+  2. Después, `docs/phases/FASE_3_PLAN_TICKETS.md` (LLM intercambiable, gate τ, JSON estricto, verificador de citas).
 - **Candidatos de alcance (no aprobados):** `finrag-mcp`, un servidor MCP sobre el core ya evaluado (Fase 5/6). Requiere un ADR propio y la aprobación del usuario. Nunca MCP dentro del pipeline RAG (rompería el determinismo).
 
 ---
@@ -46,9 +45,9 @@
 | Componente | Decisión Oficial | ADR |
 | :--- | :--- | :--- |
 | Backend | Python 3.12+ (`uv`), FastAPI, Pydantic v2, ruff, pytest | `ADR-001` |
-| Vector DB | Qdrant (Docker local / Cloud Free 1 GB), vectores `dense` + `sparse`, RRF | `ADR-001` |
+| Vector DB | Qdrant v1.20.2 (Docker local / Cloud Free 1 GB), `dense` + `sparse`, RRF nativo k=60, búsqueda exacta, colecciones versionadas + alias `finrag_chunks` | `ADR-001` |
 | Embeddings | `BAAI/bge-m3` (Dense 1024 + Sparse) | `ADR-001` |
-| Reranker | `BAAI/bge-reranker-v2-m3` (puntuación con sigmoide a [0,1]) | `ADR-001` |
+| Reranker | `BAAI/bge-reranker-v2-m3` (sigmoide a [0,1]), `max_length` 640, sobre `embedding_text`; implementación en revisión (P1-9) | `ADR-001` |
 | LLM | Gemini 3.8 Flash (AI Studio Free) → Groq → OpenRouter `:free`, con caché en disco | `ADR-001` |
 | Frontend | Vite + React + TS + Tailwind + shadcn/ui; tipos generados desde OpenAPI; sin streaming en v1 | `ADR-002` |
 | API | `POST /api/query`, `GET /api/health`, `GET /api/eval/summary` | `ADR-002` |
@@ -64,7 +63,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | Fase 0 | Arquitectura, Monorepo y Contratos Pydantic | `CERRADA` | `APROBADO CON CONDICIONES` (integradas) | `docs/phases/FASE_0_ENTREGABLE.md` |
 | Fase 1 | Corpus (10 docs) + Parser Legal + Chunking por Artículo | `CERRADA` | `APROBADO CON CONDICIONES` (integradas) | `docs/phases/FASE_1_ENTREGABLE.md` |
-| Fase 2 | Indexación Qdrant Híbrida (RRF) + Reranker | `EN CURSO` | Plan: `APROBADO CON CONDICIONES` (integradas) | — |
+| Fase 2 | Indexación Qdrant Híbrida (RRF) + Reranker | `CERRADA` | `APROBADO CON CONDICIONES` (bucle directo aplicado) | `docs/phases/FASE_2_ENTREGABLE.md` |
 | Fase 3 | Generación + Citas Verificadas + Gate "No lo sé" | `PENDIENTE` | `PENDIENTE` | — |
 | Fase 4 | Dataset Dorado (80) + Evaluación + Ablation Study | `PENDIENTE` | `PENDIENTE` | — |
 | Fase 5 | API FastAPI + Observabilidad + UI React Split-Screen | `PENDIENTE` | `PENDIENTE` | — |
@@ -75,8 +74,12 @@
 ## 6. Hallazgos Pendientes del Auditor (`P0` / `P1`)
 *(Eliminar cada ítem cuando esté resuelto, probado y verificado)*
 - **`P0` (Bloqueantes):** ninguno
-- **`P1` (Mejoras de alto impacto):** ninguno abierto (Fases 0 y 1 integradas). Para la Fase 2: normalizar el filtro `articulo` (P2-3) y reindexar con colección versionada + alias (blue-green)
-- **Deuda conocida:** DORA indexado en versión original (Cellar no sirve su consolidado); 9 fórmulas en imagen del BOE no citables.
+- **`P1` decididos, pendientes de ejecutar:**
+  - **P1-9 (Fase 3, primero):** latencia del reranker ~57 s p50 con 2 hilos en la máquina de desarrollo (presupuesto 8 s) → ADR del reranker antes de calibrar τ y del ablation.
+  - **P1-10 (Fase 4):** los RTS pierden el ámbito del reglamento en `embedding_text` (smoke-7) → variante de ablation con ADR y cambio en `contracts/legal.py`; el anti-leakage cruza también la similitud con `smoke_queries.yaml`.
+  - **P1-11 (Fase 4):** reranker saturado cerca de 1 → analizar logits y *temperature scaling* σ(z/T) solo en `calibration`; descartado el margen 1.º–k-ésimo.
+- **Backlog (P2 opcionales Fase 2):** inconsistencias menores del entregable; Dockerfile no-root + `revision` de HF fijada (Fase 6); detección temprana de `chunk_id` duplicados.
+- **Deuda conocida:** DORA indexado en versión original (Cellar no sirve su consolidado); 9 fórmulas en imagen del BOE no citables; Mac de desarrollo Intel (modelos solo en el contenedor `ml`, D10).
 
 ---
 
@@ -92,7 +95,7 @@
 ## 8. Comandos Rápidos de Verificación
 ```bash
 make install        # uv sync --all-groups
-make check          # ruff + format + pytest sin red, pesos ni servidor (371 passed, 6 deselected)
+make check          # ruff + format + pytest sin red, pesos ni servidor (388 passed, 6 deselected)
 uv run pytest -m corpus -o addopts="-q --strict-markers"   # integridad del corpus real (12)
 uv run pytest --cov=finrag.contracts --cov-report=term-missing
 make ingest         # descarga + parseo + chunking → data/processed/chunks.jsonl (sha256 3388ebdb…)
@@ -101,7 +104,7 @@ make ingest-parse   # solo parseo/chunking offline
 make qdrant-up && curl -s localhost:6333/healthz        # Qdrant v1.20.2
 make ml-build && make index                            # 1.ª vez ~43 min; luego reutiliza la caché
 make test-models                                       # embedder y reranker reales (contenedor)
-docker compose run --rm ml uv run pytest backend/tests/retrieval/test_smoke_real.py -m "models and corpus" -o addopts="-q --strict-markers -s"   # humo 7/8
+make test-smoke                                        # humo real sobre el corpus (7/8)
 uv run pytest backend/tests/retrieval/test_qdrant_server.py -m qdrant -o addopts="-q --strict-markers"
 docker compose run --rm ml uv run python -m finrag.retrieval search "<consulta>" --mode hybrid_rerank --tau 0.0
 # Frontend (Fase 5):  cd frontend && npm run build
