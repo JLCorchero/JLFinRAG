@@ -39,7 +39,7 @@ class GenerationSettings(BaseSettings):
     openrouter_model: str = "baidu/ernie-5.5-flash-preview:free"
 
     # Groq primero: latencia (~1,2 s) y fiabilidad medidas en el humo real de T3.7; Gemini Flash
-    # gratuito devolvía 503/504 (revisión de ADR-001, aprobada por el usuario el 2026-12-02).
+    # gratuito devolvía 503/504 (revisión de ADR-001, aprobada por el usuario el 2026-12-01).
     provider_order: list[str] = Field(default_factory=lambda: ["groq", "gemini", "openrouter"])
 
     gemini_schema_mode: SchemaMode = SchemaMode.JSON_SCHEMA_STRIPPED

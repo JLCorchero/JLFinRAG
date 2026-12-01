@@ -125,7 +125,7 @@ Detalle y motivos en `docs/phases/FASE_2_PLAN_TICKETS.md` (D1–D10) y `docs/pha
   desarrollo es Intel y torch ya no publica versiones para macOS Intel. Los tests por defecto usan dobles y corren en
   cualquier plataforma. El presupuesto de latencia se mide en ese contenedor con 2 hilos.
 
-## Revisión de la Fase 3 (2026-12-02): cadena de proveedores LLM
+## Revisión de la Fase 3 (2026-12-01): cadena de proveedores LLM
 Decisión del usuario con los datos del humo real extremo a extremo de T3.7 (`backend/tests/generation/test_e2e_real.py`).
 
 - **Orden por defecto: Groq → Gemini → OpenRouter** (`PROVIDER_ORDER`), en lugar de Gemini primero.
