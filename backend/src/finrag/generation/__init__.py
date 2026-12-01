@@ -2,6 +2,7 @@
 
 from finrag.generation.cache import LLMCache
 from finrag.generation.config import GenerationSettings, SchemaMode
+from finrag.generation.engine import ChainProtocol, FinRAGEngine, RetrieverProtocol
 from finrag.generation.errors import ErrorKind, ProviderError
 from finrag.generation.prompt import PROMPT_VERSION, SYSTEM_PROMPT, build_messages
 from finrag.generation.providers import (
@@ -23,9 +24,11 @@ __all__ = [
     "OPENROUTER_BASE_URL",
     "PROMPT_VERSION",
     "SYSTEM_PROMPT",
+    "ChainProtocol",
     "ChainResult",
     "ErrorKind",
     "FallbackChain",
+    "FinRAGEngine",
     "GeminiProvider",
     "GenerationSettings",
     "LLMCache",
@@ -34,6 +37,7 @@ __all__ = [
     "OpenAICompatibleProvider",
     "ProviderError",
     "ProviderReply",
+    "RetrieverProtocol",
     "SchemaMode",
     "VerificationOutcome",
     "build_messages",
