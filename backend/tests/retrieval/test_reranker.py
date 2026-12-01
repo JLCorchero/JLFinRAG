@@ -2,6 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+import logging
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
@@ -10,7 +17,9 @@ from finrag.retrieval.reranker import (
     BgeReranker,
     OnnxInt8Reranker,
     TransformersReranker,
+    _resolve_effective_max_length,
     _sigmoid,
+    _validate_single_logit_config,
     build_reranker,
 )
 from tests.retrieval.fakes import FakeReranker
@@ -403,7 +412,7 @@ def _spearman_rank_corr(xs: list[float], ys: list[float]) -> float:
 
 @pytest.mark.models
 def test_onnx_int8_reranker_paridad_y_spearman() -> None:
-    """``OnnxInt8Reranker`` frente a fp32: informa diff max/media y verifica Spearman >= 0.9."""
+    """``OnnxInt8Reranker`` frente a fp32: diff max/media y Spearman con per_channel False/True."""
     query = (
         "¿Qué obligaciones tienen las entidades financieras sobre incidentes graves "
         "relacionados con TIC?"
@@ -421,24 +430,204 @@ def test_onnx_int8_reranker_paridad_y_spearman() -> None:
         "CBE 2/2016 · Norma 10 · Gobernanza y control interno de entidades de crédito.",
     ]
 
+    import gc
+
+    scores_by_pc: dict[bool, list[float]] = {}
+    for per_channel in (False, True):
+        int8 = OnnxInt8Reranker(
+            max_length=640,
+            batch_size=4,
+            intra_op_num_threads=2,
+            per_channel=per_channel,
+        )
+        scores_by_pc[per_channel] = int8.score(query, passages)
+        del int8
+        gc.collect()
+
     fp32 = TransformersReranker(device="cpu", use_fp16=False, max_length=640, batch_size=4)
     fp32_scores = fp32.score(query, passages)
     del fp32
-    import gc
-
     gc.collect()
 
-    int8 = OnnxInt8Reranker(max_length=640, batch_size=4, intra_op_num_threads=2)
-    int8_scores = int8.score(query, passages)
-
-    diffs = [abs(a - b) for a, b in zip(fp32_scores, int8_scores, strict=True)]
-    max_diff = max(diffs)
-    mean_diff = sum(diffs) / len(diffs)
-    spearman = _spearman_rank_corr(fp32_scores, int8_scores)
     top5_fp32 = sorted(range(len(passages)), key=lambda i: -fp32_scores[i])[:5]
-    top5_int8 = sorted(range(len(passages)), key=lambda i: -int8_scores[i])[:5]
-    print(
-        f"\n[ONNX INT8 vs FP32] max_diff={max_diff:.6f} mean_diff={mean_diff:.6f} "
-        f"spearman={spearman:.4f} top5_fp32={top5_fp32} top5_int8={top5_int8}"
+    for per_channel, int8_scores in scores_by_pc.items():
+        diffs = [abs(a - b) for a, b in zip(fp32_scores, int8_scores, strict=True)]
+        max_diff = max(diffs)
+        mean_diff = sum(diffs) / len(diffs)
+        spearman = _spearman_rank_corr(fp32_scores, int8_scores)
+        top5_int8 = sorted(range(len(passages)), key=lambda i: -int8_scores[i])[:5]
+        print(
+            f"\n[ONNX INT8 per_channel={per_channel} vs FP32] "
+            f"max_diff={max_diff:.6f} mean_diff={mean_diff:.6f} "
+            f"spearman={spearman:.4f} top5_fp32={top5_fp32} top5_int8={top5_int8}"
+        )
+        assert spearman >= 0.9, f"Spearman demasiado bajo (per_channel={per_channel}): {spearman}"
+
+
+def test_build_reranker_modelo_y_per_channel() -> None:
+    """``build_reranker`` propaga ``reranker_model``, ``rerank_batch_size`` y ``per_channel``."""
+    settings = RetrievalSettings(
+        _env_file=None,
+        reranker_backend="onnx-int8",
+        reranker_model="cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+        rerank_batch_size=4,
+        onnx_threads=2,
+        onnx_per_channel=True,
     )
-    assert spearman >= 0.9, f"Spearman demasiado bajo: {spearman}"
+    rr = build_reranker(settings)
+    assert isinstance(rr, OnnxInt8Reranker)
+    assert rr.model_name == "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+    assert rr.batch_size == 4
+    assert rr.per_channel is True
+    assert str(rr.cache_dir).endswith("mmarco-mminilmv2-l12-h384-v1-int8-pc")
+
+
+def test_resolve_effective_max_length_recorta_y_avisa(caplog: pytest.LogCaptureFixture) -> None:
+    """Recorta a ``min(requested, tokenizer.model_max_length, max_position_embeddings - 2)``."""
+    tok = SimpleNamespace(model_max_length=512)
+    cfg = SimpleNamespace(model_type="xlm-roberta", max_position_embeddings=514)
+    with caplog.at_level(logging.WARNING):
+        eff = _resolve_effective_max_length(640, tok, cfg, model_name="mini")
+    assert eff == 512
+    assert "recortado de 640 a 512" in caplog.text
+
+    # Si tokenizer tiene valor sin límite (1e30), aplica max_position_embeddings - 2.
+    tok_unbounded = SimpleNamespace(model_max_length=10**30)
+    assert _resolve_effective_max_length(640, tok_unbounded, cfg) == 512
+
+    # Si no se recorta, no emite warning.
+    caplog.clear()
+    with caplog.at_level(logging.WARNING):
+        assert _resolve_effective_max_length(256, tok, cfg) == 256
+    assert caplog.records == []
+
+
+def test_validate_single_logit_config_rechaza_multiclase() -> None:
+    """Rechaza modelos con ``num_labels != 1``."""
+    _validate_single_logit_config(SimpleNamespace(num_labels=1), "ok")
+    with pytest.raises(ValueError, match="num_labels=2"):
+        _validate_single_logit_config(SimpleNamespace(num_labels=2), "bad/model")
+
+
+def test_onnx_metadata_validacion_y_session_options(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Valida ``metadata.json`` (coincide/falta/desactualizado/sha256) y ``SessionOptions``."""
+    import finrag.retrieval.reranker as reranker_mod
+
+    cache_dir = tmp_path / "onnx-cache"
+    cache_dir.mkdir(parents=True)
+    model_path = cache_dir / "model_quantized.onnx"
+    meta_path = cache_dir / "metadata.json"
+
+    fake_bytes = b"fake-onnx-model-bytes"
+    model_path.write_bytes(fake_bytes)
+    good_sha = hashlib.sha256(fake_bytes).hexdigest()
+
+    rr = OnnxInt8Reranker(
+        model_name="cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+        cache_dir=cache_dir,
+        intra_op_num_threads=2,
+        per_channel=False,
+    )
+
+    def _write_meta(
+        *,
+        model_name: str = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+        revision: str = "rev-1",
+        per_channel: bool = False,
+        sha: str = good_sha,
+    ) -> None:
+        meta_path.write_text(
+            json.dumps(
+                {
+                    "model_name": model_name,
+                    "model_revision": revision,
+                    "opset": 17,
+                    "quant_config": {
+                        "per_channel": per_channel,
+                        "reduce_range": True,
+                        "weight_type": "QInt8",
+                        "op_types": ["MatMul", "Gemm"],
+                    },
+                    "versions": {"onnxruntime": "1.0", "onnx": "1.0", "torch": "2.0"},
+                    "sha256": sha,
+                }
+            ),
+            encoding="utf-8",
+        )
+
+    export_calls = 0
+
+    def _fake_export() -> None:
+        nonlocal export_calls
+        export_calls += 1
+        model_path.write_bytes(fake_bytes)
+        _write_meta()
+
+    monkeypatch.setattr(rr, "_export_and_quantize", _fake_export)
+    monkeypatch.setattr(reranker_mod, "_resolve_hf_revision", lambda _name: "rev-1")
+
+    # 1. Metadata coincide -> no reexporta.
+    _write_meta()
+    rr._validate_or_refresh_artifact()
+    assert export_calls == 0
+
+    # 2. Cambia per_channel o revision o model_name -> reexporta.
+    _write_meta(per_channel=True)
+    rr._validate_or_refresh_artifact()
+    assert export_calls == 1
+
+    _write_meta(revision="rev-old")
+    rr._validate_or_refresh_artifact()
+    assert export_calls == 2
+
+    # 3. Falta metadata.json -> reexporta.
+    meta_path.unlink()
+    rr._validate_or_refresh_artifact()
+    assert export_calls == 3
+
+    # 4. sha256 incorrecto -> error claro sin reexportar.
+    _write_meta(sha="0" * 64)
+    with pytest.raises(RuntimeError, match="sha256"):
+        rr._validate_or_refresh_artifact()
+    assert export_calls == 3
+
+    # 5. SessionOptions configurado correctamente al cargar sesión.
+    _write_meta()
+    captured: dict[str, object] = {}
+
+    class _FakeSessionOptions:
+        def __init__(self) -> None:
+            self.intra_op_num_threads = 0
+            self.inter_op_num_threads = 0
+            self.execution_mode = None
+            self.graph_optimization_level = None
+
+    def _fake_inference_session(
+        path: str,
+        *,
+        sess_options: _FakeSessionOptions,
+        providers: list[str],
+    ) -> str:
+        captured["path"] = path
+        captured["opts"] = sess_options
+        captured["providers"] = providers
+        return "fake-session"
+
+    class _FakeOrt:
+        SessionOptions = _FakeSessionOptions
+        ExecutionMode = SimpleNamespace(ORT_SEQUENTIAL="SEQ")
+        GraphOptimizationLevel = SimpleNamespace(ORT_ENABLE_ALL="ALL")
+        InferenceSession = staticmethod(_fake_inference_session)
+
+    monkeypatch.setitem(sys.modules, "onnxruntime", _FakeOrt)
+    assert rr._load_session() == "fake-session"
+    opts = captured["opts"]
+    assert isinstance(opts, _FakeSessionOptions)
+    assert opts.intra_op_num_threads == 2
+    assert opts.inter_op_num_threads == 1
+    assert opts.execution_mode == "SEQ"
+    assert opts.graph_optimization_level == "ALL"
+    assert captured["providers"] == ["CPUExecutionProvider"]

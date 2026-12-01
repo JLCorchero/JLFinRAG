@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import platform
 import resource
 import sys
 import time
@@ -51,12 +53,42 @@ def percentile(values: Sequence[float], q: float) -> float:
     return ordered[lo] + frac * (ordered[hi] - ordered[lo])
 
 
-def peak_rss_mb() -> float:
-    """Memoria RSS pico del proceso actual en MiB (Linux KiB, macOS bytes)."""
-    raw = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+def peak_rss_mb(who: int = resource.RUSAGE_SELF) -> float:
+    """Memoria RSS pico del proceso (o hijos con ``RUSAGE_CHILDREN``) en MiB."""
+    raw = resource.getrusage(who).ru_maxrss
     if sys.platform == "darwin":
         return raw / (1024.0 * 1024.0)
     return raw / 1024.0
+
+
+def get_cpu_info() -> dict[str, Any]:
+    """Lee modelo de CPU, soporte VNNI y número de procesadores lógicos."""
+    cpu_model: str | None = None
+    cpu_flags_vnni = False
+    cpuinfo = Path("/proc/cpuinfo")
+    if cpuinfo.exists():
+        try:
+            for line in cpuinfo.read_text(encoding="utf-8", errors="ignore").splitlines():
+                if cpu_model is None and line.lower().startswith("model name"):
+                    _, _, value = line.partition(":")
+                    if value.strip():
+                        cpu_model = value.strip()
+                elif line.lower().startswith("flags"):
+                    _, _, value = line.partition(":")
+                    flags = set(value.strip().split())
+                    if "avx512_vnni" in flags or "avx_vnni" in flags:
+                        cpu_flags_vnni = True
+        except OSError:
+            pass
+
+    if not cpu_model:
+        cpu_model = platform.processor() or platform.machine() or "unknown"
+
+    return {
+        "cpu_model": cpu_model,
+        "cpu_flags_vnni": cpu_flags_vnni,
+        "nproc": os.cpu_count() or 1,
+    }
 
 
 def _run_index(args: argparse.Namespace) -> None:
@@ -152,6 +184,7 @@ def _run_bench(args: argparse.Namespace) -> None:
         import torch  # importación perezosa (D10)
 
         torch.set_num_threads(args.threads)
+        torch.set_num_interop_threads(1)
 
     settings = RetrievalSettings()
     with args.queries.open("r", encoding="utf-8") as f:
@@ -290,7 +323,7 @@ def run_rerank_benchmark(
     top_k_candidates: int,
     repeat: int,
 ) -> dict[str, Any]:
-    """Ejecuta el benchmark de reranker sobre pares fijos (con calentamiento previo)."""
+    """Ejecuta el benchmark de reranker sobre pares fijos (con calentamiento medido)."""
     if not pairs_data:
         raise ValueError("El fichero de pares está vacío")
     if repeat < 1:
@@ -300,10 +333,13 @@ def run_rerank_benchmark(
 
     first = pairs_data[0]
     first_candidates = first["candidates"][:top_k_candidates]
+    t_cold = time.perf_counter()
     reranker.score(str(first["query"]), [str(c["embedding_text"]) for c in first_candidates])
+    cold_start_ms = round((time.perf_counter() - t_cold) * 1000.0, 2)
 
     rerank_lat: list[float] = []
     top5_hits = 0
+    per_query: list[dict[str, Any]] = []
 
     for rep_idx in range(repeat):
         for item in pairs_data:
@@ -320,27 +356,52 @@ def run_rerank_benchmark(
                     zip(candidates, scores, range(len(candidates)), strict=True),
                     key=lambda row: (-row[1], row[2]),
                 )
-                top5_articles = {str(cand["article_id"]) for cand, _, _ in ranked[:5]}
                 expected = {str(a) for a in item.get("expected_article_ids", [])}
-                if top5_articles & expected:
+                best_expected_rank: int | None = None
+                for rank_idx, (cand, _, _) in enumerate(ranked, start=1):
+                    if str(cand["article_id"]) in expected:
+                        best_expected_rank = rank_idx
+                        break
+                hit = best_expected_rank is not None and best_expected_rank <= 5
+                if hit:
                     top5_hits += 1
+                per_query.append(
+                    {
+                        "query": query,
+                        "hit": hit,
+                        "best_expected_rank": best_expected_rank,
+                    }
+                )
 
+    cpu_info = get_cpu_info()
     return {
         "samples": len(rerank_lat),
         "queries": len(pairs_data),
+        "cold_start_ms": cold_start_ms,
         "rerank_p50_ms": round(percentile(rerank_lat, 50), 2),
         "rerank_p95_ms": round(percentile(rerank_lat, 95), 2),
-        "peak_rss_mb": round(peak_rss_mb(), 2),
+        "peak_rss_mb": round(peak_rss_mb(resource.RUSAGE_SELF), 2),
+        "peak_rss_children_mb": round(peak_rss_mb(resource.RUSAGE_CHILDREN), 2),
+        **cpu_info,
         "quality": {
             "top5_hits": top5_hits,
             "total_queries": len(pairs_data),
         },
+        "per_query": per_query,
     }
 
 
 def _run_bench_rerank(args: argparse.Namespace) -> None:
     if args.repeat < 1:
         raise ValueError("--repeat debe ser >= 1")
+    if args.batch_size is not None and args.batch_size < 1:
+        raise ValueError("--batch-size debe ser >= 1")
+    if args.backend == "flag" and args.model != "BAAI/bge-reranker-v2-m3":
+        raise ValueError(
+            "El backend 'flag' solo admite el modelo por defecto 'BAAI/bge-reranker-v2-m3'"
+        )
+    if args.per_channel and args.backend != "onnx-int8":
+        raise ValueError("--per-channel solo es válido con --backend onnx-int8")
     if args.threads is not None:
         if args.threads < 1:
             raise ValueError("--threads debe ser >= 1")
@@ -348,15 +409,22 @@ def _run_bench_rerank(args: argparse.Namespace) -> None:
             import torch  # importación perezosa (D10)
 
             torch.set_num_threads(args.threads)
+            torch.set_num_interop_threads(1)
 
     pairs_data: list[dict[str, Any]] = json.loads(args.pairs.read_text(encoding="utf-8"))
     settings = RetrievalSettings()
+    effective_batch_size = (
+        settings.rerank_batch_size if args.batch_size is None else args.batch_size
+    )
     reranker = build_reranker(
         settings,
         backend=args.backend,
+        model_name=args.model,
         device="cpu",
         max_length=args.max_length,
+        batch_size=effective_batch_size,
         threads=args.threads,
+        per_channel=args.per_channel,
     )
     metrics = run_rerank_benchmark(
         pairs_data,
@@ -365,8 +433,11 @@ def _run_bench_rerank(args: argparse.Namespace) -> None:
         repeat=args.repeat,
     )
     summary = {
+        "model": args.model,
         "backend": args.backend,
         "top_k_candidates": args.top_k_candidates,
+        "batch_size": effective_batch_size,
+        "per_channel": bool(args.per_channel),
         "threads": args.threads,
         "repeat": args.repeat,
         "max_length": args.max_length,
@@ -378,14 +449,27 @@ def _run_bench_rerank(args: argparse.Namespace) -> None:
         return
 
     print(
-        f"Bench reranker (backend={args.backend}, top_k={args.top_k_candidates}, "
-        f"threads={args.threads}, max_length={args.max_length}, n={summary['samples']})"
+        f"Bench reranker (model={args.model}, backend={args.backend}, "
+        f"top_k={args.top_k_candidates}, batch_size={effective_batch_size}, "
+        f"per_channel={args.per_channel}, threads={args.threads}, "
+        f"max_length={args.max_length}, n={summary['samples']})"
     )
+    print(
+        f"CPU:        {summary['cpu_model']} (nproc={summary['nproc']}, "
+        f"vnni={summary['cpu_flags_vnni']})"
+    )
+    print(f"cold start: {summary['cold_start_ms']:.2f} ms")
     print(f"rerank p50: {summary['rerank_p50_ms']:.2f} ms")
     print(f"rerank p95: {summary['rerank_p95_ms']:.2f} ms")
-    print(f"RSS pico:   {summary['peak_rss_mb']:.2f} MiB")
+    print(
+        f"RSS pico:   {summary['peak_rss_mb']:.2f} MiB "
+        f"(hijos: {summary['peak_rss_children_mb']:.2f} MiB)"
+    )
     q = summary["quality"]
     print(f"Calidad:    {q['top5_hits']}/{q['total_queries']} en top-5")
+    for pq in summary["per_query"]:
+        estado = "HIT" if pq["hit"] else "MISS"
+        print(f"  [{estado}] rank={pq['best_expected_rank']} | {pq['query']}")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -457,6 +541,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench_rerank.add_argument("--threads", type=int, default=None)
     p_bench_rerank.add_argument("--repeat", type=int, default=3)
     p_bench_rerank.add_argument("--max-length", type=int, default=640)
+    p_bench_rerank.add_argument("--batch-size", type=int, default=None)
+    p_bench_rerank.add_argument("--model", default="BAAI/bge-reranker-v2-m3")
+    p_bench_rerank.add_argument("--per-channel", action="store_true")
     p_bench_rerank.add_argument("--json", action="store_true")
     p_bench_rerank.set_defaults(func=_run_bench_rerank)
 

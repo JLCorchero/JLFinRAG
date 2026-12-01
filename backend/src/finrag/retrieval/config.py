@@ -29,6 +29,7 @@ class RetrievalSettings(BaseSettings):
     reranker_backend: Literal["flag", "transformers", "onnx-int8"] = "flag"
     onnx_cache_dir: Path = Path("data/models/onnx")
     onnx_threads: int | None = Field(default=None, ge=1)
+    onnx_per_channel: bool = False
     embed_device: Literal["auto", "cpu", "mps", "cuda"] = "auto"
     use_fp16: bool = False
 
