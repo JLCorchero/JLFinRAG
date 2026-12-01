@@ -34,7 +34,7 @@ class BgeReranker(Reranker):
         model_name: str = "BAAI/bge-reranker-v2-m3",
         device: str = "auto",
         use_fp16: bool = False,
-        max_length: int = 512,
+        max_length: int = 640,
         batch_size: int = 8,
     ) -> None:
         self.model_name = model_name

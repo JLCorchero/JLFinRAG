@@ -100,3 +100,27 @@ el original de Cellar con aviso en el manifest. Coste 0 €.
   consolidado de la 4/2017 (indexarla supondría citar redacciones modificadas). Texto original de esta nota:
   la Circular 4/2017 es muy extensa y su parte técnica son plantillas: se excluyen los anexos, lo
   que limita las preguntas sobre estados financieros concretos (limitación documentada).
+
+## Revisión de la Fase 2 (2026-12-01): indexación y retrieval
+Detalle y motivos en `docs/phases/FASE_2_PLAN_TICKETS.md` (D1–D10) y `docs/phases/FASE_2_ENTREGABLE.md`.
+
+- **RRF nativo con k = 60** (`RrfQuery(rrf=Rrf(k=60))`, Qdrant ≥ v1.17; imagen fijada `qdrant/qdrant:v1.20.2`,
+  `qdrant-client==1.20.0`). Qdrant usa k = 2 por defecto. `rrf_k` es configurable para el ablation.
+- **Traza por rama:** una sola `query_batch_points` con rama densa, rama dispersa y consulta fusionada, todas con búsqueda
+  exacta (`exact=True`, < 5 ms sobre ~1.500 puntos). Si la consulta no tiene términos dispersos: búsqueda densa y RRF
+  calculado en Python.
+- **Implementación de los modelos:** `FlagEmbedding` (`BGEM3FlagModel`, `FlagReranker` con `normalize=True`) en **fp32** por
+  defecto. Plan B cerrado si dejara de instalarse: wrapper propio con `transformers` o `sentence-transformers`.
+- **Subconjunto indexado:** artículos, normas, anexos UE y disposiciones BdE (1.523 chunks). Los considerandos se excluyen
+  (`exclude_unit_types`, preparado para una variante de ablation que los incluya).
+- **Colecciones versionadas** `finrag_chunks_{sha12}_{slug}_{subset}_{ts}` + alias `finrag_chunks` con cambio atómico
+  (*blue-green*). Poda y `rollback` por familia (modelo + subconjunto).
+- **Caché de embeddings** `.npz` (sin pickle) con clave = sha del corpus + modelo + precisión + longitud máxima + subconjunto.
+- **Reranker:** puntúa `embedding_text` con `max_length = 640` (elimina el truncado medido con 512 sin coste de latencia
+  apreciable). **Riesgo abierto:** ~57 s de p50 por consulta en CPU con 2 hilos en la máquina de desarrollo; se decide en la
+  Fase 3 con ADR propio (ONNX INT8, menos candidatos, reranker más pequeño o limitación documentada).
+- **τ:** sin valor provisional; `hybrid_rerank` exige τ explícito hasta la calibración de la Fase 4 (ADR-003).
+- **Entorno de modelos solo en Linux (D10):** `torch` (índice `pytorch-cpu`) y `FlagEmbedding` con marcador
+  `sys_platform == 'linux'`. Los modelos se ejecutan en el contenedor `ml` (Linux CPU, igual que HF Spaces) porque el Mac de
+  desarrollo es Intel y torch ya no publica versiones para macOS Intel. Los tests por defecto usan dobles y corren en
+  cualquier plataforma. El presupuesto de latencia se mide en ese contenedor con 2 hilos.

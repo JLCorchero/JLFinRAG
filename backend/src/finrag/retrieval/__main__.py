@@ -275,7 +275,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench.add_argument("--device", default="cpu")
     p_bench.add_argument("--threads", type=int, default=None)
     p_bench.add_argument("--repeat", type=int, default=3)
-    p_bench.add_argument("--rerank-max-length", type=int, default=512)
+    p_bench.add_argument("--rerank-max-length", type=int, default=640)
     p_bench.add_argument("--tau", type=float, default=0.0)
     p_bench.add_argument("--queries", type=Path, default=_DEFAULT_SMOKE_QUERIES)
     p_bench.add_argument("--json", action="store_true")

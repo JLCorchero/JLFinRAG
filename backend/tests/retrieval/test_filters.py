@@ -108,7 +108,7 @@ def test_settings_valores_por_defecto() -> None:
     assert settings.top_k_candidates == 20
     assert settings.top_k_final == 5
     assert settings.rrf_k == 60
-    assert settings.rerank_max_length == 512
+    assert settings.rerank_max_length == 640
     assert settings.rerank_batch_size == 8
     assert settings.embed_batch_size == 8
     assert settings.rerank_tau is None

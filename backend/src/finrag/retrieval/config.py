@@ -31,7 +31,7 @@ class RetrievalSettings(BaseSettings):
     top_k_candidates: int = Field(default=20, ge=1, le=99)
     top_k_final: int = Field(default=5, ge=1, le=99)
     rrf_k: int = Field(default=60, ge=1)
-    rerank_max_length: int = Field(default=512, ge=1)
+    rerank_max_length: int = Field(default=640, ge=1)
     rerank_batch_size: int = Field(default=8, ge=1)
     embed_batch_size: int = Field(default=8, ge=1)
     rerank_tau: float | None = Field(default=None, ge=0.0, le=1.0, allow_inf_nan=False)
