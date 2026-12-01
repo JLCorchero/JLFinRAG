@@ -65,4 +65,22 @@ class FakeEmbedder(Embedder):
         return (1.0 / n,) * n
 
 
-__all__ = ["FakeEmbedder"]
+class FakeReranker:
+    """Doble determinista del reranker (proporción de palabras de la consulta en el pasaje)."""
+
+    model_name = "fake-reranker"
+
+    def score(self, query: str, passages: Sequence[str]) -> list[float]:
+        if not passages:
+            return []
+        query_words = set(_WORD_RE.findall(query.lower()))
+        if not query_words:
+            return [0.0] * len(passages)
+        scores: list[float] = []
+        for passage in passages:
+            passage_words = set(_WORD_RE.findall(passage.lower()))
+            scores.append(len(query_words & passage_words) / len(query_words))
+        return scores
+
+
+__all__ = ["FakeEmbedder", "FakeReranker"]
