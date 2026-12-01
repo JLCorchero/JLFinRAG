@@ -154,6 +154,8 @@ def _run_bench(args: argparse.Namespace) -> None:
     if args.repeat < 1:
         raise ValueError("--repeat debe ser >= 1")
     if args.threads is not None:
+        if args.threads < 1:
+            raise ValueError("--threads debe ser >= 1")
         import torch  # importación perezosa (D10)
 
         torch.set_num_threads(args.threads)
@@ -266,7 +268,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=RetrievalMode.HYBRID_RERANK.value,
     )
     p_search.add_argument("--tau", type=float, default=None)
-    p_search.add_argument("--norma", action="append", default=None)
+    p_search.add_argument(
+        "--norma",
+        action="append",
+        choices=[n.value for n in Norma],
+        default=None,
+    )
     p_search.add_argument("--articulo", default=None)
     p_search.add_argument("--json", action="store_true")
     p_search.set_defaults(func=_run_search)

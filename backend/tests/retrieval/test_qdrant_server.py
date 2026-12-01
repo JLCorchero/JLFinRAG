@@ -108,6 +108,8 @@ def test_servidor_qdrant_alias_hybrid_rrf_y_disperso_vacio(tmp_path: Path) -> No
             top_k_candidates=4,
             top_k_final=2,
             rrf_k=60,
+            rerank_tau=None,
+            _env_file=None,
         )
         searcher = HybridSearcher(client, embedder, settings)
 
@@ -142,6 +144,22 @@ def test_servidor_qdrant_alias_hybrid_rrf_y_disperso_vacio(tmp_path: Path) -> No
         assert [h.chunk.chunk_id for h in hybrid_res.hits] == [
             p.payload["chunk_id"] for p in referencia
         ]
+        for hit, ref in zip(hybrid_res.hits, referencia, strict=True):
+            assert hit.rrf_score == pytest.approx(ref.score, rel=1e-5)
+
+        # Contraste real rrf_k=2 vs rrf_k=60 en el servidor.
+        settings_k2 = RetrievalSettings(
+            qdrant_collection_alias=alias,
+            top_k_candidates=4,
+            top_k_final=2,
+            rrf_k=2,
+            rerank_tau=None,
+            _env_file=None,
+        )
+        hybrid_k2 = HybridSearcher(client, embedder, settings_k2).search(
+            query, QueryFilters(), RetrievalMode.HYBRID
+        )
+        assert hybrid_k2.hits[0].rrf_score != pytest.approx(hybrid_res.hits[0].rrf_score, rel=1e-2)
 
         # Consulta sin términos dispersos en modo hybrid → hits densos sin error.
         empty_sparse_res = searcher.search("???", QueryFilters(), RetrievalMode.HYBRID)

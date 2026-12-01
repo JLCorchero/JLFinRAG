@@ -450,3 +450,261 @@ def test_parse_collection_name_valido(nombre: str, slug_esperado: str) -> None:
 def test_parse_collection_name_ajeno(nombre: str) -> None:
     """Devuelve ``None`` para nombres que no son colecciones versionadas."""
     assert parse_collection_name(nombre) is None
+
+
+# --- Tests añadidos en bucle de auditoría (P1-1, P1-2, P1-3, P1-7) ---
+
+
+def test_rollback_dos_veces_con_keep_previous_1_falla(chunks_path: Path, tmp_path: Path) -> None:
+    """P1-1: dos rollbacks seguidos con ``keep_previous=1`` no hacen roll-forward."""
+    client = QdrantClient(":memory:")
+    cache_dir = tmp_path / "cache"
+
+    c1 = build_index(
+        client, chunks_path, FakeEmbedder(dim=8), alias=ALIAS, cache_dir=cache_dir, now=_T0
+    ).collection
+    build_index(
+        client,
+        chunks_path,
+        FakeEmbedder(dim=8),
+        alias=ALIAS,
+        cache_dir=cache_dir,
+        force=True,
+        now=datetime(2026, 1, 1, 0, 0, 1, tzinfo=UTC),
+    )
+
+    assert rollback(client, alias=ALIAS) == c1
+    with pytest.raises(RuntimeError, match="no hay colección anterior"):
+        rollback(client, alias=ALIAS)
+
+
+def test_rollback_cronologico_con_keep_previous_2(chunks_path: Path, tmp_path: Path) -> None:
+    """P1-1: con ``keep_previous=2`` y C1 < C2 < C3, retrocede C3 → C2 → C1 → error."""
+    client = QdrantClient(":memory:")
+    cache_dir = tmp_path / "cache"
+    embedder = FakeEmbedder(dim=8)
+
+    c1 = build_index(
+        client, chunks_path, embedder, alias=ALIAS, cache_dir=cache_dir, keep_previous=2, now=_T0
+    ).collection
+    c2 = build_index(
+        client,
+        chunks_path,
+        embedder,
+        alias=ALIAS,
+        cache_dir=cache_dir,
+        force=True,
+        keep_previous=2,
+        now=datetime(2026, 1, 1, 0, 0, 1, tzinfo=UTC),
+    ).collection
+    build_index(
+        client,
+        chunks_path,
+        embedder,
+        alias=ALIAS,
+        cache_dir=cache_dir,
+        force=True,
+        keep_previous=2,
+        now=datetime(2026, 1, 1, 0, 0, 2, tzinfo=UTC),
+    )
+
+    assert rollback(client, alias=ALIAS) == c2
+    assert rollback(client, alias=ALIAS) == c1
+    with pytest.raises(RuntimeError, match="no hay colección anterior"):
+        rollback(client, alias=ALIAS)
+
+
+class _UnderscoreEmbedder(FakeEmbedder):
+    model_name = "org/modelo_con_guion_bajo"
+
+
+def test_modelo_con_guion_bajo_build_poda_y_rollback(chunks_path: Path, tmp_path: Path) -> None:
+    """P1-2: un modelo con ``_`` sanitiza el slug y soporta ``build_index``, poda y ``rollback``."""
+    client = QdrantClient(":memory:")
+    cache_dir = tmp_path / "cache"
+    embedder = _UnderscoreEmbedder(dim=8)
+
+    c1 = build_index(
+        client, chunks_path, embedder, alias=ALIAS, cache_dir=cache_dir, now=_T0
+    ).collection
+    c2 = build_index(
+        client,
+        chunks_path,
+        embedder,
+        alias=ALIAS,
+        cache_dir=cache_dir,
+        force=True,
+        now=datetime(2026, 1, 1, 0, 0, 1, tzinfo=UTC),
+    ).collection
+    c3 = build_index(
+        client,
+        chunks_path,
+        embedder,
+        alias=ALIAS,
+        cache_dir=cache_dir,
+        force=True,
+        now=datetime(2026, 1, 1, 0, 0, 2, tzinfo=UTC),
+    ).collection
+
+    assert "modelo-con-guion-bajo" in c3
+    assert parse_collection_name(c3) is not None
+    assert not client.collection_exists(c1)  # podada con keep_previous=1
+    assert rollback(client, alias=ALIAS) == c2
+
+
+def test_collection_prefix_slug_vacio_lanza_value_error() -> None:
+    """P1-2: un nombre de modelo sin caracteres válidos lanza ``ValueError``."""
+    with pytest.raises(ValueError, match="slug válido"):
+        collection_prefix("a" * 64, "org/___", "d1e2f3")
+
+
+class _ClientWrapper:
+    """Envuelve ``QdrantClient`` para inyectar fallos en carga, conteo, borrado o alias."""
+
+    def __init__(
+        self,
+        inner: QdrantClient,
+        *,
+        wrong_count_after_upsert: bool = False,
+        fail_upsert: bool = False,
+        fail_delete: bool = False,
+        timeout_after_alias_switch: bool = False,
+    ) -> None:
+        self._inner = inner
+        self._wrong_count = wrong_count_after_upsert
+        self._fail_upsert = fail_upsert
+        self._fail_delete = fail_delete
+        self._timeout_after_alias = timeout_after_alias_switch
+        self._upserted = False
+
+    def __getattr__(self, name: str):
+        return getattr(self._inner, name)
+
+    def upsert(self, collection_name: str, points, **kwargs):
+        if self._fail_upsert:
+            raise RuntimeError("fallo simulado en upsert")
+        self._upserted = True
+        return self._inner.upsert(collection_name, points, **kwargs)
+
+    def count(self, collection_name: str, **kwargs):
+        res = self._inner.count(collection_name, **kwargs)
+        if self._wrong_count and self._upserted:
+            res.count = max(0, res.count - 1)
+        return res
+
+    def delete_collection(self, collection_name: str, **kwargs):
+        if self._fail_delete:
+            raise RuntimeError("fallo simulado en delete_collection")
+        return self._inner.delete_collection(collection_name, **kwargs)
+
+    def update_collection_aliases(self, change_aliases_operations, **kwargs):
+        res = self._inner.update_collection_aliases(change_aliases_operations, **kwargs)
+        if self._timeout_after_alias:
+            raise TimeoutError("timeout simulado tras conmutar el alias")
+        return res
+
+
+def test_cleanup_conteo_erroneo_en_qdrant(chunks_path: Path, tmp_path: Path) -> None:
+    """P1-3a: si ``count()`` tras ``upsert`` no coincide, borra la colección y deja el alias."""
+    raw = QdrantClient(":memory:")
+    cache_dir = tmp_path / "cache"
+    bueno = build_index(
+        raw, chunks_path, FakeEmbedder(dim=8), alias=ALIAS, cache_dir=cache_dir, now=_T0
+    )
+    antes = {c.name for c in raw.get_collections().collections}
+
+    wrapped = _ClientWrapper(raw, wrong_count_after_upsert=True)
+    with pytest.raises(RuntimeError, match="conteo de la colección nueva"):
+        build_index(
+            wrapped,  # type: ignore[arg-type]
+            chunks_path,
+            FakeEmbedder(dim=8),
+            alias=ALIAS,
+            cache_dir=cache_dir,
+            force=True,
+            now=datetime(2026, 1, 1, 0, 0, 1, tzinfo=UTC),
+        )
+
+    assert _alias_a(raw, ALIAS) == bueno.collection
+    assert {c.name for c in raw.get_collections().collections} == antes
+
+
+def test_cleanup_fallo_upsert_y_fallo_delete_no_oculta_error(
+    chunks_path: Path, tmp_path: Path
+) -> None:
+    """P1-3b/c: fallo en ``upsert`` borra huérfana; si ``delete`` falla, propaga el original."""
+    raw = QdrantClient(":memory:")
+    cache_dir = tmp_path / "cache"
+    bueno = build_index(
+        raw, chunks_path, FakeEmbedder(dim=8), alias=ALIAS, cache_dir=cache_dir, now=_T0
+    )
+    antes = {c.name for c in raw.get_collections().collections}
+
+    # (b) upsert falla, delete limpia
+    wrapped_ok = _ClientWrapper(raw, fail_upsert=True)
+    with pytest.raises(RuntimeError, match="fallo simulado en upsert"):
+        build_index(
+            wrapped_ok,  # type: ignore[arg-type]
+            chunks_path,
+            FakeEmbedder(dim=8),
+            alias=ALIAS,
+            cache_dir=cache_dir,
+            force=True,
+            now=datetime(2026, 1, 1, 0, 0, 1, tzinfo=UTC),
+        )
+    assert _alias_a(raw, ALIAS) == bueno.collection
+    assert {c.name for c in raw.get_collections().collections} == antes
+
+    # (c) upsert falla y delete_collection también falla → propaga el error de upsert
+    wrapped_fail_del = _ClientWrapper(raw, fail_upsert=True, fail_delete=True)
+    with pytest.raises(RuntimeError, match="fallo simulado en upsert"):
+        build_index(
+            wrapped_fail_del,  # type: ignore[arg-type]
+            chunks_path,
+            FakeEmbedder(dim=8),
+            alias=ALIAS,
+            cache_dir=cache_dir,
+            force=True,
+            now=datetime(2026, 1, 1, 0, 0, 2, tzinfo=UTC),
+        )
+    assert _alias_a(raw, ALIAS) == bueno.collection
+
+
+def test_timeout_tras_conmutar_alias_no_borra_coleccion_activa(
+    chunks_path: Path, tmp_path: Path
+) -> None:
+    """P1-3: si ``update_collection_aliases`` falla tras conmutar, no borra la colección activa."""
+    raw = QdrantClient(":memory:")
+    cache_dir = tmp_path / "cache"
+    build_index(raw, chunks_path, FakeEmbedder(dim=8), alias=ALIAS, cache_dir=cache_dir, now=_T0)
+
+    wrapped = _ClientWrapper(raw, timeout_after_alias_switch=True)
+    with pytest.raises(TimeoutError, match="timeout simulado"):
+        build_index(
+            wrapped,  # type: ignore[arg-type]
+            chunks_path,
+            FakeEmbedder(dim=8),
+            alias=ALIAS,
+            cache_dir=cache_dir,
+            force=True,
+            now=datetime(2026, 1, 1, 0, 0, 1, tzinfo=UTC),
+        )
+
+    activa = _alias_a(raw, ALIAS)
+    assert activa is not None
+    assert raw.collection_exists(activa)
+
+
+def test_keep_previous_negativo_lanza_value_error(chunks_path: Path, tmp_path: Path) -> None:
+    """P1-7: ``keep_previous < 0`` falla rápido con ``ValueError``."""
+    client = QdrantClient(":memory:")
+    with pytest.raises(ValueError, match="keep_previous"):
+        build_index(
+            client,
+            chunks_path,
+            FakeEmbedder(dim=8),
+            alias=ALIAS,
+            cache_dir=tmp_path / "cache",
+            keep_previous=-1,
+            now=_T0,
+        )

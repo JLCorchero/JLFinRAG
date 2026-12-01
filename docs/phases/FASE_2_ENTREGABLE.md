@@ -5,7 +5,7 @@
   la cuota mensual), Gemini 4 Hydrogen (corrección de T2.4, T2.5–T2.8)
 - **Plan:** `docs/phases/FASE_2_PLAN_TICKETS.md` rev. 3.1 (pre-auditoría Neon `BLOQUEADO` → reauditoría `APROBADO CON
   CONDICIONES`, condiciones integradas antes de implementar)
-- **Estado:** implementación completa · pendiente de T2.9 (docs) y de la auditoría de cierre (bucle directo, AGENTS.md §3.4)
+- **Estado:** auditoría de cierre `APROBADO CON CONDICIONES` (0 P0) → bucle directo aplicado → **Fase 2 CERRADA**
 
 ## 1. Resultado
 `make index` construye en Qdrant una colección versionada a partir de `data/processed/chunks.jsonl` y apunta a ella el
@@ -20,7 +20,7 @@ Ablation Study (`dense`, `hybrid`, `hybrid_rerank`).
 | Vectores | `dense` 1024 (coseno) + `sparse` (pesos léxicos de bge-m3, sin IDF) |
 | Primera indexación | **43 min** en CPU (contenedor `ml`, i7-4850HQ de 4 núcleos/8 hilos, fp32) |
 | Caché de embeddings | `data/processed/embeddings/93aea9cdf396c1e3.npz` (8 MB; sin pickle). Reindexar ya no recalcula |
-| Tests | **371** en el Mac (sin red, pesos ni servidor) + `models` y `corpus` en el contenedor + `qdrant` contra Docker |
+| Tests | **388** en el Mac (sin red, pesos ni servidor) + `models` y `corpus` en el contenedor + `qdrant` contra Docker |
 
 ### Humo sobre el corpus real (T2.8)
 8 consultas sobre artículos **secundarios** (una por norma; los emblemáticos se reservan para el dataset dorado), τ = 0.
@@ -98,7 +98,7 @@ ONNX INT8) como ticket de la Fase 3/4, con su ADR.
 
 ## 4. Comandos ejecutados
 ```bash
-make check                       # 371 passed, 6 deselected (Mac, sin torch)
+make check                       # 388 passed, 6 deselected (Mac, sin torch; tras la auditoría)
 make qdrant-up                   # Qdrant v1.20.2
 make ml-build                    # contenedor ml: torch 2.15.0+cpu, FlagEmbedding
 make index                       # IndexReport: 1523 puntos, 165 excluidos, 2592 s
@@ -119,15 +119,17 @@ docker compose run --rm ml uv run python -m finrag.retrieval bench --device cpu 
   sin pickle).
 
 ## 6. Limitaciones y deuda conocida
-- **smoke-7** (blanqueo en la solicitud de autorización de un CASP) falla en los tres modos. **Confirmado con la traza**
-  (`hybrid_rerank`): top-5 = MiCA art. 62.3, art. 63.6-8, art. 60.7, art. 62.2 y RTS 2025/305 art. 1. El sistema devuelve el
-  artículo base de MiCA (art. 62: contenido de la solicitud de autorización de un CASP, que incluye la información de
-  prevención del blanqueo) en lugar de su RTS de desarrollo. Es una **ambigüedad legítima entre norma y RTS**, no un
-  fallo de retrieval. Los criterios del humo no se cambian a posteriori (sigue contando como fallo). Lección para el
-  dataset dorado: las preguntas deben dejar claro si buscan la norma base o el RTS, o aceptar ambos.
+- **smoke-7** (blanqueo en la solicitud de autorización de un CASP) falla en los tres modos. Traza (`hybrid_rerank`):
+  top-5 = MiCA art. 62.3, art. 63.6-8, art. 60.7, art. 62.2 y RTS 2025/305 art. 1. **Diagnóstico corregido tras la
+  auditoría (P1-10):** no es solo una ambigüedad entre norma y RTS. El art. 6 del RTS nunca menciona "autorización" ni
+  "proveedor de servicios de criptoactivos", porque eso está en el título del reglamento, que no entra en
+  `embedding_text`. MiCA art. 62, en cambio, repite esos términos en su cabecera. Además, el top-1 fue el art. 62.3
+  (antecedentes penales), no el apartado del blanqueo. Es una **debilidad estructural de `embedding_text` para los RTS**
+  (nivel 2). Pendiente: comprobar si falla en la etapa 1 (Recall@20) o en el reranker. Los criterios del humo no se cambian
+  a posteriori.
 - **Puntuaciones del reranker muy comprimidas** en la parte alta: en smoke-7, los 5 finales puntúan entre 0,973 y 0,994.
-  Calibrar τ (Fase 4) con un reranker que puntúa casi todo cerca de 1 puede ser difícil. Hay que vigilarlo en la
-  calibración y valorar el margen entre el 1.º y el k-ésimo como señal adicional.
+  Calibrar τ (Fase 4) con un reranker que puntúa casi todo cerca de 1 puede ser difícil. El margen entre el 1.º y el
+  k-ésimo **se descarta** como señal (P1-11: penalizaría artículos largos con varios sub-chunks relevantes).
 - `hybrid` ≤ `dense` en el humo (ver §1): se evaluará en el ablation de la Fase 4.
 - **Latencia del reranker en CPU (riesgo principal, P1 para la Fase 3):** ~57 s de p50 con 2 hilos en la máquina de
   desarrollo, frente a un presupuesto de 8 s extremo a extremo. ONNX INT8 por sí solo (2–4×) no basta. Opciones a decidir
@@ -138,5 +140,37 @@ docker compose run --rm ml uv run python -m finrag.retrieval bench --device cpu 
 - La primera indexación en CPU tarda unos 43 min; está mitigado con la caché de embeddings.
 - Se hereda de la Fase 1: DORA en versión original y 9 fórmulas en imagen no citables.
 
-## 7. Auditoría
-> PENDIENTE: auditoría de cierre con el bucle directo (Neon → Hydrogen → informe a Opus), AGENTS.md §3.4.
+## 7. Auditoría de cierre (Gemini 4 Neon) · primer uso del bucle directo (AGENTS.md §3.4)
+Informe completo: `docs/phases/audits/FASE_2_auditoria.md`.
+
+**Veredicto:** `APROBADO CON CONDICIONES` · 0 `P0` · 11 `P1` (8 `aplicable-directo`, 3 `escalar`) · 5 `P2` (2 `aplicable-directo`, 3 opcionales).
+
+**Bucle directo (Hydrogen aplicó los 10 `aplicable-directo`):**
+| Id | Corrección |
+| :--- | :--- |
+| P1-1 | `rollback()` retrocede cronológicamente (antes podía saltar a una colección posterior) |
+| P1-2 | El slug del modelo se sanea, así que un modelo con `_` ya no rompe el parseo del nombre de colección |
+| P1-3 | La limpieza *blue-green* separa el fallo de carga del de conmutación del alias (no borra la colección si el alias ya apunta a ella), con tests reales |
+| P1-4 | Los tests de retrieval quedan aislados del `.env` y del entorno (la suite pasa con `RERANK_TAU=0.5`) |
+| P1-5 | `make test-models` ya no arrastra el humo de corpus (`make test-smoke` aparte); el humo usa 640 |
+| P1-6 | El test contra el servidor demuestra que Qdrant respeta `Rrf(k=60)` frente a `k=2` |
+| P1-7 | Validación de integridad de la caché (forma, dimensión, offsets, finitud) y aviso en el log al recalcular |
+| P1-8 | `docker-compose.yml` respeta `QDRANT_URL` del entorno/`.env` (por defecto `http://qdrant:6333`); `make index-cloud` |
+| P2-1 | Validación de `--threads` y `choices` de `--norma` en la CLI |
+| P2-2 | `precision` coherente en CPU y validación de dimensión/finitud en `BgeM3Embedder` |
+
+Verificación del Orquestador: `git diff --stat` **sin rutas protegidas**; `make check` → **388 passed, 6 deselected**; también
+en verde con `RERANK_TAU=0.5`. Sin `P0`, así que la verificación de P0 no fue necesaria.
+
+**Hallazgos escalados: decisiones del usuario (2026-12-01):**
+| Id | Decisión |
+| :--- | :--- |
+| P1-9 Latencia + doble *forward* de `FlagEmbedding` 1.4.2 | ADR del reranker **al inicio de la Fase 3, antes de calibrar τ y del ablation**. Primero se verifica el doble *forward* con una medición; se mide en hardware equivalente a HF Spaces; se valora inferencia directa (`transformers`/ONNX INT8) en lugar de `FlagReranker` |
+| P1-10 smoke-7 / RTS en `embedding_text` | Diagnóstico corregido (§6). En la Fase 4, variante de ablation con el ámbito del reglamento en `embedding_text` (ADR + cambio en `contracts/legal.py`). El control anti-leakage se amplía a la similitud con las consultas de humo |
+| P1-11 τ con sigmoide saturada | Se descarta el margen 1.º–k-ésimo. En la Fase 4, análisis de logits crudos y *temperature scaling* σ(z/T) si hace falta, solo con el split `calibration` |
+
+**P2 opcionales (no aplicados, backlog):** P2-3 (inconsistencias menores del entregable), P2-4 (Dockerfile no-root, capa
+cacheable y `revision` fijada en HF Hub, a revisar en la Fase 6) y P2-5 (doble lectura de `chunks.jsonl` y detección temprana
+de `chunk_id` duplicados).
+
+**Estado:** Fase 2 **CERRADA** tras el visto bueno del usuario.

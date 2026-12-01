@@ -131,6 +131,8 @@ def indexed_env(tmp_path: Path) -> tuple[QdrantClient, _SpyEmbedder, RetrievalSe
         top_k_candidates=5,
         top_k_final=3,
         rrf_k=60,
+        rerank_tau=None,
+        _env_file=None,
     )
     return client, embedder, settings
 
@@ -288,7 +290,7 @@ def test_desempate_secundario_por_chunk_id_si_empata_rrf_rank(tmp_path: Path) ->
                 search_ms=1.0,
             )
 
-    settings = RetrievalSettings(top_k_candidates=5, top_k_final=2)
+    settings = RetrievalSettings(top_k_candidates=5, top_k_final=2, _env_file=None)
     reranker = _ControlledReranker({}, default=0.5)
     retriever = Retriever(_TiedSearcher(), reranker, settings)  # type: ignore[arg-type]
 

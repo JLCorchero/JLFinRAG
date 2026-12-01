@@ -116,3 +116,88 @@ def test_save_es_legible_con_allow_pickle_false(tmp_path: Path) -> None:
     with np.load(ruta, allow_pickle=False) as datos:
         assert [str(c) for c in datos["chunk_ids"]] == chunk_ids
         assert datos["dense"].shape[0] == len(chunk_ids)
+
+
+def test_load_rechaza_dense_truncado(tmp_path: Path) -> None:
+    """P1-7: ``dense`` con menos filas que ``chunk_ids`` lanza ``ValueError``."""
+    import numpy as np
+
+    ruta = tmp_path / "truncado.npz"
+    np.savez(
+        ruta,
+        chunk_ids=np.asarray(["c1", "c2"], dtype=np.str_),
+        dense=np.asarray([[1.0, 0.0]], dtype=np.float32),
+        offsets=np.asarray([0, 0, 0], dtype=np.int64),
+        indices=np.asarray([], dtype=np.int64),
+        values=np.asarray([], dtype=np.float32),
+    )
+    with pytest.raises(ValueError, match="dense"):
+        load_embeddings(ruta, ["c1", "c2"])
+
+
+def test_load_rechaza_offsets_invalido(tmp_path: Path) -> None:
+    """P1-7: ``offsets`` no monótono o con longitud incorrecta lanza ``ValueError``."""
+    import numpy as np
+
+    ruta = tmp_path / "offsets.npz"
+    np.savez(
+        ruta,
+        chunk_ids=np.asarray(["c1", "c2"], dtype=np.str_),
+        dense=np.asarray([[1.0, 0.0], [0.0, 1.0]], dtype=np.float32),
+        offsets=np.asarray([0, 2, 1], dtype=np.int64),
+        indices=np.asarray([1], dtype=np.int64),
+        values=np.asarray([0.5], dtype=np.float32),
+    )
+    with pytest.raises(ValueError, match="offsets"):
+        load_embeddings(ruta, ["c1", "c2"])
+
+
+def test_load_rechaza_nan_y_valores_no_positivos(tmp_path: Path) -> None:
+    """P1-7: ``NaN`` en ``dense`` o ``values <= 0`` lanzan ``ValueError``."""
+    import numpy as np
+
+    ruta_nan = tmp_path / "nan.npz"
+    np.savez(
+        ruta_nan,
+        chunk_ids=np.asarray(["c1"], dtype=np.str_),
+        dense=np.asarray([[float("nan"), 0.0]], dtype=np.float32),
+        offsets=np.asarray([0, 0], dtype=np.int64),
+        indices=np.asarray([], dtype=np.int64),
+        values=np.asarray([], dtype=np.float32),
+    )
+    with pytest.raises(ValueError, match="no finitos"):
+        load_embeddings(ruta_nan, ["c1"])
+
+    ruta_neg = tmp_path / "neg.npz"
+    np.savez(
+        ruta_neg,
+        chunk_ids=np.asarray(["c1"], dtype=np.str_),
+        dense=np.asarray([[1.0, 0.0]], dtype=np.float32),
+        offsets=np.asarray([0, 1], dtype=np.int64),
+        indices=np.asarray([0], dtype=np.int64),
+        values=np.asarray([0.0], dtype=np.float32),
+    )
+    with pytest.raises(ValueError, match="estrictamente positivos"):
+        load_embeddings(ruta_neg, ["c1"])
+
+
+def test_load_rechaza_fichero_corrupto_y_pickle(tmp_path: Path) -> None:
+    """P1-7: un ``.npz`` corrupto o con array ``object`` (pickle) lanza ``ValueError``."""
+    import numpy as np
+
+    corrupto = tmp_path / "corrupto.npz"
+    corrupto.write_bytes(b"no-es-un-zip-valido")
+    with pytest.raises(ValueError, match="caché de embeddings inválida"):
+        load_embeddings(corrupto, ["c1"])
+
+    con_pickle = tmp_path / "pickle.npz"
+    np.savez(
+        con_pickle,
+        chunk_ids=np.asarray(["c1"], dtype=object),
+        dense=np.asarray([[1.0, 0.0]], dtype=np.float32),
+        offsets=np.asarray([0, 0], dtype=np.int64),
+        indices=np.asarray([], dtype=np.int64),
+        values=np.asarray([], dtype=np.float32),
+    )
+    with pytest.raises(ValueError, match="caché de embeddings inválida"):
+        load_embeddings(con_pickle, ["c1"])

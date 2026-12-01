@@ -115,26 +115,24 @@ docker compose run --rm ml uv run python -m finrag.retrieval rollback
 
 ### Qdrant Cloud Free
 
-1. Pon `QDRANT_URL` (URL del clúster, con puerto 6333) y `QDRANT_API_KEY` en `.env`. Nunca subas `.env` a Git.
+1. Pon `QDRANT_URL` (`https://<tu-clúster>:6333`) y `QDRANT_API_KEY` en `.env` (si tenías `QDRANT_URL=http://localhost:6333` en un `.env` previo para local, coméntala o sustitúyela por la de Cloud). Nunca subas `.env` a Git.
 2. **Comprueba la versión:** el clúster debe correr Qdrant **≥ v1.17** (la fusión RRF con `Rrf(k)` no existe antes). Con la
    clave, `curl -s -H "api-key: $QDRANT_API_KEY" "$QDRANT_URL/"` devuelve `"version"` en la respuesta.
-3. Indexa. El servicio `ml` fija `QDRANT_URL=http://qdrant:6333` en `docker-compose.yml`, que **prevalece sobre `.env`**. Para
-   apuntar a Cloud hay que sobrescribirlo en la ejecución:
+3. Indexa sin levantar el Qdrant local (`--no-deps`; `docker-compose.yml` respeta `QDRANT_URL` y `QDRANT_API_KEY` desde `.env`):
 
 ```bash
-docker compose run --rm -e QDRANT_URL="https://<tu-clúster>:6333" ml uv run python -m finrag.retrieval index
+make index-cloud
 ```
 
-La clave `QDRANT_API_KEY` llega desde `.env` mediante `env_file`. Como la caché de embeddings ya existe, el paso reutiliza
-los vectores y solo sube los puntos. **Pendiente de verificación manual** con un clúster real.
+Como la caché de embeddings ya existe, el paso reutiliza los vectores y solo sube los puntos. **Pendiente de verificación manual** con un clúster real.
 
 ### Tests
 
 | Comando | Qué ejecuta | Requisitos |
 | :--- | :--- | :--- |
 | `make check` | Lint y suite por defecto (sin red, pesos ni servidor). | Mac, sin Docker |
-| `make test-models` | Tests `models` (embedder y reranker reales) dentro del contenedor. | `make ml-build` |
-| `docker compose run --rm ml uv run pytest backend/tests/retrieval/test_smoke_real.py -m "models and corpus" -o addopts="-q --strict-markers -s"` | Humo real sobre el corpus: 8 consultas, 3 modos, criterio ≥ 7/8. | Contenedor y `chunks.jsonl`; el índice no hace falta |
+| `make test-models` | Tests `models` sin corpus (embedder y reranker reales) dentro del contenedor. | `make ml-build` |
+| `make test-smoke` | Humo real sobre el corpus: 8 consultas, 3 modos, criterio ≥ 7/8. | Contenedor y `chunks.jsonl`; el índice no hace falta |
 | `uv run pytest backend/tests/retrieval/test_qdrant_server.py -m qdrant -o addopts="-q --strict-markers"` | Test contra Qdrant real (valida `Rrf(k)` en el servidor). | `make qdrant-up` |
 
 ### Benchmark de latencias

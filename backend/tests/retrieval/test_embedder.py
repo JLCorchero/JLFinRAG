@@ -128,3 +128,36 @@ def test_bge_m3_embedder_denso_y_disperso() -> None:
     assert emb.sparse_indices
     assert len(emb.sparse_indices) == len(emb.sparse_values)
     assert all(v > 0 for v in emb.sparse_values)
+
+
+def test_bge_m3_precision_cpu_siempre_fp32() -> None:
+    """P2-2: en CPU, ``precision`` reporta ``fp32`` aunque ``use_fp16=True``."""
+    from finrag.retrieval.embedder import BgeM3Embedder
+
+    embedder = BgeM3Embedder(device="cpu", use_fp16=True)
+    assert embedder.precision == "fp32"
+
+
+def test_bge_m3_to_embedded_texts_valida_dim_y_finitud() -> None:
+    """P2-2: ``_to_embedded_texts`` rechaza dimensiones incorrectas y ``NaN``."""
+    from finrag.retrieval.embedder import BgeM3Embedder
+
+    embedder = BgeM3Embedder(device="cpu", use_fp16=False)
+    embedder.dim = 2
+
+    validos = embedder._to_embedded_texts(
+        {"dense_vecs": [[0.6, 0.8]], "lexical_weights": [{"10": 0.5, "2": 0.0}]}
+    )
+    assert validos[0].dense == (0.6, 0.8)
+    assert validos[0].sparse_indices == (10,)
+
+    with pytest.raises(ValueError, match="dimensión densa"):
+        embedder._to_embedded_texts({"dense_vecs": [[1.0, 2.0, 3.0]], "lexical_weights": [{}]})
+
+    with pytest.raises(ValueError, match="no finitos"):
+        embedder._to_embedded_texts({"dense_vecs": [[float("nan"), 0.0]], "lexical_weights": [{}]})
+
+    with pytest.raises(ValueError, match="peso disperso no finito"):
+        embedder._to_embedded_texts(
+            {"dense_vecs": [[1.0, 0.0]], "lexical_weights": [{"1": float("inf")}]}
+        )

@@ -1,4 +1,4 @@
-.PHONY: install lint test check ingest ingest-download ingest-parse qdrant-up qdrant-down ml-build index test-models
+.PHONY: install lint test check ingest ingest-download ingest-parse qdrant-up qdrant-down ml-build index index-cloud test-models test-smoke
 
 install:
 	uv sync --all-groups
@@ -35,5 +35,11 @@ ml-build:
 index:
 	docker compose run --rm ml uv run python -m finrag.retrieval index
 
+index-cloud:
+	docker compose run --rm --no-deps ml uv run python -m finrag.retrieval index
+
 test-models:
-	docker compose run --rm ml uv run pytest -m "models" -o addopts="-q --strict-markers"
+	docker compose run --rm ml uv run pytest -m "models and not corpus" -o addopts="-q --strict-markers"
+
+test-smoke:
+	docker compose run --rm ml uv run pytest backend/tests/retrieval/test_smoke_real.py -m "models and corpus" -o addopts="-q --strict-markers -s"

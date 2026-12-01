@@ -128,6 +128,13 @@ def test_settings_cadenas_vacias_como_none(
     assert getattr(settings, atributo) is None
 
 
+def test_settings_qdrant_url_vacia_usa_defecto(monkeypatch: pytest.MonkeyPatch) -> None:
+    """P1-8: ``QDRANT_URL=""`` cae al valor por defecto ``http://localhost:6333``."""
+    monkeypatch.setenv("QDRANT_URL", "")
+    settings = RetrievalSettings(_env_file=None)
+    assert settings.qdrant_url == "http://localhost:6333"
+
+
 def test_settings_rerank_tau_fuera_de_rango(monkeypatch: pytest.MonkeyPatch) -> None:
     """``RERANK_TAU`` fuera de ``[0, 1]`` produce error."""
     monkeypatch.setenv("RERANK_TAU", "1.5")

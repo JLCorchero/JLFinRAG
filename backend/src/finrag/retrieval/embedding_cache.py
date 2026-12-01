@@ -6,6 +6,7 @@ import contextlib
 import hashlib
 import os
 import tempfile
+import zipfile
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -77,24 +78,63 @@ def save_embeddings(
 
 
 def load_embeddings(path: Path, expected_chunk_ids: Sequence[str]) -> list[EmbeddedText]:
-    """Carga los embeddings y valida que los ``chunk_ids`` coincidan en orden.
+    """Carga los embeddings y valida integridad, formas, finitud y ``chunk_ids``.
 
-    Lanza ``ValueError`` si los ids guardados no coinciden 1 a 1 y en orden con
-    ``expected_chunk_ids``.
+    Lanza ``ValueError`` si el fichero está corrupto, contiene arrays ``object``,
+    faltan claves, las dimensiones/offsets son inválidos o los ids no coinciden
+    1 a 1 y en orden con ``expected_chunk_ids``.
     """
-    with np.load(path, allow_pickle=False) as datos:
-        guardados = [str(c) for c in datos["chunk_ids"]]
-        esperados = list(expected_chunk_ids)
-        if guardados != esperados:
-            raise ValueError(
-                "los chunk_ids guardados no coinciden con los esperados "
-                f"(guardados={len(guardados)}, esperados={len(esperados)})"
-            )
+    try:
+        with np.load(path, allow_pickle=False) as datos:
+            guardados = [str(c) for c in datos["chunk_ids"]]
+            esperados = list(expected_chunk_ids)
+            if guardados != esperados:
+                raise ValueError(
+                    "los chunk_ids guardados no coinciden con los esperados "
+                    f"(guardados={len(guardados)}, esperados={len(esperados)})"
+                )
 
-        dense = datos["dense"]
-        offsets = [int(o) for o in datos["offsets"]]
-        indices = [int(i) for i in datos["indices"]]
-        values = [float(v) for v in datos["values"]]
+            n = len(esperados)
+            dense = datos["dense"]
+            if dense.ndim != 2 or dense.shape[0] != n:
+                raise ValueError(
+                    f"forma inválida para 'dense': {dense.shape}, se esperaba ({n}, dim)"
+                )
+            if not np.all(np.isfinite(dense)):
+                raise ValueError("'dense' contiene valores no finitos (NaN o Inf)")
+
+            offsets_arr = datos["offsets"]
+            indices_arr = datos["indices"]
+            values_arr = datos["values"]
+            if offsets_arr.ndim != 1 or len(offsets_arr) != n + 1:
+                raise ValueError(
+                    f"longitud inválida para 'offsets': {len(offsets_arr)}, se esperaba {n + 1}"
+                )
+            if indices_arr.ndim != 1 or values_arr.ndim != 1 or len(indices_arr) != len(values_arr):
+                raise ValueError("'indices' y 'values' deben ser 1D y tener la misma longitud")
+            if not np.all(np.isfinite(values_arr)):
+                raise ValueError("'values' contiene valores no finitos (NaN o Inf)")
+            if np.any(values_arr <= 0):
+                raise ValueError(
+                    "'values' debe contener solo valores estrictamente positivos (> 0)"
+                )
+
+            offsets = [int(o) for o in offsets_arr]
+            if offsets[0] != 0 or offsets[-1] != len(indices_arr):
+                raise ValueError(
+                    f"límites inválidos en 'offsets': inicio={offsets[0]}, fin={offsets[-1]}, "
+                    f"len(indices)={len(indices_arr)}"
+                )
+            for i in range(n):
+                if offsets[i] > offsets[i + 1]:
+                    raise ValueError(f"'offsets' no es monótono no decreciente en índice {i}")
+
+            indices = [int(i) for i in indices_arr]
+            values = [float(v) for v in values_arr]
+    except FileNotFoundError:
+        raise
+    except (KeyError, OSError, EOFError, zipfile.BadZipFile, ValueError) as exc:
+        raise ValueError(f"caché de embeddings inválida ({path}): {exc}") from exc
 
     embeddings: list[EmbeddedText] = []
     for i, fila in enumerate(dense):

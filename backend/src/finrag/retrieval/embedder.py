@@ -7,6 +7,7 @@ forma perezosa, únicamente dentro de los métodos que cargan el modelo, para qu
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol
@@ -79,6 +80,8 @@ class BgeM3Embedder(Embedder):
     @property
     def precision(self) -> Literal["fp32", "fp16"]:
         """Precisión declarada (influye en la clave de caché del corpus)."""
+        if resolve_device(self.device) == "cpu":
+            return "fp32"
         return "fp16" if self.use_fp16 else "fp32"
 
     def _load(self):
@@ -125,17 +128,26 @@ class BgeM3Embedder(Embedder):
         )
         return self._to_embedded_texts(salida)[0]
 
-    @staticmethod
-    def _to_embedded_texts(salida: dict) -> list[EmbeddedText]:
+    def _to_embedded_texts(self, salida: dict) -> list[EmbeddedText]:
         """Convierte la salida de ``BGEM3FlagModel.encode`` a ``EmbeddedText``."""
         dense_vecs = salida["dense_vecs"]
         lexical_weights = salida["lexical_weights"]
         resultados: list[EmbeddedText] = []
         for fila_densa, pesos in zip(dense_vecs, lexical_weights, strict=True):
+            dense_tuple = tuple(float(v) for v in fila_densa)
+            if len(dense_tuple) != self.dim:
+                raise ValueError(
+                    f"dimensión densa inesperada: {len(dense_tuple)}, se esperaba {self.dim}"
+                )
+            if not all(math.isfinite(v) for v in dense_tuple):
+                raise ValueError("vector denso contiene valores no finitos (NaN o Inf)")
+
             indices: list[int] = []
             valores: list[float] = []
             for clave, peso in pesos.items():
                 peso_float = float(peso)
+                if not math.isfinite(peso_float):
+                    raise ValueError("peso disperso no finito (NaN o Inf)")
                 if peso_float <= 0:
                     continue
                 indices.append(int(clave))
@@ -143,7 +155,7 @@ class BgeM3Embedder(Embedder):
             ordenados = sorted(zip(indices, valores, strict=True))
             resultados.append(
                 EmbeddedText(
-                    dense=tuple(float(v) for v in fila_densa),
+                    dense=dense_tuple,
                     sparse_indices=tuple(i for i, _ in ordenados),
                     sparse_values=tuple(v for _, v in ordenados),
                 )

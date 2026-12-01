@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from finrag.retrieval.__main__ import build_parser, percentile
+from finrag.retrieval.__main__ import _run_bench, build_parser, percentile
 
 
 def test_percentile_calculo_y_validaciones() -> None:
@@ -57,3 +57,20 @@ def test_bench_parse_args_por_defecto_y_personalizados() -> None:
     assert args_custom.rerank_max_length == 640
     assert args_custom.tau == 0.25
     assert args_custom.json is True
+
+
+def test_bench_threads_menor_que_uno_lanza_value_error() -> None:
+    """P2-1: ``--threads 0`` o negativo lanza ``ValueError``."""
+    args = build_parser().parse_args(["bench", "--threads", "0"])
+    with pytest.raises(ValueError, match="--threads debe ser >= 1"):
+        _run_bench(args)
+
+
+def test_search_norma_invalida_rechazada_por_argparse() -> None:
+    """P2-1: ``--norma`` solo acepta valores válidos de ``Norma``."""
+    parser = build_parser()
+    args = parser.parse_args(["search", "consulta", "--norma", "DORA"])
+    assert args.norma == ["DORA"]
+
+    with pytest.raises(SystemExit):
+        parser.parse_args(["search", "consulta", "--norma", "NORMA_INEXISTENTE"])

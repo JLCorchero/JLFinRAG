@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 import time
 from datetime import UTC, datetime
@@ -23,6 +24,7 @@ from finrag.retrieval.embedding_cache import (
 )
 
 _UPSERT_BATCH = 64
+logger = logging.getLogger(__name__)
 _COLLECTION_PREFIX = "finrag_chunks_"
 # Nombre de colección: finrag_chunks_{sha12}_{slug}_{subset}_{YYYYMMDDTHHMMSSffffffZ}.
 # El slug (última parte del modelo, minúsculas) admite dígitos, puntos y guiones,
@@ -77,7 +79,10 @@ def load_indexable_chunks(
 
 def collection_prefix(chunks_sha256: str, embedding_model: str, subset: str) -> str:
     """Prefijo de colección: ``finrag_chunks_{sha12}_{slug}_{subset}``."""
-    slug = embedding_model.rstrip("/").split("/")[-1].lower()
+    raw_slug = embedding_model.rstrip("/").split("/")[-1].lower()
+    slug = re.sub(r"[^a-z0-9.-]+", "-", raw_slug).strip("-")
+    if not slug:
+        raise ValueError(f"el nombre del modelo '{embedding_model}' no produce un slug válido")
     return f"{_COLLECTION_PREFIX}{chunks_sha256[:12]}_{slug}_{subset}"
 
 
@@ -137,12 +142,17 @@ def _family_of(name: str) -> tuple[str, str] | None:
 
 
 def _inactive_family_sorted(
-    client: QdrantClient, family: tuple[str, str], activa: str | None
+    client: QdrantClient,
+    family: tuple[str, str],
+    activa: str | None,
+    *,
+    before_ts: str | None = None,
 ) -> list[str]:
     """Colecciones inactivas de esa familia, de la más reciente a la más antigua.
 
     El orden se hace por el sufijo temporal (``YYYYMMDDTHHMMSSffffffZ``), que es
     lexicográficamente equivalente al orden cronológico, con independencia del sha.
+    Si ``before_ts`` se indica, solo incluye colecciones estrictamente anteriores.
     """
     candidatas: list[tuple[str, str]] = []
     for descripcion in client.get_collections().collections:
@@ -153,6 +163,8 @@ def _inactive_family_sorted(
         if parsed is None:
             continue
         if (parsed[1], parsed[2]) != family:
+            continue
+        if before_ts is not None and parsed[3] >= before_ts:
             continue
         candidatas.append((parsed[3], nombre))
     return [nombre for _, nombre in sorted(candidatas, reverse=True)]
@@ -177,6 +189,8 @@ def build_index(
     ``update_collection_aliases`` y poda las colecciones antiguas.
     """
     inicio = time.perf_counter()
+    if keep_previous < 0:
+        raise ValueError("keep_previous debe ser >= 0")
     if now is None:
         now = datetime.now(UTC)
 
@@ -219,7 +233,13 @@ def build_index(
     try:
         embeddings = load_embeddings(cache_path, chunk_ids)
         embedded_from_cache = True
-    except (FileNotFoundError, ValueError):
+    except FileNotFoundError:
+        embeddings = None
+    except ValueError as exc:
+        logger.warning("Caché de embeddings inválida (%s): %s; se recalculará", cache_path, exc)
+        embeddings = None
+
+    if embeddings is None:
         textos = [c.embedding_text for c in chunks]
         embeddings = embedder.encode_documents(textos)
         if len(embeddings) == len(chunks):
@@ -267,30 +287,62 @@ def build_index(
             raise RuntimeError(
                 "el conteo de la colección nueva no coincide con el número de chunks"
             )
+    except BaseException:
+        # Si falla carga/conteo, intenta borrar la colección sin ocultar el error original.
+        try:
+            client.delete_collection(collection)
+        except Exception as cleanup_exc:
+            logger.warning(
+                "No se pudo borrar la colección huérfana '%s' tras fallo de carga: %s",
+                collection,
+                cleanup_exc,
+            )
+        raise
 
-        # paso 6: cambio de alias en una sola llamada atómica.
-        if activa is not None:
-            operaciones: list[models.AliasOperations] = [
-                models.DeleteAliasOperation(delete_alias=models.DeleteAlias(alias_name=alias)),
-                models.CreateAliasOperation(
-                    create_alias=models.CreateAlias(collection_name=collection, alias_name=alias)
-                ),
-            ]
-        else:
-            operaciones = [
-                models.CreateAliasOperation(
-                    create_alias=models.CreateAlias(collection_name=collection, alias_name=alias)
-                )
-            ]
+    # paso 6: cambio de alias en una sola llamada atómica.
+    if activa is not None:
+        operaciones: list[models.AliasOperations] = [
+            models.DeleteAliasOperation(delete_alias=models.DeleteAlias(alias_name=alias)),
+            models.CreateAliasOperation(
+                create_alias=models.CreateAlias(collection_name=collection, alias_name=alias)
+            ),
+        ]
+    else:
+        operaciones = [
+            models.CreateAliasOperation(
+                create_alias=models.CreateAlias(collection_name=collection, alias_name=alias)
+            )
+        ]
+    try:
         client.update_collection_aliases(operaciones)
     except BaseException:
-        # Si algo falla tras crear la colección, se borra y el alias no se toca.
-        client.delete_collection(collection)
+        # Si el alias ya apunta a la colección nueva (p. ej. timeout tras conmutar), no borrarla.
+        try:
+            actual = _alias_collection(client, alias)
+        except Exception as check_exc:
+            logger.warning(
+                "No se pudo comprobar el alias '%s' tras fallo de conmutación; "
+                "se conserva '%s': %s",
+                alias,
+                collection,
+                check_exc,
+            )
+            raise
+        if actual != collection:
+            try:
+                client.delete_collection(collection)
+            except Exception as cleanup_exc:
+                logger.warning(
+                    "No se pudo borrar la colección huérfana '%s' tras fallo de alias: %s",
+                    collection,
+                    cleanup_exc,
+                )
         raise
 
     # paso 7: poda de la misma familia (slug + subset), independientemente del sha.
     familia = _family_of(collection)
-    assert familia is not None  # la colección recién creada siempre es versionada
+    if familia is None:
+        raise RuntimeError(f"la colección recién creada '{collection}' no es versionada")
     for nombre in _inactive_family_sorted(client, familia, collection)[keep_previous:]:
         client.delete_collection(nombre)
 
@@ -316,11 +368,13 @@ def rollback(client: QdrantClient, *, alias: str) -> str:
     activa = _alias_collection(client, alias)
     if activa is None:
         raise RuntimeError(f"el alias '{alias}' no apunta a ninguna colección")
-    familia = _family_of(activa)
-    if familia is None:
+    parsed = parse_collection_name(activa)
+    if parsed is None:
         raise RuntimeError(f"la colección activa '{activa}' no es versionada")
+    _, slug, subset, active_ts = parsed
+    familia = (slug, subset)
 
-    candidatas = _inactive_family_sorted(client, familia, activa)
+    candidatas = _inactive_family_sorted(client, familia, activa, before_ts=active_ts)
     if not candidatas:
         raise RuntimeError("no hay colección anterior a la que volver")
 

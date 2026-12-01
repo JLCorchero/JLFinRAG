@@ -36,6 +36,14 @@ class RetrievalSettings(BaseSettings):
     embed_batch_size: int = Field(default=8, ge=1)
     rerank_tau: float | None = Field(default=None, ge=0.0, le=1.0, allow_inf_nan=False)
 
+    @field_validator("qdrant_url", mode="before")
+    @classmethod
+    def _blank_qdrant_url_to_default(cls, value: object) -> object:
+        """Convierte una cadena vacía (o solo espacios) en ``http://localhost:6333``."""
+        if isinstance(value, str) and value.strip() == "":
+            return "http://localhost:6333"
+        return value
+
     @field_validator("qdrant_api_key", "rerank_tau", mode="before")
     @classmethod
     def _blank_to_none(cls, value: object) -> object:

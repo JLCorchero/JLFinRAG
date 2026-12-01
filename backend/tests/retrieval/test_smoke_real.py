@@ -26,8 +26,10 @@ _ALIAS = "finrag_chunks_smoke"
 @pytest.fixture(scope="module")
 def smoke_retriever() -> tuple[Retriever, BgeReranker, list[dict[str, object]]]:
     """Carga los modelos y construye el índice en memoria una sola vez."""
+    if not _CHUNKS_PATH.exists():
+        pytest.skip("chunks.jsonl no existe; ejecuta make ingest")
     embedder = BgeM3Embedder(device="cpu", use_fp16=False)
-    reranker = BgeReranker(device="cpu", use_fp16=False, max_length=512)
+    reranker = BgeReranker(device="cpu", use_fp16=False, max_length=640)
     client = QdrantClient(":memory:")
     build_index(
         client,
@@ -41,6 +43,8 @@ def smoke_retriever() -> tuple[Retriever, BgeReranker, list[dict[str, object]]]:
         top_k_candidates=20,
         top_k_final=5,
         rrf_k=60,
+        rerank_tau=None,
+        _env_file=None,
     )
     searcher = HybridSearcher(client, embedder, settings)
     retriever = Retriever(searcher, reranker, settings)

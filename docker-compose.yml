@@ -19,8 +19,8 @@ services:
       - hf_cache:/root/.cache/huggingface
       - uv_cache:/root/.cache/uv
     environment:
-      # Prevalece sobre .env: dentro del contenedor el Qdrant es el servicio `qdrant`.
-      QDRANT_URL: http://qdrant:6333
+      # Por defecto apunta al servicio local `qdrant`; si QDRANT_URL está definida en el entorno o .env (p. ej. Cloud), se respeta.
+      QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
       # El .venv del host (macOS) no se usa dentro del contenedor.
       UV_PROJECT_ENVIRONMENT: /opt/venv
     env_file:

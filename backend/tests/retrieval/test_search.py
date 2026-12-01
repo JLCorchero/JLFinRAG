@@ -102,6 +102,8 @@ def indexed_env(tmp_path: Path) -> tuple[QdrantClient, FakeEmbedder, RetrievalSe
         top_k_candidates=5,
         top_k_final=3,
         rrf_k=60,
+        rerank_tau=None,
+        _env_file=None,
     )
     return client, embedder, settings
 
