@@ -92,12 +92,11 @@
 ## 8. Comandos Rápidos de Verificación
 ```bash
 make install        # uv sync --all-groups
-make check          # ruff check + ruff format --check + pytest (sin red, pesos ni servidor)
+make check          # ruff + format + pytest sin red, pesos ni servidor (371 passed, 6 deselected)
 uv run pytest -m corpus -o addopts="-q --strict-markers"   # integridad del corpus real (12)
 uv run pytest --cov=finrag.contracts --cov-report=term-missing
 make ingest         # descarga + parseo + chunking → data/processed/chunks.jsonl (sha256 3388ebdb…)
 make ingest-parse   # solo parseo/chunking offline
-make check          # ahora 371 passed, 6 deselected (Mac, sin Docker)
 # Fase 2 (retrieval): modelos en el contenedor ml (D10)
 make qdrant-up && curl -s localhost:6333/healthz        # Qdrant v1.20.2
 make ml-build && make index                            # 1.ª vez ~43 min; luego reutiliza la caché
