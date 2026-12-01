@@ -1,0 +1,30 @@
+"""Fixtures compartidos de aislamiento de entorno para ``tests/retrieval``."""
+
+from __future__ import annotations
+
+import pytest
+
+_SETTINGS_ENV = (
+    "QDRANT_URL",
+    "QDRANT_API_KEY",
+    "QDRANT_TIMEOUT_S",
+    "QDRANT_COLLECTION_ALIAS",
+    "EMBEDDING_MODEL",
+    "RERANKER_MODEL",
+    "EMBED_DEVICE",
+    "USE_FP16",
+    "TOP_K_CANDIDATES",
+    "TOP_K_FINAL",
+    "RRF_K",
+    "RERANK_MAX_LENGTH",
+    "RERANK_BATCH_SIZE",
+    "EMBED_BATCH_SIZE",
+    "RERANK_TAU",
+)
+
+
+@pytest.fixture(autouse=True)
+def _aislar_entorno_retrieval(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Elimina las variables de ``RetrievalSettings`` para no depender del entorno."""
+    for var in _SETTINGS_ENV:
+        monkeypatch.delenv(var, raising=False)

@@ -1,0 +1,28 @@
+# Consultas de humo de la Fase 2 (docs/phases/FASE_2_PLAN_TICKETS.md, T2.8).
+# Artículos secundarios, una consulta por norma, parafraseadas (sin copiar la rúbrica).
+# NO es una métrica: solo comprueba que el retrieval real encuentra el artículo esperado en el top-5.
+# Anti-leakage: estos article_id y textos no pueden aparecer en el dataset dorado de la Fase 4.
+- id: smoke-1
+  query: "¿Tienen que formar a su personal en IA las empresas que usan sistemas de inteligencia artificial?"
+  expected_article_ids: ["AI_ACT:art-4"]
+- id: smoke-2
+  query: "¿Qué exige DORA sobre copias de seguridad y restauración de los sistemas?"
+  expected_article_ids: ["DORA:art-12"]
+- id: smoke-3
+  query: "¿Qué requisitos hay sobre cifrado y gestión de claves criptográficas en las TIC?"
+  expected_article_ids: ["DORA_RTS_ICT_RISK:art-6", "DORA_RTS_ICT_RISK:art-7"]
+- id: smoke-4
+  query: "¿Qué umbrales determinan que un incidente TIC se clasifique como grave?"
+  expected_article_ids: ["DORA_RTS_INCIDENTS:art-9", "DORA_RTS_INCIDENTS:art-8"]
+- id: smoke-5
+  query: "¿Qué análisis de riesgos hay que hacer antes de contratar un proveedor TIC para funciones esenciales?"
+  expected_article_ids: ["DORA_RTS_ICT_CONTRACTS:art-5"]
+- id: smoke-6
+  query: "¿Cómo deben custodiar los proveedores de criptoactivos los fondos y criptoactivos de sus clientes?"
+  expected_article_ids: ["MICA:art-70"]
+- id: smoke-7
+  query: "¿Qué información sobre prevención del blanqueo de capitales debe aportar quien pide autorización como proveedor de criptoactivos?"
+  expected_article_ids: ["MICA_RTS_CASP_AUTH:art-6"]
+- id: smoke-8
+  query: "¿Qué deben publicar los bancos sobre los tipos de interés y comisiones que aplican?"
+  expected_article_ids: ["BDE_CIRCULAR_5_2012:norma-3"]

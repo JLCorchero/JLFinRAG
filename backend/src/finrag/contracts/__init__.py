@@ -35,6 +35,7 @@ from finrag.contracts.retrieval import (
     RetrievalTrace,
     RetrievedChunk,
     StageLatencies,
+    normalize_articulo,
 )
 
 __all__ = [
@@ -70,6 +71,7 @@ __all__ = [
     "StageLatencies",
     "UnitType",
     "VerificationResult",
+    "normalize_articulo",
     "normalize_claim",
     "render_answer",
     "strict_json_schema",
