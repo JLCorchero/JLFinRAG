@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
 from finrag.retrieval.reranker import BgeReranker
@@ -44,21 +45,27 @@ def test_bge_reranker_lista_vacia_sin_cargar_modelo(monkeypatch: pytest.MonkeyPa
     assert reranker.score("consulta", []) == []
 
 
-def test_bge_reranker_un_pasaje_normaliza_escalar(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("scalar", [0.73, np.float32(0.7)])
+def test_bge_reranker_un_pasaje_normaliza_escalar(
+    monkeypatch: pytest.MonkeyPatch,
+    scalar: float | np.float32,
+) -> None:
     """Un único pasaje con un ``FlagReranker`` simulado que devuelve escalar → lista de 1."""
     reranker = BgeReranker()
     recibido: dict[str, object] = {}
 
     class _StubFlagReranker:
-        def compute_score(self, pairs: list[list[str]], *, normalize: bool = False) -> float:
+        def compute_score(
+            self, pairs: list[list[str]], *, normalize: bool = False
+        ) -> float | np.float32:
             recibido["pairs"] = pairs
             recibido["normalize"] = normalize
-            return 0.73
+            return scalar
 
     monkeypatch.setattr(reranker, "_load", lambda: _StubFlagReranker())
 
     scores = reranker.score("consulta", ["pasaje único"])
-    assert scores == [0.73]
+    assert scores == [float(scalar)]
     assert recibido["pairs"] == [["consulta", "pasaje único"]]
     assert recibido["normalize"] is True
 

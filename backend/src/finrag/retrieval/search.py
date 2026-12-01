@@ -50,6 +50,11 @@ class HybridSearcher:
         self._embedder = embedder
         self._settings = settings
 
+    @property
+    def embedding_model(self) -> str:
+        """Nombre del modelo de embeddings usado en la etapa 1."""
+        return self._embedder.model_name
+
     def search(
         self,
         query: str,

@@ -8,6 +8,7 @@ se importan de forma perezosa dentro de los métodos correspondientes para que
 from __future__ import annotations
 
 import math
+import numbers
 from collections.abc import Sequence
 from typing import Protocol
 
@@ -74,7 +75,8 @@ class BgeReranker(Reranker):
         pairs = [[query, passage] for passage in passages]
         raw = self._load().compute_score(pairs, normalize=True)
 
-        scores = [float(raw)] if isinstance(raw, (int, float)) else [float(v) for v in raw]
+        es_escalar = isinstance(raw, numbers.Real) or getattr(raw, "ndim", None) == 0
+        scores = [float(raw)] if es_escalar else [float(v) for v in raw]
 
         if len(scores) != len(passages):
             raise RuntimeError(
