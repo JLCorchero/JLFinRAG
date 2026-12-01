@@ -1,11 +1,15 @@
-"""CLI de la capa de recuperación: ``python -m finrag.retrieval index|rollback|search``."""
+"""CLI de la capa de recuperación: ``python -m finrag.retrieval index|rollback|search|bench``."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import resource
+import sys
+from collections.abc import Sequence
 from pathlib import Path
 
+import yaml
 from qdrant_client import QdrantClient
 
 from finrag.contracts.legal import Norma
@@ -19,6 +23,7 @@ from finrag.retrieval.search import HybridSearcher
 
 _DEFAULT_CHUNKS = Path("data/processed/chunks.jsonl")
 _DEFAULT_CACHE_DIR = Path("data/processed/embeddings")
+_DEFAULT_SMOKE_QUERIES = Path("backend/tests/retrieval/smoke_queries.yaml")
 
 
 def _client(settings: RetrievalSettings) -> QdrantClient:
@@ -27,6 +32,28 @@ def _client(settings: RetrievalSettings) -> QdrantClient:
         api_key=settings.qdrant_api_key,
         timeout=settings.qdrant_timeout_s,
     )
+
+
+def percentile(values: Sequence[float], q: float) -> float:
+    """Calcula el percentil ``q`` (en ``[0, 100]``) mediante interpolación lineal."""
+    if not values:
+        raise ValueError("La secuencia de valores no puede estar vacía")
+    if not (0.0 <= q <= 100.0):
+        raise ValueError(f"El percentil debe estar en [0, 100], recibido: {q}")
+    ordered = sorted(values)
+    pos = (q / 100.0) * (len(ordered) - 1)
+    lo = int(pos)
+    hi = min(lo + 1, len(ordered) - 1)
+    frac = pos - lo
+    return ordered[lo] + frac * (ordered[hi] - ordered[lo])
+
+
+def peak_rss_mb() -> float:
+    """Memoria RSS pico del proceso actual en MiB (Linux KiB, macOS bytes)."""
+    raw = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    if sys.platform == "darwin":
+        return raw / (1024.0 * 1024.0)
+    return raw / 1024.0
 
 
 def _run_index(args: argparse.Namespace) -> None:
@@ -123,8 +150,102 @@ def _run_search(args: argparse.Namespace) -> None:
         _print_trace_table(trace)
 
 
-def main(argv: list[str] | None = None) -> None:
-    """Punto de entrada de la CLI."""
+def _run_bench(args: argparse.Namespace) -> None:
+    if args.repeat < 1:
+        raise ValueError("--repeat debe ser >= 1")
+    if args.threads is not None:
+        import torch  # importación perezosa (D10)
+
+        torch.set_num_threads(args.threads)
+
+    settings = RetrievalSettings()
+    with args.queries.open("r", encoding="utf-8") as f:
+        smoke_queries: list[dict[str, object]] = yaml.safe_load(f)
+
+    if not smoke_queries:
+        raise ValueError(f"No hay consultas en {args.queries}")
+
+    embedder = BgeM3Embedder(
+        model_name=settings.embedding_model,
+        device=args.device,
+        use_fp16=settings.use_fp16,
+        batch_size=settings.embed_batch_size,
+    )
+    reranker = BgeReranker(
+        model_name=settings.reranker_model,
+        device=args.device,
+        use_fp16=settings.use_fp16,
+        max_length=args.rerank_max_length,
+        batch_size=settings.rerank_batch_size,
+    )
+    searcher = HybridSearcher(_client(settings), embedder, settings)
+    retriever = Retriever(searcher, reranker, settings)
+
+    # Calentamiento (no se incluye en las mediciones).
+    retriever.retrieve(
+        str(smoke_queries[0]["query"]),
+        mode=RetrievalMode.HYBRID_RERANK,
+        tau=args.tau,
+    )
+
+    embed_lat: list[float] = []
+    search_lat: list[float] = []
+    rerank_lat: list[float] = []
+    total_lat: list[float] = []
+
+    for _ in range(args.repeat):
+        for item in smoke_queries:
+            trace = retriever.retrieve(
+                str(item["query"]),
+                mode=RetrievalMode.HYBRID_RERANK,
+                tau=args.tau,
+            )
+            e_ms = trace.latencies.embed_ms
+            s_ms = trace.latencies.search_ms
+            r_ms = trace.latencies.rerank_ms or 0.0
+            embed_lat.append(e_ms)
+            search_lat.append(s_ms)
+            rerank_lat.append(r_ms)
+            total_lat.append(e_ms + s_ms + r_ms)
+
+    summary = {
+        "device": args.device,
+        "threads": args.threads,
+        "repeat": args.repeat,
+        "rerank_max_length": args.rerank_max_length,
+        "samples": len(total_lat),
+        "p50_ms": {
+            "embed": round(percentile(embed_lat, 50), 2),
+            "search": round(percentile(search_lat, 50), 2),
+            "rerank": round(percentile(rerank_lat, 50), 2),
+            "total": round(percentile(total_lat, 50), 2),
+        },
+        "p95_ms": {
+            "embed": round(percentile(embed_lat, 95), 2),
+            "search": round(percentile(search_lat, 95), 2),
+            "rerank": round(percentile(rerank_lat, 95), 2),
+            "total": round(percentile(total_lat, 95), 2),
+        },
+        "peak_rss_mb": round(peak_rss_mb(), 2),
+    }
+
+    if args.json:
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        return
+
+    print(
+        f"Bench hybrid_rerank (device={args.device}, threads={args.threads}, "
+        f"max_length={args.rerank_max_length}, n={summary['samples']})"
+    )
+    print(f"{'Etapa':<10}  {'P50 (ms)':>10}  {'P95 (ms)':>10}")
+    print("-" * 34)
+    for stage in ("embed", "search", "rerank", "total"):
+        print(f"{stage:<10}  {summary['p50_ms'][stage]:>10.2f}  {summary['p95_ms'][stage]:>10.2f}")
+    print(f"RSS pico: {summary['peak_rss_mb']:.2f} MiB")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Construye el parser de la CLI de ``finrag.retrieval``."""
     parser = argparse.ArgumentParser(prog="finrag.retrieval", description="Indexación y búsqueda.")
     sub = parser.add_subparsers(dest="comando", required=True)
 
@@ -150,7 +271,22 @@ def main(argv: list[str] | None = None) -> None:
     p_search.add_argument("--json", action="store_true")
     p_search.set_defaults(func=_run_search)
 
-    args = parser.parse_args(argv)
+    p_bench = sub.add_parser("bench", help="Mide latencias p50/p95 y RSS pico sobre humo.")
+    p_bench.add_argument("--device", default="cpu")
+    p_bench.add_argument("--threads", type=int, default=None)
+    p_bench.add_argument("--repeat", type=int, default=3)
+    p_bench.add_argument("--rerank-max-length", type=int, default=512)
+    p_bench.add_argument("--tau", type=float, default=0.0)
+    p_bench.add_argument("--queries", type=Path, default=_DEFAULT_SMOKE_QUERIES)
+    p_bench.add_argument("--json", action="store_true")
+    p_bench.set_defaults(func=_run_bench)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Punto de entrada de la CLI."""
+    args = build_parser().parse_args(argv)
     args.func(args)
 
 
