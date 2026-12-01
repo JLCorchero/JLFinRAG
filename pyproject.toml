@@ -8,10 +8,25 @@ dependencies = [
     "httpx>=0.29.0",
     "huggingface-hub>=2.5.0",
     "lxml>=6.2.1",
+    "numpy>=2.5.5",
     "pydantic>=2.9",
+    "pydantic-settings>=2.16.3",
     "pyyaml>=6",
+    "qdrant-client==1.20.0",
     "tokenizers>=0.23.3",
+    # Modelos locales: solo Linux (D10). En el Mac, make check usa dobles falsos.
+    "torch; sys_platform == 'linux'",
+    "FlagEmbedding; sys_platform == 'linux'",
 ]
+
+[[tool.uv.index]]
+# torch solo-CPU en Linux (sin paquetes nvidia-*). Explícito: solo se usa para los paquetes que lo piden en tool.uv.sources.
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
 [build-system]
 requires = ["hatchling"]
@@ -37,9 +52,11 @@ select = ["E", "F", "I", "B", "UP", "N", "SIM", "RUF"]
 
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
-addopts = '-q --strict-markers -m "not network"'
+addopts = '-q --strict-markers -m "not network and not models and not qdrant"'
 pythonpath = ["backend/src"]
 markers = [
     "corpus: tests que requieren data/processed/chunks.jsonl",
     "network: tests que requieren acceso a red (p. ej. descarga de tokenizer)",
+    "models: tests que cargan pesos de Hugging Face (bge-m3, reranker); solo en el contenedor ml",
+    "qdrant: tests que requieren un servidor Qdrant real (docker compose up qdrant)",
 ]

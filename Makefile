@@ -1,4 +1,4 @@
-.PHONY: install lint test check ingest ingest-download ingest-parse
+.PHONY: install lint test check ingest ingest-download ingest-parse qdrant-up qdrant-down ml-build index test-models
 
 install:
 	uv sync --all-groups
@@ -21,3 +21,19 @@ ingest-download:
 
 ingest-parse:
 	uv run python -m finrag.ingest parse
+
+# Fase 2: Qdrant local (Docker) y contenedor de modelos `ml` (Linux CPU, D10).
+qdrant-up:
+	docker compose up -d qdrant
+
+qdrant-down:
+	docker compose down
+
+ml-build:
+	docker compose build ml
+
+index:
+	docker compose run --rm ml uv run python -m finrag.retrieval index
+
+test-models:
+	docker compose run --rm ml uv run pytest -m "models" -o addopts="-q --strict-markers"

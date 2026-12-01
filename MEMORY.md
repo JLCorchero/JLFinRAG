@@ -12,7 +12,7 @@
 - **Fase activa:** Fase 2 **EN CURSO** · rama `fase-2-retrieval` · plan `docs/phases/FASE_2_PLAN_TICKETS.md` rev. 3 (D1–D4 validadas por el usuario; pre-auditoría Neon `BLOQUEADO` → reauditoría `APROBADO CON CONDICIONES`, condiciones integradas)
 - **Rama / Worktree principal:** `main` (Fases 0 y 1 mergeadas y subidas) · Remoto: `github.com/JLCorchero/JLFinRAG` (privado) · Run Orca: `run_c0b2d86477dc`
 - **Equipo activo:** Orquestador: `Opus 5.5` · Implementador: `DeepSeek V4 Pro` (`opencode`, plan OpenCode Go; desde la Fase 2, sustituye a Gemini 4 Hydrogen) · Repetitivas: `Haiku 5.5` (`claude`, `claude-haiku-5-5`) · Auditoría: `Gemini 4 Neon` (`antigravity`, `gemini-4-neon-high`, siempre estricta y proponiendo mejoras)
-- **Última auditoría (Gemini 4 Neon):** Fase 1 `APROBADO CON CONDICIONES` (0 P0) → condiciones integradas en T1.8 (`FASE_1_ENTREGABLE.md` §8). Worker de auditoría a reutilizar: `ctx_f8da04358ecf` (nuevo, con Context7)
+- **Última auditoría (Gemini 4 Neon):** Fase 1 `APROBADO CON CONDICIONES` (0 P0) → condiciones integradas en T1.8 (`FASE_1_ENTREGABLE.md` §8). Worker de auditoría a reutilizar: `ctx_8308fe28c74b` (con Context7)
 - **Bloqueantes (`P0`) abiertos:** Ninguno
 - **Siguiente acción exacta (para retomar):**
   1. T2.1 (infra, Haiku 5.5) despachado; al cerrarlo, T2.2 (DeepSeek V4 Pro) y después T2.3→T2.9 según el grafo del plan.

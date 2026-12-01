@@ -2,7 +2,7 @@
 
 > **Estado:** revisión 3 (2026-12-01). D1–D4 validadas por el usuario. Pre-auditoría de Gemini 4 Neon `BLOQUEADO`
 > (3 P0, 6 P1, 3 P2) → revisión 2 → reauditoría `APROBADO CON CONDICIONES` (0 P0, 4 P1, 3 P2) → condiciones integradas
-> en esta revisión 3 (ver §"Trazabilidad").
+> en esta revisión 3 (ver §"Trazabilidad"). **Rev. 3.1:** D10 (Mac Intel → modelos en Docker Linux) tras el primer intento de T2.1.
 > **Equipo:** Implementador `DeepSeek V4 Pro` (OpenCode) · Repetitivas `Haiku 5.5` (Claude Code) · Auditoría `Gemini 4 Neon` (Antigravity).
 > **Reglas comunes a todos los tickets:** leer `AGENTS.md` y `MEMORY.md`; todo en español salvo identificadores;
 > no modificar `backend/src/finrag/contracts/` salvo donde el ticket lo autoriza explícitamente; `ruff check`,
@@ -26,6 +26,7 @@ devuelva un `RetrievalTrace` válido en los tres modos del Ablation Study (`dens
 | D6 | Normalización del filtro `articulo` en el contrato `QueryFilters` | P2-3 de la auditoría de la Fase 1 | Acordada |
 | D7 | El reranker puntúa `chunk.embedding_text` (cabecera + texto literal). `rerank_max_length=512` provisional: T2.8 mide cuántos pares lo superan y el coste de subir a 640 | La cabecera da contexto a sub-chunks ambiguos. Decidir el límite con datos, no a ciegas | Orquestador |
 | D8 | Caché en disco de los embeddings del corpus (`data/processed/embeddings/{clave}.npz`, ignorada por Git) | Reconstruir en Qdrant Cloud Free sin recalcular embeddings | Orquestador |
+| D10 | **Modelos solo en Linux (Docker).** La máquina de desarrollo es un Mac Intel (x86_64, sin MPS) y torch ya no publica versiones para macOS Intel. `torch` y `FlagEmbedding` se declaran con marcador `sys_platform == 'linux'`; en el Mac, `make check` sigue nativo con los dobles falsos, e indexación, tests `models` y `bench` se ejecutan en un contenedor Linux CPU (`ml`) | Decisión del usuario (2026-12-01). Bonus: el entorno de modelos es el mismo que HF Spaces (Linux x86_64 CPU) | Validada |
 | D9 | τ **no** se calibra en la Fase 2: `hybrid_rerank` exige τ explícito (argumento o `RERANK_TAU`) | La calibración es de la Fase 4 con el split `calibration` (ADR-003); un τ provisional sería *data leakage* | Acordada |
 
 ## Estructura de archivos
@@ -64,7 +65,10 @@ T2.6 se puede hacer en paralelo con T2.3–T2.5.
 **Criterios de aceptación:**
 - `docker-compose.yml` con un único servicio `qdrant`: imagen `qdrant/qdrant:vX.Y.Z` fijada a la **última estable ≥ v1.17.0**
   (confírmalo con Context7 y las notas de versión), puertos `6333:6333` y `6334:6334`, volumen `./qdrant_storage:/qdrant/storage`.
-- Dependencias con `uv add`: `qdrant-client` (versión compatible con esa imagen), `FlagEmbedding`, `numpy`, `pydantic-settings`.
+- Dependencias: `qdrant-client==1.20.0` (imagen `qdrant/qdrant:v1.20.2`, ya verificadas en el primer intento), `numpy`,
+  `pydantic-settings`, y **solo en Linux** (D10): `"torch; sys_platform == 'linux'"` como dependencia **directa** (sin ello
+  `[tool.uv.sources]` no se aplica y el lock arrastra 43 paquetes `nvidia-*`) y `"FlagEmbedding; sys_platform == 'linux'"`.
+  En el Mac, `uv sync --all-groups` no instala ni torch ni FlagEmbedding.
 - **`torch` solo-CPU en Linux:** en `pyproject.toml`, índice `pytorch-cpu` (`https://download.pytorch.org/whl/cpu`,
   `explicit = true`) y `[tool.uv.sources] torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]`; en macOS,
   PyPI. Comprueba con `uv lock` que en Linux no aparecen paquetes `nvidia-*`. Si alguna dependencia transitiva
@@ -73,14 +77,23 @@ T2.6 se puede hacer en paralelo con T2.3–T2.5.
   **no fuerces versiones ni cambies de librería**: deja el repo como estaba e informa del error exacto de resolución.
 - Marcadores nuevos: `models` (cargan pesos de Hugging Face) y `qdrant` (servidor Qdrant real). `addopts` pasa a
   `-m "not network and not models and not qdrant"`.
-- `Makefile`: `qdrant-up`, `qdrant-down`, `index` (`uv run python -m finrag.retrieval index`).
+- **Contenedor de modelos `ml`** (D10): `docker/ml.Dockerfile` (base `python:3.12-slim`, `uv` copiado desde la imagen oficial
+  `ghcr.io/astral-sh/uv`, `uv sync --frozen --all-groups` con la caché de uv en un volumen) y servicio `ml` en `docker-compose.yml`
+  que monta el repo en `/app`, un volumen `hf_cache` en `/root/.cache/huggingface`, `QDRANT_URL=http://qdrant:6333`, `env_file: .env`
+  (opcional, `required: false`) y `depends_on: qdrant`. Sin GPU.
+- `Makefile`: `qdrant-up`, `qdrant-down`, `ml-build` (`docker compose build ml`), `index`
+  (`docker compose run --rm ml uv run python -m finrag.retrieval index`) y `test-models`
+  (`docker compose run --rm ml uv run pytest -m "models" -o addopts="-q --strict-markers"`). Añádelos a `.PHONY`.
 - `.env.example`: `QDRANT_COLLECTION_ALIAS=finrag_chunks`, `QDRANT_TIMEOUT_S=60`, `RRF_K=60`, `EMBED_DEVICE=auto`,
   `USE_FP16=false` (con comentario en español). `.gitignore` ya cubre `data/processed/*`: comprueba que incluye `embeddings/`.
 - **Humo de RRF en modo local** (`backend/tests/retrieval/test_qdrant_local_rrf.py`, sin marcadores): en `QdrantClient(":memory:")`
   con 6 puntos y dos ramas cuyos órdenes difieren, `RrfQuery(rrf=Rrf(k=60))` y `Rrf(k=2)` producen órdenes distintos y el de
   `k=60` coincide con `qdrant_client.hybrid.fusion.reciprocal_rank_fusion(..., ranking_constant_k=60)`. Si el modo local
   ignora `k`, el test lo debe evidenciar (no lo marques `skip`): informa al Orquestador.
-**Tests obligatorios:** el humo anterior + `make check` en verde. Verificación manual: `make qdrant-up` y `curl -s localhost:6333/healthz`.
+**Tests obligatorios:** el humo anterior + `make check` en verde en el Mac. Verificación manual: `make qdrant-up`,
+  `curl -s localhost:6333/healthz`, `make ml-build` y `docker compose run --rm ml uv run python -c "import torch, FlagEmbedding; print(torch.__version__)"`
+  (debe mostrar una versión `+cpu`).
+- Nota de API (verificada en el primer intento): en `query_points` el argumento es `search_params=`; en `Prefetch` y `QueryRequest`, `params=`.
 
 ### T2.2 — Configuración, normalización de `articulo` y filtros Qdrant · `DeepSeek V4 Pro`
 **Alcance:** `retrieval/config.py`, `retrieval/filters.py` y **cambio autorizado** en `contracts/retrieval.py`.
@@ -122,6 +135,8 @@ si no, `ValueError` en español. Los ordinales en letra ("Norma quinta") no se a
   `encode_documents(texts: Sequence[str]) -> list[EmbeddedText]`, `encode_query(text: str) -> EmbeddedText`.
 - `resolve_device(setting: str) -> str`: `"auto"` → `"cuda"` si `torch.cuda.is_available()`, si no `"mps"` si
   `torch.backends.mps.is_available()`, si no `"cpu"`; cualquier otro valor se devuelve tal cual.
+- **Importaciones perezosas** (D10): `torch` y `FlagEmbedding` se importan solo dentro de los métodos que cargan el modelo, nunca a
+  nivel de módulo, para que `finrag.retrieval` se importe y se teste en el Mac sin ellos.
 - `BgeM3Embedder(model_name, device="auto", use_fp16=False, batch_size=8)`: carga perezosa de
   `BGEM3FlagModel(model_name, use_fp16=use_fp16, devices=[resolve_device(device)])` (**`devices`, en plural**);
   `doc_max_length=1024` para documentos y `512` para consultas; `return_dense=True, return_sparse=True, return_colbert_vecs=False`.
@@ -271,9 +286,9 @@ reranker → `ValueError` **sin llamar al embedder** (espía); consulta `"   "` 
 - Test `qdrant` (servidor Docker real, `make qdrant-up`): `build_index` + `search` en `hybrid` con `FakeEmbedder`; el orden coincide
   con `reciprocal_rank_fusion(..., ranking_constant_k=60)` (congruencia de `Rrf(k=60)` en servidor), la consulta `"???"` en
   `hybrid` devuelve hits densos y el cambio de alias funciona sin alias previo.
-- `bench`: `bench [--device cpu|mps] [--threads N] [--repeat 3] [--rerank-max-length 512]` ejecuta las consultas de humo y
+- `bench`: `bench [--device cpu] [--threads N] [--repeat 3] [--rerank-max-length 512]` ejecuta las consultas de humo y
   muestra p50/p95 de `embed_ms`, `search_ms`, `rerank_ms` y total, y la **memoria RSS pico** del proceso. `--threads` fija
-  `torch.set_num_threads`. El Orquestador lo ejecuta con `--device mps`, `--device cpu` y **`--device cpu --threads 2`**
+  `torch.set_num_threads`. El Orquestador lo ejecuta en el contenedor `ml` con `--threads 4` y **`--threads 2`**
   (aproximación a las 2 vCPU de HF Spaces), con 512 y 640, y anota todo en el entregable. Si el retrieval con 2 hilos supera
   **4 s** de P95 (deja ~4 s para LLM + verificación dentro de los 8 s), el entregable propone activar el paso (2) de ADR-001 (reranker ONNX INT8) como ticket de la Fase 3 o 4.
 **Contra la fuga de datos:** las 8 consultas usan artículos secundarios (los emblemáticos quedan para el dataset dorado) y sus
@@ -309,7 +324,7 @@ Formato: `id`, `query`, `expected_article_ids` (lista; vale cualquiera).
 2. **Truncado del reranker** (consulta + pasaje > 512) → `count_overlength` medido en T2.8 con 512 y 640; decisión con datos.
 3. **Índice a medias o reindexación forzada** → T2.4: colección siempre nueva, alias solo tras verificar el conteo, rollback.
 4. **Filtros con formatos raros** → T2.2 cubre numéricos, ordinales con símbolo y apartados; los ordinales en letra dan error claro.
-5. **Diferencias CPU/MPS** → fp32 por defecto; T2.8 compara el orden del top-5 entre dispositivos y lo anota.
+5. **Diferencias numéricas entre entornos** → fp32 por defecto y un único entorno de modelos (contenedor Linux CPU, igual que HF Spaces).
 
 ## Trazabilidad (Gemini 4 Neon, 2026-12-01)
 
@@ -347,7 +362,7 @@ Formato: `id`, `query`, `expected_article_ids` (lista; vale cualquiera).
 - `make qdrant-up && make index` construye la colección versionada y el alias desde cero; una segunda ejecución la reutiliza;
   `rollback` vuelve a la anterior.
 - `search` devuelve trazas válidas en los tres modos y el humo pasa (≥ 7/8 en `hybrid_rerank`).
-- `make check` en verde (sin red, sin pesos, sin servidor); tests `models`, `corpus` y `qdrant` en verde en local.
-- Latencias p50/p95 por etapa y RSS en MPS, CPU y CPU con 2 hilos, y medición del truncado 512/640, en `docs/phases/FASE_2_ENTREGABLE.md`.
-- Decisiones D1–D9 incorporadas a ADR-001 como revisión de la Fase 2.
+- `make check` en verde en el Mac (sin red, sin pesos, sin servidor); tests `models` y `corpus` en verde en el contenedor `ml`, y `qdrant` contra el Docker local.
+- Latencias p50/p95 por etapa y RSS en el contenedor `ml` con 4 y 2 hilos, y medición del truncado 512/640, en `docs/phases/FASE_2_ENTREGABLE.md`.
+- Decisiones D1–D10 incorporadas a ADR-001 como revisión de la Fase 2.
 - Auditoría de Gemini 4 Neon sin `P0` y con los `P1` integrados o justificados.

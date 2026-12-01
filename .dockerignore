@@ -1,0 +1,11 @@
+# Contexto de build del contenedor ml: solo hacen falta pyproject.toml, uv.lock y backend/.
+.git
+.venv
+data
+qdrant_storage
+frontend/node_modules
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.env
+.env.*
