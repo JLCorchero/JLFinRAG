@@ -5,10 +5,12 @@ description = "FinRAG: asistente RAG de cumplimiento normativo bancario (stack d
 readme = "backend/README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "google-genai>=1.0.0",
     "httpx>=0.29.0",
     "huggingface-hub>=2.5.0",
     "lxml>=6.2.1",
     "numpy>=2.5.5",
+    "openai>=1.0.0",
     "pydantic>=2.9",
     "pydantic-settings>=2.16.3",
     "pyyaml>=6",
@@ -20,6 +22,11 @@ dependencies = [
     "onnx; sys_platform == 'linux'",
     "onnxruntime; sys_platform == 'linux'",
 ]
+
+[tool.uv]
+# Mac Intel (x86_64) sin wheels x86_64/universal2 en PyPI desde cryptography 49 (como D10).
+# En Linux mantiene la última versión disponible.
+constraint-dependencies = ["cryptography<49; sys_platform == 'darwin'"]
 
 [[tool.uv.index]]
 # torch solo-CPU en Linux (sin paquetes nvidia-*). Explícito: solo se usa para los paquetes que lo piden en tool.uv.sources.

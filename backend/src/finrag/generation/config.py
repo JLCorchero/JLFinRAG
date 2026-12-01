@@ -1,0 +1,77 @@
+"""Configuración de generación LLM leída desde variables de entorno o ``.env``."""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from pathlib import Path
+
+from pydantic import AliasChoices, Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class SchemaMode(StrEnum):
+    """Modo de Structured Outputs por proveedor (D2)."""
+
+    JSON_SCHEMA_STRICT = "json_schema_strict"
+    JSON_SCHEMA_STRIPPED = "json_schema_stripped"
+    JSON_OBJECT = "json_object"
+
+
+class GenerationSettings(BaseSettings):
+    """Ajustes de proveedores LLM, modelos, timeouts y caché en disco.
+
+    Las claves se almacenan como ``SecretStr`` y las cadenas vacías en claves o
+    ``LLM_CACHE_DIR`` se normalizan a ``None`` para que ``.env`` pueda dejarlas
+    en blanco.
+    """
+
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    gemini_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+    )
+    groq_api_key: SecretStr | None = None
+    openrouter_api_key: SecretStr | None = None
+
+    llm_primary: str = "gemini-3.8-flash"
+    groq_model: str = "openai/gpt-oss-20b"
+    openrouter_model: str = "openrouter/free"
+
+    provider_order: list[str] = Field(default_factory=lambda: ["gemini", "groq", "openrouter"])
+
+    gemini_schema_mode: SchemaMode = SchemaMode.JSON_SCHEMA_STRIPPED
+    groq_schema_mode: SchemaMode = SchemaMode.JSON_SCHEMA_STRICT
+    openrouter_schema_mode: SchemaMode = SchemaMode.JSON_OBJECT
+
+    llm_timeout_s: float = Field(default=20.0, gt=0, allow_inf_nan=False)
+    llm_max_output_tokens: int = Field(default=1024, ge=1)
+    llm_cache_dir: Path | None = None
+
+    openrouter_http_referer: str = "https://github.com/finrag"
+    openrouter_app_title: str = "FinRAG"
+
+    @field_validator("gemini_api_key", "groq_api_key", "openrouter_api_key", mode="before")
+    @classmethod
+    def _blank_secret_to_none(cls, value: object) -> object:
+        """Convierte cadenas vacías o de solo espacios en ``None``."""
+        if isinstance(value, str) and value.strip() == "":
+            return None
+        return value
+
+    @field_validator("llm_cache_dir", mode="before")
+    @classmethod
+    def _blank_path_to_none(cls, value: object) -> object:
+        """Convierte una ruta vacía en ``None`` (caché desactivada por defecto)."""
+        if isinstance(value, str) and value.strip() == "":
+            return None
+        return value
+
+    @field_validator("provider_order", mode="before")
+    @classmethod
+    def _parse_provider_order(cls, value: object) -> object:
+        """Permite configurar ``PROVIDER_ORDER`` como lista o cadena separada por comas."""
+        if isinstance(value, str):
+            items = [item.strip().lower() for item in value.split(",") if item.strip()]
+            return items or ["gemini", "groq", "openrouter"]
+        return value

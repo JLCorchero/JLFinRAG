@@ -26,8 +26,11 @@ from finrag.contracts.generation import (
     Citation,
     Claim,
     FinRAGResponse,
+    GenerationTrace,
     LLMClaim,
     LLMStructuredAnswer,
+    ProviderAttempt,
+    ProviderOutcome,
     VerificationResult,
     render_answer,
 )
@@ -234,6 +237,20 @@ def make_response(**overrides: Any) -> FinRAGResponse:
             "abstention_reason": None,
             "retrieval_trace": trace,
             "verification": VerificationResult(passed=True),
+            "generation": GenerationTrace(
+                llm_ms=145.0,
+                verify_ms=2.1,
+                attempts=[
+                    ProviderAttempt(
+                        provider="gemini",
+                        model="gemini-3.8-flash",
+                        outcome=ProviderOutcome.OK,
+                        latency_ms=145.0,
+                        http_status=200,
+                    )
+                ],
+                prompt_version="v1",
+            ),
             "llm_provider": "google_ai_studio",
             "llm_model": "gemini-3.8-flash",
             "latency_ms": 215.4,
@@ -254,6 +271,43 @@ def make_response(**overrides: Any) -> FinRAGResponse:
             else None
         )
         is_layer1 = reason is AbstentionReason.LOW_RETRIEVAL_SCORE
+        if is_layer1:
+            generation = None
+        elif reason is AbstentionReason.CITATION_VERIFICATION_FAILED:
+            generation = GenerationTrace(
+                llm_ms=120.0,
+                verify_ms=1.5,
+                attempts=[
+                    ProviderAttempt(
+                        provider="gemini",
+                        model="gemini-3.8-flash",
+                        outcome=ProviderOutcome.OK,
+                        latency_ms=120.0,
+                        http_status=200,
+                    )
+                ],
+                prompt_version="v1",
+            )
+        else:
+            outcome = (
+                ProviderOutcome.RETRYABLE_ERROR
+                if reason is AbstentionReason.PROVIDER_ERROR
+                else ProviderOutcome.OK
+            )
+            generation = GenerationTrace(
+                llm_ms=110.0,
+                verify_ms=None,
+                attempts=[
+                    ProviderAttempt(
+                        provider="gemini",
+                        model="gemini-3.8-flash",
+                        outcome=outcome,
+                        latency_ms=110.0,
+                        http_status=429 if reason is AbstentionReason.PROVIDER_ERROR else 200,
+                    )
+                ],
+                prompt_version="v1",
+            )
         defaults = {
             "request_id": "req-002",
             "query": trace.query,
@@ -264,6 +318,7 @@ def make_response(**overrides: Any) -> FinRAGResponse:
             "abstention_reason": reason,
             "retrieval_trace": trace,
             "verification": verification,
+            "generation": generation,
             "llm_provider": None if is_layer1 else "google_ai_studio",
             "llm_model": None if is_layer1 else "gemini-3.8-flash",
             "latency_ms": 65.0,
