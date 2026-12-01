@@ -39,7 +39,13 @@ class Reranker(Protocol):
 
     model_name: str
 
+    def load(self) -> None:
+        """Carga pesos, tokenizer o sesión de forma explícita (opcional)."""
+        return None
+
     def score(self, query: str, passages: Sequence[str]) -> list[float]: ...
+
+    def score_logits(self, query: str, passages: Sequence[str]) -> list[float]: ...
 
 
 def _sanitize_slug(model_name: str) -> str:
@@ -71,6 +77,16 @@ def _validate_scores(scores: list[float], expected_len: int) -> list[float]:
         if not math.isfinite(value) or not (0.0 <= value <= 1.0):
             raise RuntimeError(f"Puntuación de reranker inválida (fuera de [0, 1]): {value}")
     return scores
+
+
+def _validate_logits(logits: list[float], expected_len: int) -> list[float]:
+    """Valida longitud y finitud de los logits crudos del reranker."""
+    if len(logits) != expected_len:
+        raise RuntimeError(f"El reranker devolvió {len(logits)} logits para {expected_len} pasajes")
+    for value in logits:
+        if not math.isfinite(value):
+            raise RuntimeError(f"Logit de reranker no finito: {value}")
+    return logits
 
 
 def _resolve_effective_max_length(
@@ -139,8 +155,33 @@ def _compute_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _is_hf_offline() -> bool:
+    """Indica si Hugging Face Hub está en modo offline (``HF_HUB_OFFLINE=1``)."""
+    env_flag = os.environ.get("HF_HUB_OFFLINE", "").strip().lower()
+    if env_flag in {"1", "true", "yes", "on"}:
+        return True
+    try:
+        from huggingface_hub.utils import is_offline_mode  # importación perezosa (D10)
+
+        return bool(is_offline_mode())
+    except ImportError:
+        return False
+
+
+def _hf_load_kwargs(revision: str | None) -> dict[str, Any]:
+    """Construye argumentos comunes de ``from_pretrained`` para revisión y modo offline."""
+    kwargs: dict[str, Any] = {}
+    if revision is not None:
+        kwargs["revision"] = revision
+    if _is_hf_offline():
+        kwargs["local_files_only"] = True
+    return kwargs
+
+
 def _resolve_hf_revision(model_name: str) -> str | None:
     """Obtiene el SHA del snapshot en Hugging Face Hub o ``None`` si no es accesible."""
+    if _is_hf_offline():
+        return None
     try:
         from huggingface_hub import HfApi  # importación perezosa (D10)
 
@@ -204,14 +245,20 @@ class BgeReranker(Reranker):
         use_fp16: bool = False,
         max_length: int = 640,
         batch_size: int = 8,
+        revision: str | None = None,
     ) -> None:
         self.model_name = model_name
         self.device = device
         self.use_fp16 = use_fp16
         self.max_length = max_length
         self.batch_size = batch_size
+        self.revision = revision
         self._model = None
         self._tokenizer = None
+
+    def load(self) -> None:
+        """Carga ``FlagReranker`` de forma explícita."""
+        self._load()
 
     def _load(self):
         """Carga ``FlagReranker`` (importación perezosa de FlagEmbedding, D10)."""
@@ -232,8 +279,22 @@ class BgeReranker(Reranker):
         if self._tokenizer is None:
             from transformers import AutoTokenizer  # importación perezosa (D10)
 
-            self._tokenizer = AutoTokenizer.from_pretrained(self.model_name)
+            self._tokenizer = AutoTokenizer.from_pretrained(
+                self.model_name, **_hf_load_kwargs(self.revision)
+            )
         return self._tokenizer
+
+    def score_logits(self, query: str, passages: Sequence[str]) -> list[float]:
+        """Devuelve los logits crudos (sin sigmoide) de cada pasaje respecto a ``query``."""
+        if not passages:
+            return []
+
+        pairs = [[query, passage] for passage in passages]
+        raw = self._load().compute_score(pairs, normalize=False)
+
+        es_escalar = isinstance(raw, numbers.Real) or getattr(raw, "ndim", None) == 0
+        logits = [float(raw)] if es_escalar else [float(v) for v in raw]
+        return _validate_logits(logits, len(passages))
 
     def score(self, query: str, passages: Sequence[str]) -> list[float]:
         """Puntúa cada pasaje respecto a ``query`` en ``[0, 1]`` (sigmoide)."""
@@ -276,6 +337,7 @@ class TransformersReranker(Reranker):
         use_fp16: bool = False,
         max_length: int = 640,
         batch_size: int = 8,
+        revision: str | None = None,
     ) -> None:
         if batch_size < 1:
             raise ValueError("batch_size debe ser >= 1")
@@ -286,18 +348,26 @@ class TransformersReranker(Reranker):
         self.use_fp16 = use_fp16
         self.max_length = max_length
         self.batch_size = batch_size
+        self.revision = revision
         self._model: Any = None
         self._tokenizer: Any = None
         self._torch: Any = None
         self._resolved_device: str | None = None
         self._config: Any = None
 
+    def load(self) -> None:
+        """Carga tokenizer y modelo ``transformers`` de forma explícita."""
+        self._load_tokenizer()
+        self._load()
+
     def _load_tokenizer(self) -> Any:
         """Carga únicamente ``AutoTokenizer`` de forma perezosa (D10)."""
         if self._tokenizer is None:
             from transformers import AutoTokenizer  # importación perezosa (D10)
 
-            self._tokenizer = AutoTokenizer.from_pretrained(self.model_name)
+            self._tokenizer = AutoTokenizer.from_pretrained(
+                self.model_name, **_hf_load_kwargs(self.revision)
+            )
         return self._tokenizer
 
     def _load(self) -> tuple[Any, Any, str]:
@@ -307,7 +377,9 @@ class TransformersReranker(Reranker):
             from transformers import AutoModelForSequenceClassification  # importación perezosa
 
             resolved = resolve_device(self.device)
-            model = AutoModelForSequenceClassification.from_pretrained(self.model_name)
+            model = AutoModelForSequenceClassification.from_pretrained(
+                self.model_name, **_hf_load_kwargs(self.revision)
+            )
             _validate_single_logit_config(getattr(model, "config", None), self.model_name)
             if self.use_fp16 and resolved != "cpu":
                 model = model.half()
@@ -319,8 +391,8 @@ class TransformersReranker(Reranker):
             self._config = getattr(model, "config", None)
         return self._model, self._torch, self._resolved_device
 
-    def score(self, query: str, passages: Sequence[str]) -> list[float]:
-        """Puntúa cada pasaje respecto a ``query`` en ``[0, 1]`` manteniendo el orden original."""
+    def score_logits(self, query: str, passages: Sequence[str]) -> list[float]:
+        """Devuelve los logits crudos (fp32, sin sigmoide) manteniendo el orden original."""
         if not passages:
             return []
 
@@ -334,7 +406,7 @@ class TransformersReranker(Reranker):
         )
         ordered_indices = _order_passages_by_length(tokenizer, query, passages, eff_max_len)
 
-        scores = [0.0] * len(passages)
+        logits_out = [0.0] * len(passages)
         with torch_mod.inference_mode():
             for start in range(0, len(ordered_indices), self.batch_size):
                 batch_indices = ordered_indices[start : start + self.batch_size]
@@ -362,8 +434,15 @@ class TransformersReranker(Reranker):
                         f"{len(batch_indices)} pasajes"
                     )
                 for idx, logit in zip(batch_indices, logits_list, strict=True):
-                    scores[idx] = _sigmoid(logit)
+                    logits_out[idx] = logit
 
+        return _validate_logits(logits_out, len(passages))
+
+    def score(self, query: str, passages: Sequence[str]) -> list[float]:
+        """Puntúa cada pasaje respecto a ``query`` en ``[0, 1]`` manteniendo el orden original."""
+        if not passages:
+            return []
+        scores = [_sigmoid(logit) for logit in self.score_logits(query, passages)]
         return _validate_scores(scores, len(passages))
 
     def count_overlength(
@@ -413,6 +492,7 @@ class OnnxInt8Reranker(Reranker):
         batch_size: int = 8,
         intra_op_num_threads: int | None = None,
         per_channel: bool = False,
+        revision: str | None = None,
     ) -> None:
         if batch_size < 1:
             raise ValueError("batch_size debe ser >= 1")
@@ -422,6 +502,7 @@ class OnnxInt8Reranker(Reranker):
             raise ValueError("intra_op_num_threads debe ser >= 1")
         self.model_name = model_name
         self.per_channel = per_channel
+        self.revision = revision
         suffix = "-int8-pc" if per_channel else "-int8"
         base_cache = Path("data/models/onnx") / f"{_sanitize_slug(model_name)}{suffix}"
         self.cache_dir = base_cache if cache_dir is None else cache_dir
@@ -431,6 +512,12 @@ class OnnxInt8Reranker(Reranker):
         self._tokenizer: Any = None
         self._session: Any = None
         self._config: Any = None
+
+    def load(self) -> None:
+        """Carga tokenizer, configuración y sesión ONNX de forma explícita."""
+        self._load_tokenizer()
+        self._load_config()
+        self._load_session()
 
     @property
     def quantized_model_path(self) -> Path:
@@ -456,7 +543,9 @@ class OnnxInt8Reranker(Reranker):
         if self._tokenizer is None:
             from transformers import AutoTokenizer  # importación perezosa (D10)
 
-            self._tokenizer = AutoTokenizer.from_pretrained(self.model_name)
+            self._tokenizer = AutoTokenizer.from_pretrained(
+                self.model_name, **_hf_load_kwargs(self.revision)
+            )
         return self._tokenizer
 
     def _load_config(self) -> Any | None:
@@ -466,7 +555,7 @@ class OnnxInt8Reranker(Reranker):
                 from transformers import AutoConfig  # importación perezosa (D10)
             except ImportError:
                 return None
-            cfg = AutoConfig.from_pretrained(self.model_name)
+            cfg = AutoConfig.from_pretrained(self.model_name, **_hf_load_kwargs(self.revision))
             _validate_single_logit_config(cfg, self.model_name)
             self._config = cfg
         return self._config
@@ -515,8 +604,13 @@ class OnnxInt8Reranker(Reranker):
             "import sys, torch; "
             "from transformers import AutoModelForSequenceClassification, AutoTokenizer; "
             "model_name, out_path, opset = sys.argv[1], sys.argv[2], int(sys.argv[3]); "
-            "tok = AutoTokenizer.from_pretrained(model_name); "
-            "model = AutoModelForSequenceClassification.from_pretrained(model_name); "
+            "rev = sys.argv[4] or None; "
+            "offline = sys.argv[5] == '1'; "
+            "hf_kw = {}; "
+            "if rev is not None: hf_kw['revision'] = rev\n"
+            "if offline: hf_kw['local_files_only'] = True\n"
+            "tok = AutoTokenizer.from_pretrained(model_name, **hf_kw); "
+            "model = AutoModelForSequenceClassification.from_pretrained(model_name, **hf_kw); "
             "num_labels = getattr(model.config, 'num_labels', 1); "
             "assert num_labels == 1, f'num_labels={num_labels} != 1'; "
             "model.eval(); "
@@ -554,6 +648,8 @@ class OnnxInt8Reranker(Reranker):
                     self.model_name,
                     str(fp32_path),
                     str(self._OPSET),
+                    self.revision or "",
+                    "1" if _is_hf_offline() else "0",
                 ],
                 check=True,
             )
@@ -569,7 +665,12 @@ class OnnxInt8Reranker(Reranker):
                 check=True,
             )
             os.replace(tmp_quant_path, self.quantized_model_path)
-            self._write_metadata(_resolve_hf_revision(self.model_name))
+            recorded_rev = (
+                self.revision
+                if self.revision is not None
+                else _resolve_hf_revision(self.model_name)
+            )
+            self._write_metadata(recorded_rev)
         finally:
             shutil.rmtree(export_dir, ignore_errors=True)
             if tmp_quant_path.exists():
@@ -599,22 +700,40 @@ class OnnxInt8Reranker(Reranker):
                 f"esperado {expected_sha!r}, obtenido {actual_sha!r}"
             )
 
-        expected_revision = _resolve_hf_revision(self.model_name)
-        revision_mismatch = (
-            expected_revision is not None and metadata.get("model_revision") != expected_revision
-        )
         config_mismatch = (
             metadata.get("model_name") != self.model_name
             or metadata.get("opset") != self._OPSET
             or metadata.get("quant_config") != self._expected_quant_config()
-            or revision_mismatch
         )
+        if self.revision is not None:
+            revision_mismatch = metadata.get("model_revision") != self.revision
+            if config_mismatch or revision_mismatch:
+                logger.info(
+                    "Metadatos ONNX desactualizados en %s (revisión fijada %s); reexportando.",
+                    self.cache_dir,
+                    self.revision,
+                )
+                self._export_and_quantize()
+            return
+
         if config_mismatch:
             logger.info(
                 "Metadatos ONNX desactualizados en %s; reexportando artefacto.",
                 self.cache_dir,
             )
             self._export_and_quantize()
+            return
+
+        if not _is_hf_offline():
+            remote_revision = _resolve_hf_revision(self.model_name)
+            if remote_revision is not None and metadata.get("model_revision") != remote_revision:
+                logger.warning(
+                    "La revisión remota de %s (%s) difiere de la cacheada (%s); "
+                    "se mantiene el artefacto local sin reexportar.",
+                    self.model_name,
+                    remote_revision,
+                    metadata.get("model_revision"),
+                )
 
     def _load_session(self) -> Any:
         """Carga la sesión de ONNX Runtime (validando metadata/sha256 y reexportando si falta)."""
@@ -636,8 +755,8 @@ class OnnxInt8Reranker(Reranker):
             )
         return self._session
 
-    def score(self, query: str, passages: Sequence[str]) -> list[float]:
-        """Puntúa cada pasaje respecto a ``query`` en ``[0, 1]`` manteniendo el orden original."""
+    def score_logits(self, query: str, passages: Sequence[str]) -> list[float]:
+        """Devuelve los logits crudos (fp32, sin sigmoide) manteniendo el orden original."""
         if not passages:
             return []
 
@@ -653,7 +772,7 @@ class OnnxInt8Reranker(Reranker):
         expected_inputs = {inp.name for inp in session.get_inputs()}
         ordered_indices = _order_passages_by_length(tokenizer, query, passages, eff_max_len)
 
-        scores = [0.0] * len(passages)
+        logits_out = [0.0] * len(passages)
         for start in range(0, len(ordered_indices), self.batch_size):
             batch_indices = ordered_indices[start : start + self.batch_size]
             batch_passages = [passages[idx] for idx in batch_indices]
@@ -679,8 +798,15 @@ class OnnxInt8Reranker(Reranker):
                     f"{len(batch_indices)} pasajes"
                 )
             for idx, logit in zip(batch_indices, logits_flat, strict=True):
-                scores[idx] = _sigmoid(float(logit))
+                logits_out[idx] = float(logit)
 
+        return _validate_logits(logits_out, len(passages))
+
+    def score(self, query: str, passages: Sequence[str]) -> list[float]:
+        """Puntúa cada pasaje respecto a ``query`` en ``[0, 1]`` manteniendo el orden original."""
+        if not passages:
+            return []
+        scores = [_sigmoid(logit) for logit in self.score_logits(query, passages)]
         return _validate_scores(scores, len(passages))
 
     def count_overlength(
@@ -717,6 +843,7 @@ def build_reranker(
     batch_size: int | None = None,
     threads: int | None = None,
     per_channel: bool | None = None,
+    revision: str | None = None,
 ) -> Reranker:
     """Construye el reranker según ``settings.reranker_backend`` (o ``backend`` explícito)."""
     selected = settings.reranker_backend if backend is None else backend
@@ -725,6 +852,7 @@ def build_reranker(
     effective_max_length = settings.rerank_max_length if max_length is None else max_length
     effective_batch_size = settings.rerank_batch_size if batch_size is None else batch_size
     effective_per_channel = settings.onnx_per_channel if per_channel is None else per_channel
+    effective_revision = settings.reranker_revision if revision is None else revision
 
     if selected == "flag":
         return BgeReranker(
@@ -733,6 +861,7 @@ def build_reranker(
             use_fp16=settings.use_fp16,
             max_length=effective_max_length,
             batch_size=effective_batch_size,
+            revision=effective_revision,
         )
     if selected == "transformers":
         return TransformersReranker(
@@ -741,6 +870,7 @@ def build_reranker(
             use_fp16=settings.use_fp16,
             max_length=effective_max_length,
             batch_size=effective_batch_size,
+            revision=effective_revision,
         )
     if selected == "onnx-int8":
         suffix = "-int8-pc" if effective_per_channel else "-int8"
@@ -753,5 +883,6 @@ def build_reranker(
             batch_size=effective_batch_size,
             intra_op_num_threads=effective_threads,
             per_channel=effective_per_channel,
+            revision=effective_revision,
         )
     raise ValueError(f"Backend de reranker no soportado: {selected!r}")

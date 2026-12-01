@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+from types import SimpleNamespace
+
 import pytest
 
 from finrag.retrieval.__main__ import (
     _run_bench,
     _run_bench_rerank,
     build_parser,
+    compute_overlength_report,
     percentile,
     run_rerank_benchmark,
 )
@@ -146,6 +150,10 @@ def test_run_rerank_benchmark_agregacion_y_calidad() -> None:
     class _CountingFakeReranker(FakeReranker):
         def __init__(self) -> None:
             self.calls: list[int] = []
+            self.load_calls = 0
+
+        def load(self) -> None:
+            self.load_calls += 1
 
         def score(self, query: str, passages):
             self.calls.append(len(passages))
@@ -186,10 +194,13 @@ def test_run_rerank_benchmark_agregacion_y_calidad() -> None:
     res = run_rerank_benchmark(pairs_data, reranker, top_k_candidates=2, repeat=2)
 
     # 1 llamada de calentamiento + 2 consultas * 2 repeticiones = 5 llamadas, todas de 2 candidatos.
+    assert reranker.load_calls == 1
     assert reranker.calls == [2, 2, 2, 2, 2]
     assert res["samples"] == 4
     assert res["queries"] == 2
-    assert res["cold_start_ms"] >= 0.0
+    assert res["load_ms"] >= 0.0
+    assert res["first_inference_ms"] >= 0.0
+    assert res["cold_start_ms"] == pytest.approx(res["load_ms"] + res["first_inference_ms"])
     assert res["rerank_p50_ms"] >= 0.0
     assert res["rerank_p95_ms"] >= res["rerank_p50_ms"]
     assert res["peak_rss_mb"] > 0.0
@@ -254,3 +265,83 @@ def test_bench_rerank_validaciones_threads_y_repeat() -> None:
     )
     with pytest.raises(ValueError, match="--per-channel"):
         _run_bench_rerank(args_pc)
+
+
+def test_overlength_report_pares_y_corpus_con_tokenizer_falso(tmp_path: Path) -> None:
+    """``overlength-report`` cuenta pares > N y distribución de chunks con tokenizer falso."""
+    parser = build_parser()
+    args = parser.parse_args(
+        [
+            "overlength-report",
+            "--pairs",
+            "pares.json",
+            "--model",
+            "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+            "--max-length",
+            "512",
+            "--json",
+        ]
+    )
+    assert args.comando == "overlength-report"
+    assert args.max_length == 512
+    assert args.json is True
+
+    class _FakeTokenizer:
+        def __call__(self, texts_a, texts_b=None, **_kwargs):
+            if texts_b is None:
+                return {"input_ids": [[1] * len(t.split()) for t in texts_a]}
+            return {
+                "input_ids": [
+                    [1] * (len(a.split()) + len(b.split()) + 3)
+                    for a, b in zip(texts_a, texts_b, strict=True)
+                ]
+            }
+
+    pairs_data = [
+        {
+            "query": "uno dos",
+            "candidates": [
+                {"embedding_text": "tres cuatro"},  # 2 + 2 + 3 = 7 tokens (<= 10)
+                {"embedding_text": " ".join(["pal"] * 9)},  # 2 + 9 + 3 = 14 tokens (> 10)
+            ],
+        }
+    ]
+
+    # Sin chunks en disco -> corpus_chunks es None.
+    rep_no_chunks = compute_overlength_report(
+        pairs_data,
+        _FakeTokenizer(),
+        max_length=10,
+        chunks_path=tmp_path / "missing.jsonl",
+    )
+    assert rep_no_chunks["pairs"]["total"] == 2
+    assert rep_no_chunks["pairs"]["overlength"] == 1
+    assert rep_no_chunks["pairs"]["overlength_pct"] == pytest.approx(50.0)
+    assert rep_no_chunks["pairs"]["max_tokens"] == 14
+    assert rep_no_chunks["corpus_chunks"] is None
+
+    # Con chunks en disco -> informa p50/p95/max y % > 512 tokens.
+    chunks_file = tmp_path / "chunks.jsonl"
+    chunks_file.write_text(
+        "\n".join(
+            [
+                '{"embedding_text": "' + " ".join(["w"] * 100) + '"}',
+                '{"embedding_text": "' + " ".join(["w"] * 520) + '"}',
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    rep_with_chunks = compute_overlength_report(
+        pairs_data,
+        _FakeTokenizer(),
+        max_length=10,
+        chunks_path=chunks_file,
+    )
+    chunks_stats = rep_with_chunks["corpus_chunks"]
+    assert chunks_stats is not None
+    assert chunks_stats["total"] == 2
+    assert chunks_stats["over_512"] == 1
+    assert chunks_stats["over_512_pct"] == pytest.approx(50.0)
+    assert chunks_stats["max_tokens"] == 520
+    assert SimpleNamespace(**chunks_stats).p50_tokens == pytest.approx(310.0)

@@ -2,6 +2,15 @@ name: Benchmark del Reranker (CPU)
 
 on:
   workflow_dispatch:
+    inputs:
+      profile:
+        description: "Perfil de benchmark (full o minilm)"
+        required: true
+        default: "full"
+        type: choice
+        options:
+          - full
+          - minilm
   push:
     tags:
       - "bench-*"
@@ -33,6 +42,19 @@ jobs:
       - name: Instalar dependencias (Linux CPU)
         run: uv sync --frozen --all-groups
 
+      - name: Resolver perfil de benchmark
+        id: config
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            PROFILE="${{ inputs.profile }}"
+          elif [[ "${{ github.ref_name }}" == bench-minilm-* ]]; then
+            PROFILE="minilm"
+          else
+            PROFILE="full"
+          fi
+          echo "profile=$PROFILE" >> "$GITHUB_OUTPUT"
+          echo "Perfil seleccionado: $PROFILE"
+
       - name: Caché de Hugging Face
         uses: actions/cache@v4
         with:
@@ -40,40 +62,47 @@ jobs:
           key: hf-rerankers-bge-v2-m3-mmarco-minilm-v1-${{ runner.os }}
 
       - name: Preparar modelos y artefactos ONNX (sin cronometrar)
+        env:
+          BENCH_PROFILE: ${{ steps.config.outputs.profile }}
         run: |
+          mkdir -p artifacts
           uv run python - <<'EOF'
+          import os
           from transformers import AutoModelForSequenceClassification, AutoTokenizer
           from finrag.retrieval.config import RetrievalSettings
           from finrag.retrieval.reranker import build_reranker
 
-          models = [
-              "BAAI/bge-reranker-v2-m3",
-              "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
-          ]
+          profile = os.environ.get("BENCH_PROFILE", "full")
+          models = ["cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"]
+          if profile == "full":
+              models.insert(0, "BAAI/bge-reranker-v2-m3")
+
           for model_id in models:
               AutoTokenizer.from_pretrained(model_id)
               AutoModelForSequenceClassification.from_pretrained(model_id)
 
-          settings = RetrievalSettings(_env_file=None)
-          for model_id, per_channel in [
-              ("BAAI/bge-reranker-v2-m3", False),
-              ("BAAI/bge-reranker-v2-m3", True),
-              ("cross-encoder/mmarco-mMiniLMv2-L12-H384-v1", False),
-          ]:
-              rr = build_reranker(
-                  settings,
-                  backend="onnx-int8",
-                  model_name=model_id,
-                  threads=2,
-                  per_channel=per_channel,
-              )
-              try:
-                  rr._load_session()
-              except Exception as exc:  # p. ej. OOM al cuantizar per-channel
-                  print(f"::warning::No se pudo preparar {model_id} per_channel={per_channel}: {exc}")
+          if profile == "full":
+              settings = RetrievalSettings(_env_file=None)
+              for model_id, per_channel in [
+                  ("BAAI/bge-reranker-v2-m3", False),
+                  ("BAAI/bge-reranker-v2-m3", True),
+                  ("cross-encoder/mmarco-mMiniLMv2-L12-H384-v1", False),
+              ]:
+                  rr = build_reranker(
+                      settings,
+                      backend="onnx-int8",
+                      model_name=model_id,
+                      threads=2,
+                      per_channel=per_channel,
+                  )
+                  try:
+                      rr._load_session()
+                  except Exception as exc:  # p. ej. OOM al cuantizar per-channel
+                      print(f"::warning::No se pudo preparar {model_id} per_channel={per_channel}: {exc}")
           EOF
 
       - name: "bge-reranker-v2-m3 | transformers | top-20"
+        if: steps.config.outputs.profile == 'full'
         continue-on-error: true
         run: |
           mkdir -p artifacts
@@ -88,6 +117,7 @@ jobs:
             --json > artifacts/bge_transformers_k20.json
 
       - name: "bge-reranker-v2-m3 | transformers | top-10"
+        if: steps.config.outputs.profile == 'full'
         continue-on-error: true
         run: |
           uv run python -m finrag.retrieval bench-rerank \
@@ -101,6 +131,7 @@ jobs:
             --json > artifacts/bge_transformers_k10.json
 
       - name: "bge-reranker-v2-m3 | onnx-int8 | top-20"
+        if: steps.config.outputs.profile == 'full'
         continue-on-error: true
         run: |
           uv run python -m finrag.retrieval bench-rerank \
@@ -114,6 +145,7 @@ jobs:
             --json > artifacts/bge_onnx_k20.json
 
       - name: "bge-reranker-v2-m3 | onnx-int8 | top-10"
+        if: steps.config.outputs.profile == 'full'
         continue-on-error: true
         run: |
           uv run python -m finrag.retrieval bench-rerank \
@@ -127,6 +159,7 @@ jobs:
             --json > artifacts/bge_onnx_k10.json
 
       - name: "bge-reranker-v2-m3 | onnx-int8 | top-20 | batch-size 2"
+        if: steps.config.outputs.profile == 'full'
         continue-on-error: true
         run: |
           uv run python -m finrag.retrieval bench-rerank \
@@ -141,6 +174,7 @@ jobs:
             --json > artifacts/bge_onnx_k20_bs2.json
 
       - name: "bge-reranker-v2-m3 | onnx-int8 | top-20 | batch-size 4"
+        if: steps.config.outputs.profile == 'full'
         continue-on-error: true
         run: |
           uv run python -m finrag.retrieval bench-rerank \
@@ -155,6 +189,7 @@ jobs:
             --json > artifacts/bge_onnx_k20_bs4.json
 
       - name: "bge-reranker-v2-m3 | onnx-int8 --per-channel | top-20"
+        if: steps.config.outputs.profile == 'full'
         continue-on-error: true
         run: |
           uv run python -m finrag.retrieval bench-rerank \
@@ -168,7 +203,7 @@ jobs:
             --max-length 640 \
             --json > artifacts/bge_onnx_k20_pc.json
 
-      - name: "mmarco-mMiniLMv2 | transformers | top-20"
+      - name: "mmarco-mMiniLMv2 | transformers | top-20 | batch-size 8"
         continue-on-error: true
         run: |
           uv run python -m finrag.retrieval bench-rerank \
@@ -176,12 +211,56 @@ jobs:
             --model cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 \
             --backend transformers \
             --top-k-candidates 20 \
+            --batch-size 8 \
             --threads 2 \
             --repeat 3 \
             --max-length 512 \
             --json > artifacts/minilm_transformers_k20.json
 
+      - name: "mmarco-mMiniLMv2 | transformers | top-20 | batch-size 2"
+        continue-on-error: true
+        run: |
+          uv run python -m finrag.retrieval bench-rerank \
+            --pairs backend/tests/fixtures/retrieval/bench_pairs.json \
+            --model cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 \
+            --backend transformers \
+            --top-k-candidates 20 \
+            --batch-size 2 \
+            --threads 2 \
+            --repeat 3 \
+            --max-length 512 \
+            --json > artifacts/minilm_transformers_k20_bs2.json
+
+      - name: "mmarco-mMiniLMv2 | transformers | top-20 | batch-size 4"
+        continue-on-error: true
+        run: |
+          uv run python -m finrag.retrieval bench-rerank \
+            --pairs backend/tests/fixtures/retrieval/bench_pairs.json \
+            --model cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 \
+            --backend transformers \
+            --top-k-candidates 20 \
+            --batch-size 4 \
+            --threads 2 \
+            --repeat 3 \
+            --max-length 512 \
+            --json > artifacts/minilm_transformers_k20_bs4.json
+
+      - name: "mmarco-mMiniLMv2 | transformers | top-10 | batch-size 8"
+        continue-on-error: true
+        run: |
+          uv run python -m finrag.retrieval bench-rerank \
+            --pairs backend/tests/fixtures/retrieval/bench_pairs.json \
+            --model cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 \
+            --backend transformers \
+            --top-k-candidates 10 \
+            --batch-size 8 \
+            --threads 2 \
+            --repeat 3 \
+            --max-length 512 \
+            --json > artifacts/minilm_transformers_k10.json
+
       - name: "mmarco-mMiniLMv2 | onnx-int8 | top-20"
+        if: steps.config.outputs.profile == 'full'
         continue-on-error: true
         run: |
           uv run python -m finrag.retrieval bench-rerank \
@@ -195,6 +274,7 @@ jobs:
             --json > artifacts/minilm_onnx_k20.json
 
       - name: "mmarco-mMiniLMv2 | onnx-int8 | top-10"
+        if: steps.config.outputs.profile == 'full'
         continue-on-error: true
         run: |
           uv run python -m finrag.retrieval bench-rerank \
@@ -227,8 +307,8 @@ jobs:
               except json.JSONDecodeError:
                   print(f"> Configuración fallida o sin salida: `{p}`\n")
           print("## Benchmark Homogéneo del Reranker (threads=2, repeat=3)\n")
-          print("| Modelo | Backend | Top-K | Batch | Per-Ch | P50 (ms) | P95 (ms) | Cold Start (ms) | RSS (MiB) | Hits | CPU |")
-          print("| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |")
+          print("| Modelo | Backend | Top-K | Batch | Per-Ch | P50 (ms) | P95 (ms) | Load (ms) | 1st Inf (ms) | Cold Start (ms) | RSS (MiB) | Hits | CPU |")
+          print("| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |")
           for r in rows:
               q = r["quality"]
               model_short = r["model"].split("/")[-1]
@@ -236,6 +316,7 @@ jobs:
               print(
                   f"| `{model_short}` | `{r['backend']}` | {r['top_k_candidates']} | "
                   f"{r['batch_size']} | {pc} | {r['rerank_p50_ms']:.2f} | {r['rerank_p95_ms']:.2f} | "
+                  f"{r.get('load_ms', 0.0):.2f} | {r.get('first_inference_ms', 0.0):.2f} | "
                   f"{r['cold_start_ms']:.2f} | {r['peak_rss_mb']:.2f} | "
                   f"{q['top5_hits']}/{q['total_queries']} | {r['cpu_model']} |"
               )

@@ -26,6 +26,7 @@ class RetrievalSettings(BaseSettings):
 
     embedding_model: str = "BAAI/bge-m3"
     reranker_model: str = "BAAI/bge-reranker-v2-m3"
+    reranker_revision: str | None = None
     reranker_backend: Literal["flag", "transformers", "onnx-int8"] = "flag"
     onnx_cache_dir: Path = Path("data/models/onnx")
     onnx_threads: int | None = Field(default=None, ge=1)
@@ -49,7 +50,7 @@ class RetrievalSettings(BaseSettings):
             return "http://localhost:6333"
         return value
 
-    @field_validator("qdrant_api_key", "rerank_tau", mode="before")
+    @field_validator("qdrant_api_key", "rerank_tau", "reranker_revision", mode="before")
     @classmethod
     def _blank_to_none(cls, value: object) -> object:
         """Convierte las cadenas vacías (o solo espacios) en ``None``."""

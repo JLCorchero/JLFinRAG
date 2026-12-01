@@ -70,6 +70,12 @@ class FakeReranker:
 
     model_name = "fake-reranker"
 
+    def load(self) -> None:
+        return None
+
+    def score_logits(self, query: str, passages: Sequence[str]) -> list[float]:
+        return self.score(query, passages)
+
     def score(self, query: str, passages: Sequence[str]) -> list[float]:
         if not passages:
             return []

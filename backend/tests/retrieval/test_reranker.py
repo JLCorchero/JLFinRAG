@@ -333,6 +333,11 @@ def test_transformers_reranker_paridad_con_bge_reranker() -> None:
     max_diff = max(abs(a - b) for a, b in zip(ref_scores, cand_scores, strict=True))
     assert max_diff <= 1e-4, f"Diferencia máxima excesiva: {max_diff}"
 
+    ref_logits = ref.score_logits(query, passages)
+    cand_logits = cand.score_logits(query, passages)
+    max_logit_diff = max(abs(a - b) for a, b in zip(ref_logits, cand_logits, strict=True))
+    assert max_logit_diff <= 1e-3, f"Diferencia máxima en logits excesiva: {max_logit_diff}"
+
 
 def test_onnx_int8_reranker_reordena_lotes_y_restaura_orden(
     monkeypatch: pytest.MonkeyPatch,
@@ -574,11 +579,16 @@ def test_onnx_metadata_validacion_y_session_options(
     rr._validate_or_refresh_artifact()
     assert export_calls == 0
 
-    # 2. Cambia per_channel o revision o model_name -> reexporta.
+    # 2. Cambia per_channel o model_name -> reexporta.
     _write_meta(per_channel=True)
     rr._validate_or_refresh_artifact()
     assert export_calls == 1
 
+    _write_meta(model_name="otro/modelo")
+    rr._validate_or_refresh_artifact()
+    assert export_calls == 2
+
+    # Con revision=None, un cambio remoto de revisión NO dispara reexportación.
     _write_meta(revision="rev-old")
     rr._validate_or_refresh_artifact()
     assert export_calls == 2
@@ -631,3 +641,255 @@ def test_onnx_metadata_validacion_y_session_options(
     assert opts.execution_mode == "SEQ"
     assert opts.graph_optimization_level == "ALL"
     assert captured["providers"] == ["CPUExecutionProvider"]
+
+
+def test_hf_offline_sin_llamadas_de_red(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Con ``HF_HUB_OFFLINE=1`` no se llama a ``HfApi`` y se pasa ``local_files_only=True``."""
+    import finrag.retrieval.reranker as reranker_mod
+
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+
+    class _FailHfApi:
+        def __init__(self) -> None:
+            raise AssertionError("No debería instanciarse HfApi en modo offline")
+
+    monkeypatch.setitem(sys.modules, "huggingface_hub", SimpleNamespace(HfApi=_FailHfApi))
+    assert reranker_mod._resolve_hf_revision("cross-encoder/mmarco-mMiniLMv2-L12-H384-v1") is None
+
+    calls: list[tuple[str, str, dict[str, object]]] = []
+
+    class _FakeTok:
+        @staticmethod
+        def from_pretrained(name: str, **kwargs: object) -> str:
+            calls.append(("tok", name, kwargs))
+            return "tok"
+
+    class _FakeModel:
+        config = SimpleNamespace(num_labels=1)
+
+        def to(self, _dev: str) -> _FakeModel:
+            return self
+
+        def eval(self) -> None:
+            return None
+
+    class _FakeAutoModel:
+        @staticmethod
+        def from_pretrained(name: str, **kwargs: object) -> _FakeModel:
+            calls.append(("model", name, kwargs))
+            return _FakeModel()
+
+    class _FakeTorch:
+        pass
+
+    monkeypatch.setitem(
+        sys.modules,
+        "transformers",
+        SimpleNamespace(AutoTokenizer=_FakeTok, AutoModelForSequenceClassification=_FakeAutoModel),
+    )
+    monkeypatch.setitem(sys.modules, "torch", _FakeTorch)
+
+    rr = TransformersReranker(model_name="org/modelo", device="cpu", revision="sha-123")
+    rr.load()
+    assert calls == [
+        ("tok", "org/modelo", {"revision": "sha-123", "local_files_only": True}),
+        ("model", "org/modelo", {"revision": "sha-123", "local_files_only": True}),
+    ]
+
+
+def test_onnx_revision_fijada_y_sin_revision(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Revisión fijada valida sin red; sin revisión fijada nunca reexporta ante cambio remoto."""
+    import finrag.retrieval.reranker as reranker_mod
+
+    monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
+    cache_dir = tmp_path / "onnx-rev"
+    cache_dir.mkdir(parents=True)
+    model_path = cache_dir / "model_quantized.onnx"
+    meta_path = cache_dir / "metadata.json"
+    fake_bytes = b"onnx-rev-bytes"
+    model_path.write_bytes(fake_bytes)
+    good_sha = hashlib.sha256(fake_bytes).hexdigest()
+
+    def _write_meta(revision: str | None) -> None:
+        meta_path.write_text(
+            json.dumps(
+                {
+                    "model_name": "org/reranker",
+                    "model_revision": revision,
+                    "opset": 17,
+                    "quant_config": {
+                        "per_channel": False,
+                        "reduce_range": True,
+                        "weight_type": "QInt8",
+                        "op_types": ["MatMul", "Gemm"],
+                    },
+                    "versions": {"onnxruntime": "1.0", "onnx": "1.0", "torch": "2.0"},
+                    "sha256": good_sha,
+                }
+            ),
+            encoding="utf-8",
+        )
+
+    def _fail_resolve(_name: str) -> str:
+        raise AssertionError("Con revisión fijada no debe consultar la red")
+
+    monkeypatch.setattr(reranker_mod, "_resolve_hf_revision", _fail_resolve)
+
+    rr_pinned = OnnxInt8Reranker(
+        model_name="org/reranker", cache_dir=cache_dir, revision="sha-pinned"
+    )
+    export_calls = 0
+
+    def _fake_export() -> None:
+        nonlocal export_calls
+        export_calls += 1
+        _write_meta("sha-pinned")
+
+    monkeypatch.setattr(rr_pinned, "_export_and_quantize", _fake_export)
+
+    # Revisión fijada coincide -> no reexporta ni consulta red.
+    _write_meta("sha-pinned")
+    rr_pinned._validate_or_refresh_artifact()
+    assert export_calls == 0
+
+    # Revisión fijada no coincide -> reexporta sin consultar red.
+    _write_meta("sha-other")
+    rr_pinned._validate_or_refresh_artifact()
+    assert export_calls == 1
+
+    # Sin revisión fijada: cambio remoto solo registra aviso y NO reexporta.
+    rr_unpinned = OnnxInt8Reranker(model_name="org/reranker", cache_dir=cache_dir, revision=None)
+    monkeypatch.setattr(rr_unpinned, "_export_and_quantize", _fake_export)
+    monkeypatch.setattr(reranker_mod, "_resolve_hf_revision", lambda _name: "sha-remote-new")
+    _write_meta("sha-local-old")
+    with caplog.at_level(logging.WARNING):
+        rr_unpinned._validate_or_refresh_artifact()
+    assert export_calls == 1
+    assert "difiere de la cacheada" in caplog.text
+
+
+def test_settings_reranker_revision_y_build_reranker(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``RetrievalSettings`` normaliza ``RERANKER_REVISION`` y ``build_reranker`` lo propaga."""
+    monkeypatch.setenv("RERANKER_REVISION", "  ")
+    settings_empty = RetrievalSettings(_env_file=None)
+    assert settings_empty.reranker_revision is None
+
+    monkeypatch.setenv("RERANKER_REVISION", "abc123def")
+    settings_pinned = RetrievalSettings(_env_file=None)
+    assert settings_pinned.reranker_revision == "abc123def"
+
+    rr = build_reranker(settings_pinned, backend="transformers")
+    assert isinstance(rr, TransformersReranker)
+    assert rr.revision == "abc123def"
+
+
+def test_score_logits_coherente_con_score_sin_modelos(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``score_logits`` y ``score`` son coherentes en los tres backends sin cargar pesos."""
+    # 1. BgeReranker usa normalize=False en score_logits.
+    bge = BgeReranker()
+    seen_normalize: list[bool] = []
+
+    class _StubFlag:
+        def compute_score(self, pairs: list[list[str]], *, normalize: bool = False) -> list[float]:
+            seen_normalize.append(normalize)
+            return [-1.5, 2.0] if not normalize else [_sigmoid(-1.5), _sigmoid(2.0)]
+
+    monkeypatch.setattr(bge, "_load", lambda: _StubFlag())
+    assert bge.score_logits("q", ["p1", "p2"]) == pytest.approx([-1.5, 2.0])
+    assert seen_normalize == [False]
+    assert bge.score("q", []) == []
+    assert bge.score_logits("q", []) == []
+
+    # 2. TransformersReranker: score == sigmoid(score_logits).
+    tr = TransformersReranker(device="cpu", batch_size=2)
+
+    class _FakeTensor:
+        def __init__(self, values: list[float]) -> None:
+            self._values = values
+            self.shape = (len(values), 1)
+
+        def to(self, _dev: str) -> _FakeTensor:
+            return self
+
+        def squeeze(self, _dim: int) -> _FakeTensor:
+            return self
+
+        def float(self) -> _FakeTensor:
+            return self
+
+        def cpu(self) -> _FakeTensor:
+            return self
+
+        def tolist(self) -> list[float]:
+            return list(self._values)
+
+    class _FakeModel:
+        def __call__(self, **inputs):
+            batch_n = len(inputs["input_ids"])
+            return SimpleNamespace(logits=_FakeTensor([float(i) - 0.5 for i in range(batch_n)]))
+
+    class _NoGrad:
+        def __enter__(self) -> None:
+            return None
+
+        def __exit__(self, *_args) -> None:
+            return None
+
+    class _FakeTokDict:
+        model_max_length = 512
+
+        def __call__(self, _q, p, padding=False, **_kw):
+            seqs = [[1] * (len(x) + 1) for x in p]
+            if padding and seqs:
+                max_len = max(len(s) for s in seqs)
+                seqs = [s + [0] * (max_len - len(s)) for s in seqs]
+            return {"input_ids": seqs, "attention_mask": seqs}
+
+    class _FakeListWrapper:
+        def __init__(self, data) -> None:
+            self._data = data
+
+        def to(self, _dev: str) -> _FakeListWrapper:
+            return self
+
+        def __len__(self) -> int:
+            return len(self._data)
+
+    class _FakeTokPt(_FakeTokDict):
+        def __call__(self, _q, p, return_tensors=None, padding=False, **_kw):
+            out = super().__call__(_q, p, padding=padding)
+            if return_tensors == "pt":
+                return {k: _FakeListWrapper(v) for k, v in out.items()}
+            return out
+
+    tr._tokenizer = _FakeTokPt()
+    tr._model = _FakeModel()
+    tr._torch = SimpleNamespace(inference_mode=lambda: _NoGrad())
+    tr._resolved_device = "cpu"
+    tr._config = SimpleNamespace(model_type="xlm-roberta", max_position_embeddings=514)
+
+    logits_tr = tr.score_logits("q", ["corto", "pasaje mucho más largo"])
+    scores_tr = tr.score("q", ["corto", "pasaje mucho más largo"])
+    assert scores_tr == pytest.approx([_sigmoid(v) for v in logits_tr])
+
+    # 3. OnnxInt8Reranker: score == sigmoid(score_logits).
+    ox = OnnxInt8Reranker(batch_size=2)
+    ox._tokenizer = _FakeTokDict()
+    ox._config = SimpleNamespace(model_type="xlm-roberta", max_position_embeddings=514)
+
+    class _FakeSession:
+        def get_inputs(self):
+            return [SimpleNamespace(name="input_ids"), SimpleNamespace(name="attention_mask")]
+
+        def run(self, _out, feed):
+            n = len(feed["input_ids"])
+            return [np.array([[float(i) * 1.25 - 0.5] for i in range(n)], dtype=np.float32)]
+
+    ox._session = _FakeSession()
+    logits_ox = ox.score_logits("q", ["uno", "dos tres cuatro"])
+    scores_ox = ox.score("q", ["uno", "dos tres cuatro"])
+    assert scores_ox == pytest.approx([_sigmoid(v) for v in logits_ox])

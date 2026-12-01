@@ -16,13 +16,13 @@ from typing import Any
 import yaml
 from qdrant_client import QdrantClient
 
-from finrag.contracts.legal import Norma
+from finrag.contracts.legal import LegalChunk, Norma
 from finrag.contracts.retrieval import QueryFilters, RetrievalMode, RetrievalTrace
 from finrag.retrieval.config import RetrievalSettings
 from finrag.retrieval.embedder import BgeM3Embedder
 from finrag.retrieval.indexer import build_index, rollback
 from finrag.retrieval.pipeline import Retriever
-from finrag.retrieval.reranker import Reranker, build_reranker
+from finrag.retrieval.reranker import Reranker, _hf_load_kwargs, build_reranker
 from finrag.retrieval.search import HybridSearcher
 
 _DEFAULT_CHUNKS = Path("data/processed/chunks.jsonl")
@@ -333,9 +333,16 @@ def run_rerank_benchmark(
 
     first = pairs_data[0]
     first_candidates = first["candidates"][:top_k_candidates]
-    t_cold = time.perf_counter()
+    t_load = time.perf_counter()
+    load_fn = getattr(reranker, "load", None)
+    if callable(load_fn):
+        load_fn()
+    load_ms = round((time.perf_counter() - t_load) * 1000.0, 2)
+
+    t_first = time.perf_counter()
     reranker.score(str(first["query"]), [str(c["embedding_text"]) for c in first_candidates])
-    cold_start_ms = round((time.perf_counter() - t_cold) * 1000.0, 2)
+    first_inference_ms = round((time.perf_counter() - t_first) * 1000.0, 2)
+    cold_start_ms = round(load_ms + first_inference_ms, 2)
 
     rerank_lat: list[float] = []
     top5_hits = 0
@@ -377,6 +384,8 @@ def run_rerank_benchmark(
     return {
         "samples": len(rerank_lat),
         "queries": len(pairs_data),
+        "load_ms": load_ms,
+        "first_inference_ms": first_inference_ms,
         "cold_start_ms": cold_start_ms,
         "rerank_p50_ms": round(percentile(rerank_lat, 50), 2),
         "rerank_p95_ms": round(percentile(rerank_lat, 95), 2),
@@ -458,7 +467,10 @@ def _run_bench_rerank(args: argparse.Namespace) -> None:
         f"CPU:        {summary['cpu_model']} (nproc={summary['nproc']}, "
         f"vnni={summary['cpu_flags_vnni']})"
     )
-    print(f"cold start: {summary['cold_start_ms']:.2f} ms")
+    print(
+        f"cold start: {summary['cold_start_ms']:.2f} ms "
+        f"(load={summary['load_ms']:.2f} ms, first_inf={summary['first_inference_ms']:.2f} ms)"
+    )
     print(f"rerank p50: {summary['rerank_p50_ms']:.2f} ms")
     print(f"rerank p95: {summary['rerank_p95_ms']:.2f} ms")
     print(
@@ -470,6 +482,126 @@ def _run_bench_rerank(args: argparse.Namespace) -> None:
     for pq in summary["per_query"]:
         estado = "HIT" if pq["hit"] else "MISS"
         print(f"  [{estado}] rank={pq['best_expected_rank']} | {pq['query']}")
+
+
+def compute_overlength_report(
+    pairs_data: Sequence[dict[str, Any]],
+    tokenizer: Any,
+    *,
+    max_length: int,
+    chunks_path: Path | None = None,
+) -> dict[str, Any]:
+    """Calcula estadísticas de longitud y truncado para pares y chunks del corpus."""
+    if max_length < 1:
+        raise ValueError("--max-length debe ser >= 1")
+    if not pairs_data:
+        raise ValueError("El fichero de pares está vacío")
+
+    pair_lengths: list[int] = []
+    for item in pairs_data:
+        query = str(item["query"])
+        passages = [str(c["embedding_text"]) for c in item["candidates"]]
+        if not passages:
+            continue
+        encoded = tokenizer(
+            [query] * len(passages),
+            passages,
+            truncation=False,
+            add_special_tokens=True,
+        )
+        pair_lengths.extend(len(ids) for ids in encoded["input_ids"])
+
+    total_pairs = len(pair_lengths)
+    overlength_pairs = sum(1 for length in pair_lengths if length > max_length)
+    overlength_pct = round((overlength_pairs / total_pairs) * 100.0, 2) if total_pairs else 0.0
+
+    report: dict[str, Any] = {
+        "max_length": max_length,
+        "pairs": {
+            "total": total_pairs,
+            "overlength": overlength_pairs,
+            "overlength_pct": overlength_pct,
+            "p50_tokens": round(percentile(pair_lengths, 50), 2) if pair_lengths else 0.0,
+            "p95_tokens": round(percentile(pair_lengths, 95), 2) if pair_lengths else 0.0,
+            "max_tokens": max(pair_lengths, default=0),
+        },
+        "corpus_chunks": None,
+    }
+
+    if chunks_path is not None and chunks_path.exists():
+        chunk_texts: list[str] = []
+        with chunks_path.open("r", encoding="utf-8") as fh:
+            for line in fh:
+                stripped = line.strip()
+                if not stripped:
+                    continue
+                row = json.loads(stripped)
+                if "embedding_text" in row:
+                    chunk_texts.append(str(row["embedding_text"]))
+                else:
+                    chunk_texts.append(LegalChunk.model_validate(row).embedding_text)
+
+        chunk_lengths: list[int] = []
+        for start in range(0, len(chunk_texts), 128):
+            batch = chunk_texts[start : start + 128]
+            encoded = tokenizer(batch, truncation=False, add_special_tokens=True)
+            chunk_lengths.extend(len(ids) for ids in encoded["input_ids"])
+
+        total_chunks = len(chunk_lengths)
+        over_512 = sum(1 for length in chunk_lengths if length > 512)
+        over_512_pct = round((over_512 / total_chunks) * 100.0, 2) if total_chunks else 0.0
+        report["corpus_chunks"] = {
+            "path": str(chunks_path),
+            "total": total_chunks,
+            "p50_tokens": round(percentile(chunk_lengths, 50), 2) if chunk_lengths else 0.0,
+            "p95_tokens": round(percentile(chunk_lengths, 95), 2) if chunk_lengths else 0.0,
+            "max_tokens": max(chunk_lengths, default=0),
+            "over_512": over_512,
+            "over_512_pct": over_512_pct,
+        }
+
+    return report
+
+
+def _run_overlength_report(args: argparse.Namespace) -> None:
+    if args.max_length < 1:
+        raise ValueError("--max-length debe ser >= 1")
+    from transformers import AutoTokenizer  # importación perezosa (D10)
+
+    pairs_data: list[dict[str, Any]] = json.loads(args.pairs.read_text(encoding="utf-8"))
+    settings = RetrievalSettings()
+    tokenizer = AutoTokenizer.from_pretrained(
+        args.model, **_hf_load_kwargs(settings.reranker_revision)
+    )
+    report = {
+        "model": args.model,
+        **compute_overlength_report(
+            pairs_data,
+            tokenizer,
+            max_length=args.max_length,
+            chunks_path=args.chunks,
+        ),
+    }
+
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return
+
+    p = report["pairs"]
+    print(f"Overlength report (model={args.model}, max_length={args.max_length})")
+    print(
+        f"Pares: {p['overlength']}/{p['total']} ({p['overlength_pct']:.2f}%) > {args.max_length} "
+        f"| p50={p['p50_tokens']:.1f} p95={p['p95_tokens']:.1f} max={p['max_tokens']}"
+    )
+    chunks = report["corpus_chunks"]
+    if chunks is not None:
+        print(
+            f"Corpus ({chunks['total']} chunks): p50={chunks['p50_tokens']:.1f} "
+            f"p95={chunks['p95_tokens']:.1f} max={chunks['max_tokens']} | "
+            f">512={chunks['over_512']} ({chunks['over_512_pct']:.2f}%)"
+        )
+    else:
+        print(f"Corpus: no encontrado en {args.chunks}")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -546,6 +678,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench_rerank.add_argument("--per-channel", action="store_true")
     p_bench_rerank.add_argument("--json", action="store_true")
     p_bench_rerank.set_defaults(func=_run_bench_rerank)
+
+    p_overlength = sub.add_parser(
+        "overlength-report",
+        help="Mide cuántos pares y chunks superan max_length con el tokenizer del modelo.",
+    )
+    p_overlength.add_argument("--pairs", type=Path, default=_DEFAULT_BENCH_PAIRS)
+    p_overlength.add_argument("--model", default="BAAI/bge-reranker-v2-m3")
+    p_overlength.add_argument("--max-length", type=int, default=640)
+    p_overlength.add_argument("--chunks", type=Path, default=_DEFAULT_CHUNKS)
+    p_overlength.add_argument("--json", action="store_true")
+    p_overlength.set_defaults(func=_run_overlength_report)
 
     return parser
 
