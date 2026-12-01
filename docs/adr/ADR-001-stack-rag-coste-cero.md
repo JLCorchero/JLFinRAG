@@ -19,8 +19,8 @@ Hugging Face Spaces (CPU, Docker gratuito) con Qdrant Cloud Free (1 GB).
 | Embeddings | `BAAI/bge-m3` (local) | Un único modelo produce vector **denso (1024, coseno)** y **disperso** (pesos léxicos aprendidos); multilingüe y con buen rendimiento en ES |
 | Vector DB | Qdrant (Docker local / Cloud Free 1 GB) | Colección con vectores con nombre `dense` + `sparse`; Query API con `prefetch` (top-20 por rama) + fusión **RRF**; índices de payload en `norma`, `article_id`, `unit_type` |
 | Reranker | `BAAI/bge-reranker-v2-m3` (local) | Cross-encoder sobre top-20 → top-5; puntuación normalizada con sigmoide a [0,1] para compararla con τ; interfaz `Reranker` intercambiable |
-| LLM | Gemini 3.8 Flash (Google AI Studio, free tier) | `temperature=0`, Structured Outputs con el esquema `LLMStructuredAnswer` |
-| Fallback LLM | Groq (free tier) → OpenRouter `:free` | Mismo contrato de salida; interfaz `LLMProvider` con cadena de fallback |
+| LLM | Groq (free tier) desde la Fase 3 (ver «Revisión de la Fase 3»); antes, Gemini 3.8 Flash (Google AI Studio, free tier) | `temperature=0`, Structured Outputs con el esquema `LLMStructuredAnswer` |
+| Fallback LLM | Gemini 3.8 Flash → OpenRouter `:free` | Mismo contrato de salida; interfaz `LLMProvider` con cadena de fallback |
 | Observabilidad | Arize Phoenix (local, OSS) | Trazas OpenTelemetry por etapa (embed, search, rerank, LLM, verify) |
 | Backend | Python 3.12+, `uv`, FastAPI, Pydantic v2, `ruff`, `pytest` | Contratos en `backend/src/finrag/contracts/` |
 
@@ -124,3 +124,15 @@ Detalle y motivos en `docs/phases/FASE_2_PLAN_TICKETS.md` (D1–D10) y `docs/pha
   `sys_platform == 'linux'`. Los modelos se ejecutan en el contenedor `ml` (Linux CPU, igual que HF Spaces) porque el Mac de
   desarrollo es Intel y torch ya no publica versiones para macOS Intel. Los tests por defecto usan dobles y corren en
   cualquier plataforma. El presupuesto de latencia se mide en ese contenedor con 2 hilos.
+
+## Revisión de la Fase 3 (2026-12-02): cadena de proveedores LLM
+Decisión del usuario con los datos del humo real extremo a extremo de T3.7 (`backend/tests/generation/test_e2e_real.py`).
+
+- **Orden por defecto: Groq → Gemini → OpenRouter** (`PROVIDER_ORDER`), en lugar de Gemini primero.
+  - **Groq** (`openai/gpt-oss-20b`, `json_schema` con `strict: true`) respondió en unos 1,2 s, con citas verificadas.
+  - **Gemini 3.8 Flash Free** devolvió 503 y 504 en todas las llamadas de la prueba; un 504 tardó 18,5 s.
+  
+  El orden es configuración, así que se puede devolver Gemini a la cabeza sin tocar código si su cuota gratuita se estabiliza.
+- **Timeout por llamada: 10 s** (antes 20 s), para que un proveedor caído no consuma el SLO de ADR-004 §7 antes del fallback.
+- **Clientes:** SDK oficiales `google-genai` (Gemini, API nativa) y `openai` (Groq y OpenRouter), con los reintentos
+  internos desactivados (D1 del plan de la Fase 3).

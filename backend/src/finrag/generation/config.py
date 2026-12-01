@@ -38,13 +38,15 @@ class GenerationSettings(BaseSettings):
     groq_model: str = "openai/gpt-oss-20b"
     openrouter_model: str = "nvidia/nemotron-3.5-super-vl:free"
 
-    provider_order: list[str] = Field(default_factory=lambda: ["gemini", "groq", "openrouter"])
+    # Groq primero: latencia (~1,2 s) y fiabilidad medidas en el humo real de T3.7; Gemini Flash
+    # gratuito devolvía 503/504 (revisión de ADR-001, aprobada por el usuario el 2026-12-02).
+    provider_order: list[str] = Field(default_factory=lambda: ["groq", "gemini", "openrouter"])
 
     gemini_schema_mode: SchemaMode = SchemaMode.JSON_SCHEMA_STRIPPED
     groq_schema_mode: SchemaMode = SchemaMode.JSON_SCHEMA_STRICT
     openrouter_schema_mode: SchemaMode = SchemaMode.JSON_SCHEMA_STRIPPED
 
-    llm_timeout_s: float = Field(default=20.0, gt=0, allow_inf_nan=False)
+    llm_timeout_s: float = Field(default=10.0, gt=0, allow_inf_nan=False)
     llm_max_output_tokens: int = Field(default=1024, ge=1)
     llm_cache_dir: Path | None = None
 
