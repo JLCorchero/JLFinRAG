@@ -338,7 +338,7 @@ def test_cli_search_tabla_y_json(
     monkeypatch.setattr(cli_main, "RetrievalSettings", lambda: settings)
     monkeypatch.setattr(cli_main, "_client", lambda _s: client)
     monkeypatch.setattr(cli_main, "BgeM3Embedder", lambda **_kw: embedder)
-    monkeypatch.setattr(cli_main, "BgeReranker", lambda **_kw: FakeReranker())
+    monkeypatch.setattr(cli_main, "build_reranker", lambda *_a, **_kw: FakeReranker())
 
     cli_main.main(
         [

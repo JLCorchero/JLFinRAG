@@ -15,8 +15,11 @@ from finrag.contracts.generation import (
     Citation,
     Claim,
     FinRAGResponse,
+    GenerationTrace,
     LLMClaim,
     LLMStructuredAnswer,
+    ProviderAttempt,
+    ProviderOutcome,
     VerificationResult,
     normalize_claim,
     render_answer,
@@ -102,6 +105,11 @@ def test_claim_rejects_empty_citation_ids_blank_text_inline_marks_and_duplicates
         Claim(text="Afirmación con marca [C99].", citation_ids=["C1"])
     assert inline_exc.value.errors()[0]["loc"] == ("text",)
 
+    for weird_mark in ("[ C1]", "[c1]", "[C1 ]", "[ c 1 ]", "[C\uff11]", "[C1\uff11]"):
+        with pytest.raises(ValidationError) as weird_exc:
+            Claim(text=f"Afirmación con marca {weird_mark}.", citation_ids=["C1"])
+        assert weird_exc.value.errors()[0]["loc"] == ("text",)
+
     with pytest.raises(ValidationError) as dup_exc:
         Claim(text="Afirmación con cita repetida.", citation_ids=["C1", "C1"])
     assert dup_exc.value.errors()[0]["loc"] == ("citation_ids",)
@@ -121,6 +129,14 @@ def test_llm_claim_and_normalize_claim() -> None:
         text="Primero, segundo y tercero.",
         citation_ids=["C2", "C1"],
     )
+
+    for variant in ("[ C1]", "[c1]", "[C1 ]", "[ c 1 ]", "[C\uff11]"):
+        cleaned = normalize_claim(LLMClaim(text=f"Notificarán X {variant}.", citation_ids=["C1"]))
+        assert cleaned == Claim(text="Notificarán X.", citation_ids=["C1"])
+
+    for unlisted in ("[ C2]", "[c2]", "[C2 ]", "[ c 2 ]", "[C1\uff11]"):
+        with pytest.raises(ValueError):
+            normalize_claim(LLMClaim(text=f"Notificarán X {unlisted}.", citation_ids=["C1"]))
 
     with pytest.raises(ValueError):
         normalize_claim(LLMClaim(text="Notificarán X [C99].", citation_ids=["C1"]))
@@ -482,6 +498,40 @@ def test_finrag_response_abstained_invariants() -> None:
         abstention_reason=AbstentionReason.PROVIDER_ERROR,
     )
     assert provider_err.verification is None
+    assert provider_err.llm_provider is None
+    assert provider_err.llm_model is None
+
+    # PROVIDER_ERROR exige llm_provider=None y llm_model=None.
+    with pytest.raises(ValidationError):
+        make_response(
+            status=AnswerStatus.ABSTAINED,
+            abstention_reason=AbstentionReason.PROVIDER_ERROR,
+            llm_provider="groq",
+        )
+    with pytest.raises(ValidationError):
+        make_response(
+            status=AnswerStatus.ABSTAINED,
+            abstention_reason=AbstentionReason.PROVIDER_ERROR,
+            llm_model="openai/gpt-oss-20b",
+        )
+
+    # LLM_DECLINED y CITATION_VERIFICATION_FAILED exigen llm_provider y llm_model no nulos.
+    for reason in (
+        AbstentionReason.LLM_DECLINED,
+        AbstentionReason.CITATION_VERIFICATION_FAILED,
+    ):
+        with pytest.raises(ValidationError):
+            make_response(
+                status=AnswerStatus.ABSTAINED,
+                abstention_reason=reason,
+                llm_provider=None,
+            )
+        with pytest.raises(ValidationError):
+            make_response(
+                status=AnswerStatus.ABSTAINED,
+                abstention_reason=reason,
+                llm_model=None,
+            )
 
     for reason in (AbstentionReason.LLM_DECLINED, AbstentionReason.PROVIDER_ERROR):
         with pytest.raises(ValidationError):
@@ -562,3 +612,92 @@ def test_finrag_response_json_round_trip() -> None:
     response = make_response()
     restored = FinRAGResponse.model_validate_json(response.model_dump_json())
     assert restored == response
+
+
+def test_generation_trace_invariants_d6() -> None:
+    """Comprueba las invariantes D6 de ``GenerationTrace`` en ``FinRAGResponse``."""
+    # ANSWERED requiere generation y generation.verify_ms no nulos.
+    answered = make_response()
+    assert answered.generation is not None and answered.generation.verify_ms is not None
+    with pytest.raises(ValidationError):
+        make_response(generation=None)
+    with pytest.raises(ValidationError):
+        make_response(
+            generation=GenerationTrace(
+                llm_ms=10.0, verify_ms=None, attempts=[], prompt_version="v1"
+            )
+        )
+
+    # LOW_RETRIEVAL_SCORE exige generation=None.
+    layer1 = make_response(
+        status=AnswerStatus.ABSTAINED,
+        abstention_reason=AbstentionReason.LOW_RETRIEVAL_SCORE,
+    )
+    assert layer1.generation is None
+    with pytest.raises(ValidationError):
+        make_response(
+            status=AnswerStatus.ABSTAINED,
+            abstention_reason=AbstentionReason.LOW_RETRIEVAL_SCORE,
+            generation=GenerationTrace(
+                llm_ms=10.0, verify_ms=None, attempts=[], prompt_version="v1"
+            ),
+        )
+
+    # LLM_DECLINED y PROVIDER_ERROR exigen generation != None y verify_ms=None.
+    for reason in (AbstentionReason.LLM_DECLINED, AbstentionReason.PROVIDER_ERROR):
+        resp = make_response(status=AnswerStatus.ABSTAINED, abstention_reason=reason)
+        assert resp.generation is not None
+        assert resp.generation.verify_ms is None
+        with pytest.raises(ValidationError):
+            make_response(
+                status=AnswerStatus.ABSTAINED,
+                abstention_reason=reason,
+                generation=None,
+            )
+        with pytest.raises(ValidationError):
+            make_response(
+                status=AnswerStatus.ABSTAINED,
+                abstention_reason=reason,
+                generation=GenerationTrace(
+                    llm_ms=10.0, verify_ms=1.0, attempts=[], prompt_version="v1"
+                ),
+            )
+
+    # CITATION_VERIFICATION_FAILED exige generation != None y verify_ms != None.
+    layer2 = make_response(
+        status=AnswerStatus.ABSTAINED,
+        abstention_reason=AbstentionReason.CITATION_VERIFICATION_FAILED,
+    )
+    assert layer2.generation is not None and layer2.generation.verify_ms is not None
+    with pytest.raises(ValidationError):
+        make_response(
+            status=AnswerStatus.ABSTAINED,
+            abstention_reason=AbstentionReason.CITATION_VERIFICATION_FAILED,
+            generation=None,
+        )
+    with pytest.raises(ValidationError):
+        make_response(
+            status=AnswerStatus.ABSTAINED,
+            abstention_reason=AbstentionReason.CITATION_VERIFICATION_FAILED,
+            generation=GenerationTrace(
+                llm_ms=10.0, verify_ms=None, attempts=[], prompt_version="v1"
+            ),
+        )
+
+    # ProviderAttempt valida rango http_status y ProviderOutcome como StrEnum.
+    attempt = ProviderAttempt(
+        provider="groq",
+        model="openai/gpt-oss-20b",
+        outcome=ProviderOutcome.RETRYABLE_ERROR,
+        latency_ms=42.5,
+        http_status=429,
+    )
+    assert attempt.outcome == "retryable_error"
+    with pytest.raises(ValidationError):
+        ProviderAttempt(
+            provider="groq",
+            model="openai/gpt-oss-20b",
+            outcome=ProviderOutcome.OK,
+            latency_ms=10.0,
+            http_status=99,
+        )

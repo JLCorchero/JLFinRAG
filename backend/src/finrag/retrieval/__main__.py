@@ -4,26 +4,31 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import platform
 import resource
 import sys
+import time
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 import yaml
 from qdrant_client import QdrantClient
 
-from finrag.contracts.legal import Norma
+from finrag.contracts.legal import LegalChunk, Norma
 from finrag.contracts.retrieval import QueryFilters, RetrievalMode, RetrievalTrace
 from finrag.retrieval.config import RetrievalSettings
 from finrag.retrieval.embedder import BgeM3Embedder
 from finrag.retrieval.indexer import build_index, rollback
 from finrag.retrieval.pipeline import Retriever
-from finrag.retrieval.reranker import BgeReranker
+from finrag.retrieval.reranker import Reranker, _hf_load_kwargs, build_reranker
 from finrag.retrieval.search import HybridSearcher
 
 _DEFAULT_CHUNKS = Path("data/processed/chunks.jsonl")
 _DEFAULT_CACHE_DIR = Path("data/processed/embeddings")
 _DEFAULT_SMOKE_QUERIES = Path("backend/tests/retrieval/smoke_queries.yaml")
+_DEFAULT_BENCH_PAIRS = Path("backend/tests/fixtures/retrieval/bench_pairs.json")
 
 
 def _client(settings: RetrievalSettings) -> QdrantClient:
@@ -48,12 +53,42 @@ def percentile(values: Sequence[float], q: float) -> float:
     return ordered[lo] + frac * (ordered[hi] - ordered[lo])
 
 
-def peak_rss_mb() -> float:
-    """Memoria RSS pico del proceso actual en MiB (Linux KiB, macOS bytes)."""
-    raw = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+def peak_rss_mb(who: int = resource.RUSAGE_SELF) -> float:
+    """Memoria RSS pico del proceso (o hijos con ``RUSAGE_CHILDREN``) en MiB."""
+    raw = resource.getrusage(who).ru_maxrss
     if sys.platform == "darwin":
         return raw / (1024.0 * 1024.0)
     return raw / 1024.0
+
+
+def get_cpu_info() -> dict[str, Any]:
+    """Lee modelo de CPU, soporte VNNI y número de procesadores lógicos."""
+    cpu_model: str | None = None
+    cpu_flags_vnni = False
+    cpuinfo = Path("/proc/cpuinfo")
+    if cpuinfo.exists():
+        try:
+            for line in cpuinfo.read_text(encoding="utf-8", errors="ignore").splitlines():
+                if cpu_model is None and line.lower().startswith("model name"):
+                    _, _, value = line.partition(":")
+                    if value.strip():
+                        cpu_model = value.strip()
+                elif line.lower().startswith("flags"):
+                    _, _, value = line.partition(":")
+                    flags = set(value.strip().split())
+                    if "avx512_vnni" in flags or "avx_vnni" in flags:
+                        cpu_flags_vnni = True
+        except OSError:
+            pass
+
+    if not cpu_model:
+        cpu_model = platform.processor() or platform.machine() or "unknown"
+
+    return {
+        "cpu_model": cpu_model,
+        "cpu_flags_vnni": cpu_flags_vnni,
+        "nproc": os.cpu_count() or 1,
+    }
 
 
 def _run_index(args: argparse.Namespace) -> None:
@@ -128,17 +163,7 @@ def _run_search(args: argparse.Namespace) -> None:
         use_fp16=settings.use_fp16,
         batch_size=settings.embed_batch_size,
     )
-    reranker = (
-        BgeReranker(
-            model_name=settings.reranker_model,
-            device=settings.embed_device,
-            use_fp16=settings.use_fp16,
-            max_length=settings.rerank_max_length,
-            batch_size=settings.rerank_batch_size,
-        )
-        if mode is RetrievalMode.HYBRID_RERANK
-        else None
-    )
+    reranker = build_reranker(settings) if mode is RetrievalMode.HYBRID_RERANK else None
 
     searcher = HybridSearcher(_client(settings), embedder, settings)
     retriever = Retriever(searcher, reranker, settings)
@@ -159,6 +184,7 @@ def _run_bench(args: argparse.Namespace) -> None:
         import torch  # importación perezosa (D10)
 
         torch.set_num_threads(args.threads)
+        torch.set_num_interop_threads(1)
 
     settings = RetrievalSettings()
     with args.queries.open("r", encoding="utf-8") as f:
@@ -173,12 +199,10 @@ def _run_bench(args: argparse.Namespace) -> None:
         use_fp16=settings.use_fp16,
         batch_size=settings.embed_batch_size,
     )
-    reranker = BgeReranker(
-        model_name=settings.reranker_model,
+    reranker = build_reranker(
+        settings,
         device=args.device,
-        use_fp16=settings.use_fp16,
         max_length=args.rerank_max_length,
-        batch_size=settings.rerank_batch_size,
     )
     searcher = HybridSearcher(_client(settings), embedder, settings)
     retriever = Retriever(searcher, reranker, settings)
@@ -246,6 +270,340 @@ def _run_bench(args: argparse.Namespace) -> None:
     print(f"RSS pico: {summary['peak_rss_mb']:.2f} MiB")
 
 
+def _run_export_bench_pairs(args: argparse.Namespace) -> None:
+    """Exporta los 20 candidatos híbridos por consulta de humo para benchmarking sin Qdrant."""
+    settings = RetrievalSettings()
+    with args.queries.open("r", encoding="utf-8") as f:
+        smoke_queries: list[dict[str, Any]] = yaml.safe_load(f)
+
+    if not smoke_queries:
+        raise ValueError(f"No hay consultas en {args.queries}")
+
+    embedder = BgeM3Embedder(
+        model_name=settings.embedding_model,
+        device=settings.embed_device,
+        use_fp16=settings.use_fp16,
+        batch_size=settings.embed_batch_size,
+    )
+    searcher = HybridSearcher(_client(settings), embedder, settings)
+    retriever = Retriever(searcher, None, settings)
+
+    exported: list[dict[str, Any]] = []
+    for item in smoke_queries:
+        query = str(item["query"])
+        trace = retriever.retrieve(query, mode=RetrievalMode.HYBRID)
+        exported.append(
+            {
+                "id": item.get("id"),
+                "query": query,
+                "expected_article_ids": list(item.get("expected_article_ids", [])),
+                "candidates": [
+                    {
+                        "chunk_id": cand.chunk.chunk_id,
+                        "article_id": cand.chunk.article_id,
+                        "embedding_text": cand.chunk.embedding_text,
+                    }
+                    for cand in trace.candidates
+                ],
+            }
+        )
+
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(
+        json.dumps(exported, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    print(f"Exportadas {len(exported)} consultas a {args.output}")
+
+
+def run_rerank_benchmark(
+    pairs_data: Sequence[dict[str, Any]],
+    reranker: Reranker,
+    *,
+    top_k_candidates: int,
+    repeat: int,
+) -> dict[str, Any]:
+    """Ejecuta el benchmark de reranker sobre pares fijos (con calentamiento medido)."""
+    if not pairs_data:
+        raise ValueError("El fichero de pares está vacío")
+    if repeat < 1:
+        raise ValueError("--repeat debe ser >= 1")
+    if top_k_candidates < 1:
+        raise ValueError("--top-k-candidates debe ser >= 1")
+
+    first = pairs_data[0]
+    first_candidates = first["candidates"][:top_k_candidates]
+    t_load = time.perf_counter()
+    load_fn = getattr(reranker, "load", None)
+    if callable(load_fn):
+        load_fn()
+    load_ms = round((time.perf_counter() - t_load) * 1000.0, 2)
+
+    t_first = time.perf_counter()
+    reranker.score(str(first["query"]), [str(c["embedding_text"]) for c in first_candidates])
+    first_inference_ms = round((time.perf_counter() - t_first) * 1000.0, 2)
+    cold_start_ms = round(load_ms + first_inference_ms, 2)
+
+    rerank_lat: list[float] = []
+    top5_hits = 0
+    per_query: list[dict[str, Any]] = []
+
+    for rep_idx in range(repeat):
+        for item in pairs_data:
+            query = str(item["query"])
+            candidates = list(item["candidates"])[:top_k_candidates]
+            passages = [str(c["embedding_text"]) for c in candidates]
+
+            t0 = time.perf_counter()
+            scores = reranker.score(query, passages)
+            rerank_lat.append((time.perf_counter() - t0) * 1000.0)
+
+            if rep_idx == 0:
+                ranked = sorted(
+                    zip(candidates, scores, range(len(candidates)), strict=True),
+                    key=lambda row: (-row[1], row[2]),
+                )
+                expected = {str(a) for a in item.get("expected_article_ids", [])}
+                best_expected_rank: int | None = None
+                for rank_idx, (cand, _, _) in enumerate(ranked, start=1):
+                    if str(cand["article_id"]) in expected:
+                        best_expected_rank = rank_idx
+                        break
+                hit = best_expected_rank is not None and best_expected_rank <= 5
+                if hit:
+                    top5_hits += 1
+                per_query.append(
+                    {
+                        "query": query,
+                        "hit": hit,
+                        "best_expected_rank": best_expected_rank,
+                    }
+                )
+
+    cpu_info = get_cpu_info()
+    return {
+        "samples": len(rerank_lat),
+        "queries": len(pairs_data),
+        "load_ms": load_ms,
+        "first_inference_ms": first_inference_ms,
+        "cold_start_ms": cold_start_ms,
+        "rerank_p50_ms": round(percentile(rerank_lat, 50), 2),
+        "rerank_p95_ms": round(percentile(rerank_lat, 95), 2),
+        "peak_rss_mb": round(peak_rss_mb(resource.RUSAGE_SELF), 2),
+        "peak_rss_children_mb": round(peak_rss_mb(resource.RUSAGE_CHILDREN), 2),
+        **cpu_info,
+        "quality": {
+            "top5_hits": top5_hits,
+            "total_queries": len(pairs_data),
+        },
+        "per_query": per_query,
+    }
+
+
+def _run_bench_rerank(args: argparse.Namespace) -> None:
+    if args.repeat < 1:
+        raise ValueError("--repeat debe ser >= 1")
+    if args.batch_size is not None and args.batch_size < 1:
+        raise ValueError("--batch-size debe ser >= 1")
+    if args.backend == "flag" and args.model != "BAAI/bge-reranker-v2-m3":
+        raise ValueError(
+            "El backend 'flag' solo admite el modelo por defecto 'BAAI/bge-reranker-v2-m3'"
+        )
+    if args.per_channel and args.backend != "onnx-int8":
+        raise ValueError("--per-channel solo es válido con --backend onnx-int8")
+    if args.threads is not None:
+        if args.threads < 1:
+            raise ValueError("--threads debe ser >= 1")
+        if args.backend != "onnx-int8":
+            import torch  # importación perezosa (D10)
+
+            torch.set_num_threads(args.threads)
+            torch.set_num_interop_threads(1)
+
+    pairs_data: list[dict[str, Any]] = json.loads(args.pairs.read_text(encoding="utf-8"))
+    settings = RetrievalSettings()
+    effective_batch_size = (
+        settings.rerank_batch_size if args.batch_size is None else args.batch_size
+    )
+    reranker = build_reranker(
+        settings,
+        backend=args.backend,
+        model_name=args.model,
+        device="cpu",
+        max_length=args.max_length,
+        batch_size=effective_batch_size,
+        threads=args.threads,
+        per_channel=args.per_channel,
+    )
+    metrics = run_rerank_benchmark(
+        pairs_data,
+        reranker,
+        top_k_candidates=args.top_k_candidates,
+        repeat=args.repeat,
+    )
+    summary = {
+        "model": args.model,
+        "backend": args.backend,
+        "top_k_candidates": args.top_k_candidates,
+        "batch_size": effective_batch_size,
+        "per_channel": bool(args.per_channel),
+        "threads": args.threads,
+        "repeat": args.repeat,
+        "max_length": args.max_length,
+        **metrics,
+    }
+
+    if args.json:
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        return
+
+    print(
+        f"Bench reranker (model={args.model}, backend={args.backend}, "
+        f"top_k={args.top_k_candidates}, batch_size={effective_batch_size}, "
+        f"per_channel={args.per_channel}, threads={args.threads}, "
+        f"max_length={args.max_length}, n={summary['samples']})"
+    )
+    print(
+        f"CPU:        {summary['cpu_model']} (nproc={summary['nproc']}, "
+        f"vnni={summary['cpu_flags_vnni']})"
+    )
+    print(
+        f"cold start: {summary['cold_start_ms']:.2f} ms "
+        f"(load={summary['load_ms']:.2f} ms, first_inf={summary['first_inference_ms']:.2f} ms)"
+    )
+    print(f"rerank p50: {summary['rerank_p50_ms']:.2f} ms")
+    print(f"rerank p95: {summary['rerank_p95_ms']:.2f} ms")
+    print(
+        f"RSS pico:   {summary['peak_rss_mb']:.2f} MiB "
+        f"(hijos: {summary['peak_rss_children_mb']:.2f} MiB)"
+    )
+    q = summary["quality"]
+    print(f"Calidad:    {q['top5_hits']}/{q['total_queries']} en top-5")
+    for pq in summary["per_query"]:
+        estado = "HIT" if pq["hit"] else "MISS"
+        print(f"  [{estado}] rank={pq['best_expected_rank']} | {pq['query']}")
+
+
+def compute_overlength_report(
+    pairs_data: Sequence[dict[str, Any]],
+    tokenizer: Any,
+    *,
+    max_length: int,
+    chunks_path: Path | None = None,
+) -> dict[str, Any]:
+    """Calcula estadísticas de longitud y truncado para pares y chunks del corpus."""
+    if max_length < 1:
+        raise ValueError("--max-length debe ser >= 1")
+    if not pairs_data:
+        raise ValueError("El fichero de pares está vacío")
+
+    pair_lengths: list[int] = []
+    for item in pairs_data:
+        query = str(item["query"])
+        passages = [str(c["embedding_text"]) for c in item["candidates"]]
+        if not passages:
+            continue
+        encoded = tokenizer(
+            [query] * len(passages),
+            passages,
+            truncation=False,
+            add_special_tokens=True,
+        )
+        pair_lengths.extend(len(ids) for ids in encoded["input_ids"])
+
+    total_pairs = len(pair_lengths)
+    overlength_pairs = sum(1 for length in pair_lengths if length > max_length)
+    overlength_pct = round((overlength_pairs / total_pairs) * 100.0, 2) if total_pairs else 0.0
+
+    report: dict[str, Any] = {
+        "max_length": max_length,
+        "pairs": {
+            "total": total_pairs,
+            "overlength": overlength_pairs,
+            "overlength_pct": overlength_pct,
+            "p50_tokens": round(percentile(pair_lengths, 50), 2) if pair_lengths else 0.0,
+            "p95_tokens": round(percentile(pair_lengths, 95), 2) if pair_lengths else 0.0,
+            "max_tokens": max(pair_lengths, default=0),
+        },
+        "corpus_chunks": None,
+    }
+
+    if chunks_path is not None and chunks_path.exists():
+        chunk_texts: list[str] = []
+        with chunks_path.open("r", encoding="utf-8") as fh:
+            for line in fh:
+                stripped = line.strip()
+                if not stripped:
+                    continue
+                row = json.loads(stripped)
+                if "embedding_text" in row:
+                    chunk_texts.append(str(row["embedding_text"]))
+                else:
+                    chunk_texts.append(LegalChunk.model_validate(row).embedding_text)
+
+        chunk_lengths: list[int] = []
+        for start in range(0, len(chunk_texts), 128):
+            batch = chunk_texts[start : start + 128]
+            encoded = tokenizer(batch, truncation=False, add_special_tokens=True)
+            chunk_lengths.extend(len(ids) for ids in encoded["input_ids"])
+
+        total_chunks = len(chunk_lengths)
+        over_512 = sum(1 for length in chunk_lengths if length > 512)
+        over_512_pct = round((over_512 / total_chunks) * 100.0, 2) if total_chunks else 0.0
+        report["corpus_chunks"] = {
+            "path": str(chunks_path),
+            "total": total_chunks,
+            "p50_tokens": round(percentile(chunk_lengths, 50), 2) if chunk_lengths else 0.0,
+            "p95_tokens": round(percentile(chunk_lengths, 95), 2) if chunk_lengths else 0.0,
+            "max_tokens": max(chunk_lengths, default=0),
+            "over_512": over_512,
+            "over_512_pct": over_512_pct,
+        }
+
+    return report
+
+
+def _run_overlength_report(args: argparse.Namespace) -> None:
+    if args.max_length < 1:
+        raise ValueError("--max-length debe ser >= 1")
+    from transformers import AutoTokenizer  # importación perezosa (D10)
+
+    pairs_data: list[dict[str, Any]] = json.loads(args.pairs.read_text(encoding="utf-8"))
+    settings = RetrievalSettings()
+    tokenizer = AutoTokenizer.from_pretrained(
+        args.model, **_hf_load_kwargs(settings.reranker_revision)
+    )
+    report = {
+        "model": args.model,
+        **compute_overlength_report(
+            pairs_data,
+            tokenizer,
+            max_length=args.max_length,
+            chunks_path=args.chunks,
+        ),
+    }
+
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return
+
+    p = report["pairs"]
+    print(f"Overlength report (model={args.model}, max_length={args.max_length})")
+    print(
+        f"Pares: {p['overlength']}/{p['total']} ({p['overlength_pct']:.2f}%) > {args.max_length} "
+        f"| p50={p['p50_tokens']:.1f} p95={p['p95_tokens']:.1f} max={p['max_tokens']}"
+    )
+    chunks = report["corpus_chunks"]
+    if chunks is not None:
+        print(
+            f"Corpus ({chunks['total']} chunks): p50={chunks['p50_tokens']:.1f} "
+            f"p95={chunks['p95_tokens']:.1f} max={chunks['max_tokens']} | "
+            f">512={chunks['over_512']} ({chunks['over_512_pct']:.2f}%)"
+        )
+    else:
+        print(f"Corpus: no encontrado en {args.chunks}")
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Construye el parser de la CLI de ``finrag.retrieval``."""
     parser = argparse.ArgumentParser(prog="finrag.retrieval", description="Indexación y búsqueda.")
@@ -282,11 +640,55 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench.add_argument("--device", default="cpu")
     p_bench.add_argument("--threads", type=int, default=None)
     p_bench.add_argument("--repeat", type=int, default=3)
-    p_bench.add_argument("--rerank-max-length", type=int, default=640)
+    p_bench.add_argument("--rerank-max-length", type=int, default=512)
     p_bench.add_argument("--tau", type=float, default=0.0)
     p_bench.add_argument("--queries", type=Path, default=_DEFAULT_SMOKE_QUERIES)
     p_bench.add_argument("--json", action="store_true")
     p_bench.set_defaults(func=_run_bench)
+
+    p_export = sub.add_parser(
+        "export-bench-pairs",
+        help="Exporta los candidatos híbridos de humo para benchmarking sin Qdrant.",
+    )
+    p_export.add_argument("--queries", type=Path, default=_DEFAULT_SMOKE_QUERIES)
+    p_export.add_argument("--output", type=Path, default=_DEFAULT_BENCH_PAIRS)
+    p_export.set_defaults(func=_run_export_bench_pairs)
+
+    p_bench_rerank = sub.add_parser(
+        "bench-rerank",
+        help="Mide solo el reranker sobre un fichero de pares fijos.",
+    )
+    p_bench_rerank.add_argument("--pairs", type=Path, default=_DEFAULT_BENCH_PAIRS)
+    p_bench_rerank.add_argument(
+        "--backend",
+        choices=["flag", "transformers", "onnx-int8"],
+        default="flag",
+    )
+    p_bench_rerank.add_argument(
+        "--top-k-candidates",
+        type=int,
+        choices=[20, 10],
+        default=20,
+    )
+    p_bench_rerank.add_argument("--threads", type=int, default=None)
+    p_bench_rerank.add_argument("--repeat", type=int, default=3)
+    p_bench_rerank.add_argument("--max-length", type=int, default=640)
+    p_bench_rerank.add_argument("--batch-size", type=int, default=None)
+    p_bench_rerank.add_argument("--model", default="BAAI/bge-reranker-v2-m3")
+    p_bench_rerank.add_argument("--per-channel", action="store_true")
+    p_bench_rerank.add_argument("--json", action="store_true")
+    p_bench_rerank.set_defaults(func=_run_bench_rerank)
+
+    p_overlength = sub.add_parser(
+        "overlength-report",
+        help="Mide cuántos pares y chunks superan max_length con el tokenizer del modelo.",
+    )
+    p_overlength.add_argument("--pairs", type=Path, default=_DEFAULT_BENCH_PAIRS)
+    p_overlength.add_argument("--model", default="BAAI/bge-reranker-v2-m3")
+    p_overlength.add_argument("--max-length", type=int, default=640)
+    p_overlength.add_argument("--chunks", type=Path, default=_DEFAULT_CHUNKS)
+    p_overlength.add_argument("--json", action="store_true")
+    p_overlength.set_defaults(func=_run_overlength_report)
 
     return parser
 

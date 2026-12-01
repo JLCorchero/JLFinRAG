@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Literal, Self
 
 from pydantic import Field, field_validator, model_validator
@@ -24,15 +25,22 @@ class RetrievalSettings(BaseSettings):
     qdrant_collection_alias: str = "finrag_chunks"
 
     embedding_model: str = "BAAI/bge-m3"
-    reranker_model: str = "BAAI/bge-reranker-v2-m3"
+    # Default provisional de ADR-004: MiniLM fp32, lote 2, 512 tokens; perfil de calidad:
+    # RERANKER_MODEL=BAAI/bge-reranker-v2-m3, RERANKER_BACKEND=onnx-int8, RERANK_MAX_LENGTH=640.
+    reranker_model: str = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+    reranker_revision: str | None = None
+    reranker_backend: Literal["flag", "transformers", "onnx-int8"] = "transformers"
+    onnx_cache_dir: Path = Path("data/models/onnx")
+    onnx_threads: int | None = Field(default=None, ge=1)
+    onnx_per_channel: bool = False
     embed_device: Literal["auto", "cpu", "mps", "cuda"] = "auto"
     use_fp16: bool = False
 
     top_k_candidates: int = Field(default=20, ge=1, le=99)
     top_k_final: int = Field(default=5, ge=1, le=99)
     rrf_k: int = Field(default=60, ge=1)
-    rerank_max_length: int = Field(default=640, ge=1)
-    rerank_batch_size: int = Field(default=8, ge=1)
+    rerank_max_length: int = Field(default=512, ge=1)
+    rerank_batch_size: int = Field(default=2, ge=1)
     embed_batch_size: int = Field(default=8, ge=1)
     rerank_tau: float | None = Field(default=None, ge=0.0, le=1.0, allow_inf_nan=False)
 
@@ -44,7 +52,7 @@ class RetrievalSettings(BaseSettings):
             return "http://localhost:6333"
         return value
 
-    @field_validator("qdrant_api_key", "rerank_tau", mode="before")
+    @field_validator("qdrant_api_key", "rerank_tau", "reranker_revision", mode="before")
     @classmethod
     def _blank_to_none(cls, value: object) -> object:
         """Convierte las cadenas vacías (o solo espacios) en ``None``."""

@@ -18,7 +18,7 @@ from pydantic import (
 
 from finrag.contracts.legal import LegalChunk, NonEmptyStr, Norma, OptionalStr
 
-CitationId = Annotated[str, StringConstraints(pattern=r"^C[1-9]\d?$")]
+CitationId = Annotated[str, StringConstraints(pattern=r"^C[1-9][0-9]?$")]
 
 # Prefijos que anteceden al número de artículo/norma y que se descartan al normalizar.
 # Orden: primero las formas más largas, para que "artículo" no coincida con "art".

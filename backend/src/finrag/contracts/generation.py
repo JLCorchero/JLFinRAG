@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, mod
 from finrag.contracts.legal import NonEmptyStr, OptionalStr
 from finrag.contracts.retrieval import CitationId, RetrievalTrace
 
-_INLINE_CITATION_RE = re.compile(r"\[(C\d+)\]")
+_INLINE_CITATION_RE = re.compile(r"\[\s*([Cc](?:\s*\d)+)\s*\]")
 _UNSUPPORTED_LLM_SCHEMA_KEYWORDS = frozenset(
     {
         "pattern",
@@ -83,17 +83,27 @@ class Claim(BaseModel):
         return value
 
 
+def _normalize_inline_citation_id(raw_id: str) -> str:
+    """Normaliza un identificador capturado de marca inline a ASCII en mayúsculas."""
+    compact = re.sub(r"\s+", "", raw_id).upper()
+    return "".join(str(int(ch)) if ch.isdecimal() else ch for ch in compact)
+
+
 def normalize_claim(raw: LLMClaim) -> Claim:
     """Convierte un ``LLMClaim`` en ``Claim`` limpiando marcas ``[C#]`` y duplicados.
 
     Elimina del texto las marcas ``[C#]`` declaradas en ``raw.citation_ids`` y los
     espacios sobrantes previos a puntuación, y deduplica ``citation_ids`` manteniendo
-    el orden. Si el texto incluye una marca cuyo identificador no está en
-    ``raw.citation_ids``, lanza ``ValueError`` para que el verificador de Fase 3 lo
-    degrade a ``citation_verification_failed``.
+    el orden. Normaliza las marcas capturadas (mayúscula, sin espacios y dígitos a
+    ASCII) antes de compararlas con ``raw.citation_ids``; si el texto incluye una
+    marca cuyo identificador normalizado no está en ``raw.citation_ids``, lanza
+    ``ValueError`` para que el verificador de Fase 3 lo degrade a
+    ``citation_verification_failed``.
     """
     declared = set(raw.citation_ids)
-    found_ids = _INLINE_CITATION_RE.findall(raw.text)
+    found_ids = [
+        _normalize_inline_citation_id(cid) for cid in _INLINE_CITATION_RE.findall(raw.text)
+    ]
     undeclared = [cid for cid in found_ids if cid not in declared]
     if undeclared:
         raise ValueError(
@@ -266,6 +276,41 @@ class VerificationResult(BaseModel):
         return self
 
 
+class ProviderOutcome(StrEnum):
+    """Resultado estructurado de un intento contra un proveedor LLM (sin texto libre)."""
+
+    OK = "ok"
+    CACHE_HIT = "cache_hit"
+    INVALID_JSON = "invalid_json"
+    RETRYABLE_ERROR = "retryable_error"
+    NON_RETRYABLE_ERROR = "non_retryable_error"
+    TIMEOUT = "timeout"
+    SKIPPED_NO_KEY = "skipped_no_key"
+
+
+class ProviderAttempt(BaseModel):
+    """Registro de un intento individual dentro de la cadena de proveedores LLM."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    provider: NonEmptyStr
+    model: NonEmptyStr
+    outcome: ProviderOutcome
+    latency_ms: float = Field(ge=0, allow_inf_nan=False)
+    http_status: int | None = Field(default=None, ge=100, le=599)
+
+
+class GenerationTrace(BaseModel):
+    """Traza de generación LLM y verificación de citas (sin secretos ni texto libre)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    llm_ms: float = Field(ge=0, allow_inf_nan=False)
+    verify_ms: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    attempts: list[ProviderAttempt] = Field(default_factory=list)
+    prompt_version: NonEmptyStr
+
+
 class FinRAGResponse(BaseModel):
     """Respuesta pública de ``POST /api/query``."""
 
@@ -280,6 +325,9 @@ class FinRAGResponse(BaseModel):
     abstention_reason: AbstentionReason | None = None
     retrieval_trace: RetrievalTrace
     verification: VerificationResult | None = Field(
+        default=None, description="None si nunca se llamó al LLM (abstención de capa 1)."
+    )
+    generation: GenerationTrace | None = Field(
         default=None, description="None si nunca se llamó al LLM (abstención de capa 1)."
     )
     llm_provider: OptionalStr = None
@@ -302,6 +350,10 @@ class FinRAGResponse(BaseModel):
                 raise ValueError("no se puede contestar si el gate de recuperación no se superó")
             if self.llm_provider is None or self.llm_model is None:
                 raise ValueError("una respuesta contestada requiere llm_provider y llm_model")
+            if self.generation is None:
+                raise ValueError("una respuesta contestada requiere generation")
+            if self.generation.verify_ms is None:
+                raise ValueError("una respuesta contestada requiere generation.verify_ms")
 
             citation_ids = [c.citation_id for c in self.citations]
             if len(citation_ids) != len(set(citation_ids)):
@@ -350,11 +402,15 @@ class FinRAGResponse(BaseModel):
                     raise ValueError(
                         "la abstención de capa 1 no debe informar llm_provider ni llm_model"
                     )
+                if self.generation is not None:
+                    raise ValueError("la abstención de capa 1 no llama al LLM (generation=None)")
             else:
                 if not self.retrieval_trace.gate_passed:
                     raise ValueError(
                         "las abstenciones posteriores al gate requieren gate_passed=True"
                     )
+                if self.generation is None:
+                    raise ValueError(f"{self.abstention_reason.value} requiere generation")
                 if self.abstention_reason in (
                     AbstentionReason.LLM_DECLINED,
                     AbstentionReason.PROVIDER_ERROR,
@@ -363,10 +419,30 @@ class FinRAGResponse(BaseModel):
                         raise ValueError(
                             f"{self.abstention_reason.value} requiere verification=None"
                         )
-                elif self.abstention_reason is AbstentionReason.CITATION_VERIFICATION_FAILED and (
-                    self.verification is None or self.verification.passed
-                ):
-                    raise ValueError(
-                        "citation_verification_failed requiere una verificación fallida"
-                    )
+                    if self.generation.verify_ms is not None:
+                        raise ValueError(
+                            f"{self.abstention_reason.value} requiere generation.verify_ms=None"
+                        )
+                    if self.abstention_reason is AbstentionReason.PROVIDER_ERROR:
+                        if self.llm_provider is not None or self.llm_model is not None:
+                            raise ValueError(
+                                "provider_error no debe informar llm_provider ni llm_model"
+                            )
+                    elif self.llm_provider is None or self.llm_model is None:
+                        raise ValueError(
+                            f"{self.abstention_reason.value} requiere llm_provider y llm_model"
+                        )
+                elif self.abstention_reason is AbstentionReason.CITATION_VERIFICATION_FAILED:
+                    if self.verification is None or self.verification.passed:
+                        raise ValueError(
+                            "citation_verification_failed requiere una verificación fallida"
+                        )
+                    if self.generation.verify_ms is None:
+                        raise ValueError(
+                            "citation_verification_failed requiere generation.verify_ms"
+                        )
+                    if self.llm_provider is None or self.llm_model is None:
+                        raise ValueError(
+                            f"{self.abstention_reason.value} requiere llm_provider y llm_model"
+                        )
         return self
