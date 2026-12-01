@@ -9,12 +9,13 @@
 
 ## 1. Foto Actual (Snapshot)
 - **Última actualización:** 2026-12-01
-- **Fase activa:** Fase 2 **CERRADA** · Fase 3 por planificar (empieza por el ADR del reranker)
+- **Fase activa:** Fase 3 **EN CURSO** · rama `fase-3-generation` · T3.0 (prueba de backends del reranker, Hydrogen) en marcha → ADR del reranker → plan de tickets
 - **Rama / Worktree principal:** `main` (Fases 0, 1 y 2 mergeadas y subidas) · Remoto: `github.com/JLCorchero/JLFinRAG` (privado) · Run Orca: `run_c0b2d86477dc`
 - **Equipo activo (definitivo, AGENTS.md §2):** Orquestador: `Opus 5.5` · Implementador: `Gemini 4 Hydrogen` (`antigravity`, `gemini-4-hydrogen-medium`; `high` solo justificado) · Soporte: `Haiku 5.5` (`claude`, `claude-haiku-5-5`) · Auditoría: `Gemini 4 Neon` (`antigravity`, `gemini-4-neon-high`)
 - **Última auditoría (Gemini 4 Neon):** Fase 2 `APROBADO CON CONDICIONES` (0 P0, 11 P1, 5 P2) → 10 `aplicable-directo` aplicados por Hydrogen en el bucle directo, 3 escalados y decididos (`FASE_2_ENTREGABLE.md` §7, `docs/phases/audits/FASE_2_auditoria.md`)
 - **Bloqueantes (`P0`) abiertos:** Ninguno
 - **Siguiente acción exacta (para retomar):**
+  0. Decisiones del usuario (2026-12-01): T3.0 compara FlagReranker / transformers directo / ONNX INT8 × 20/10 candidatos (onnxruntime + optimum autorizados, solo Linux); la latencia realista se mide en **GitHub Actions** (workflow `bench-reranker.yml`, tags `bench-*`, `--threads 2`). Doble *forward* de FlagReranker **confirmado** en el código (bucle de sondeo de batch).
   1. Fase 3: el Orquestador redacta el **ADR del reranker** antes del plan de tickets (P1-9): verificar con una medición el doble *forward* de `FlagEmbedding` 1.4.2, medir en hardware equivalente a HF Spaces (Space temporal o runner Linux) y comparar `FlagReranker` con `transformers` directo / ONNX INT8 / menos candidatos. Consultar al usuario antes de cambiar D3.
   2. Después, `docs/phases/FASE_3_PLAN_TICKETS.md` (LLM intercambiable, gate τ, JSON estricto, verificador de citas).
 - **Candidatos de alcance (no aprobados):** `finrag-mcp`, un servidor MCP sobre el core ya evaluado (Fase 5/6). Requiere un ADR propio y la aprobación del usuario. Nunca MCP dentro del pipeline RAG (rompería el determinismo).

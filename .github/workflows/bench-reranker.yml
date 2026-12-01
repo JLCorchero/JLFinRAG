@@ -1,0 +1,88 @@
+name: Benchmark del Reranker (CPU)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "bench-*"
+
+jobs:
+  bench:
+    name: "bench-${{ matrix.backend }}-k${{ matrix.top_k }}"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [flag, transformers, onnx-int8]
+        top_k: [20, 10]
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Instalar dependencias (Linux CPU)
+        run: uv sync --frozen --all-groups
+
+      - name: Caché de Hugging Face
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-bge-reranker-v2-m3-${{ runner.os }}
+
+      - name: Información de CPU (en job transformers)
+        if: matrix.backend == 'transformers'
+        run: |
+          nproc
+          lscpu
+
+      - name: Ejecutar bench-rerank
+        run: |
+          mkdir -p artifacts
+          uv run python -m finrag.retrieval bench-rerank \
+            --pairs backend/tests/fixtures/retrieval/bench_pairs.json \
+            --backend "${{ matrix.backend }}" \
+            --top-k-candidates "${{ matrix.top_k }}" \
+            --threads 2 \
+            --repeat 3 \
+            --max-length 640 \
+            --json > "artifacts/bench_${{ matrix.backend }}_${{ matrix.top_k }}.json"
+
+      - name: Subir resultado JSON
+        uses: actions/upload-artifact@v4
+        with:
+          name: "bench-${{ matrix.backend }}-${{ matrix.top_k }}"
+          path: "artifacts/bench_${{ matrix.backend }}_${{ matrix.top_k }}.json"
+
+  summary:
+    name: Resumen en GITHUB_STEP_SUMMARY
+    needs: bench
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar resultados
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Generar tabla Markdown
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import glob, json
+
+          print("## Benchmark del Reranker (`BAAI/bge-reranker-v2-m3`, threads=2, max_length=640)\n")
+          print("| Backend | Top-K | P50 (ms) | P95 (ms) | RSS pico (MiB) | Calidad (top-5) |")
+          print("| :--- | :---: | :---: | :---: | :---: | :---: |")
+          rows = [json.loads(open(p, encoding="utf-8").read()) for p in sorted(glob.glob("artifacts/*.json"))]
+          for r in sorted(rows, key=lambda x: (x["backend"], -x["top_k_candidates"])):
+              q = r["quality"]
+              print(
+                  f"| `{r['backend']}` | {r['top_k_candidates']} | "
+                  f"{r['rerank_p50_ms']:.2f} | {r['rerank_p95_ms']:.2f} | "
+                  f"{r['peak_rss_mb']:.2f} | {q['top5_hits']}/{q['total_queries']} |"
+              )
+          EOF

@@ -17,6 +17,8 @@ dependencies = [
     # Modelos locales: solo Linux (D10). En el Mac, make check usa dobles falsos.
     "torch; sys_platform == 'linux'",
     "FlagEmbedding; sys_platform == 'linux'",
+    "onnx; sys_platform == 'linux'",
+    "onnxruntime; sys_platform == 'linux'",
 ]
 
 [[tool.uv.index]]

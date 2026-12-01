@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Literal, Self
 
 from pydantic import Field, field_validator, model_validator
@@ -25,6 +26,9 @@ class RetrievalSettings(BaseSettings):
 
     embedding_model: str = "BAAI/bge-m3"
     reranker_model: str = "BAAI/bge-reranker-v2-m3"
+    reranker_backend: Literal["flag", "transformers", "onnx-int8"] = "flag"
+    onnx_cache_dir: Path = Path("data/models/onnx")
+    onnx_threads: int | None = Field(default=None, ge=1)
     embed_device: Literal["auto", "cpu", "mps", "cuda"] = "auto"
     use_fp16: bool = False
 

@@ -4,7 +4,14 @@ from __future__ import annotations
 
 import pytest
 
-from finrag.retrieval.__main__ import _run_bench, build_parser, percentile
+from finrag.retrieval.__main__ import (
+    _run_bench,
+    _run_bench_rerank,
+    build_parser,
+    percentile,
+    run_rerank_benchmark,
+)
+from tests.retrieval.fakes import FakeReranker
 
 
 def test_percentile_calculo_y_validaciones() -> None:
@@ -74,3 +81,116 @@ def test_search_norma_invalida_rechazada_por_argparse() -> None:
 
     with pytest.raises(SystemExit):
         parser.parse_args(["search", "consulta", "--norma", "NORMA_INEXISTENTE"])
+
+
+def test_bench_rerank_y_export_parse_args() -> None:
+    """Verifica el parseo de argumentos de ``bench-rerank`` y ``export-bench-pairs``."""
+    parser = build_parser()
+
+    args_def = parser.parse_args(["bench-rerank"])
+    assert args_def.comando == "bench-rerank"
+    assert args_def.backend == "flag"
+    assert args_def.top_k_candidates == 20
+    assert args_def.threads is None
+    assert args_def.repeat == 3
+    assert args_def.max_length == 640
+    assert args_def.json is False
+
+    args_custom = parser.parse_args(
+        [
+            "bench-rerank",
+            "--pairs",
+            "pares.json",
+            "--backend",
+            "transformers",
+            "--top-k-candidates",
+            "10",
+            "--threads",
+            "2",
+            "--repeat",
+            "2",
+            "--max-length",
+            "512",
+            "--json",
+        ]
+    )
+    assert str(args_custom.pairs) == "pares.json"
+    assert args_custom.backend == "transformers"
+    assert args_custom.top_k_candidates == 10
+    assert args_custom.threads == 2
+    assert args_custom.repeat == 2
+    assert args_custom.max_length == 512
+    assert args_custom.json is True
+
+    with pytest.raises(SystemExit):
+        parser.parse_args(["bench-rerank", "--top-k-candidates", "15"])
+
+    args_exp = parser.parse_args(["export-bench-pairs"])
+    assert args_exp.comando == "export-bench-pairs"
+
+
+def test_run_rerank_benchmark_agregacion_y_calidad() -> None:
+    """``run_rerank_benchmark`` calienta, recorta a ``top_k_candidates`` y mide hits en top-5."""
+
+    class _CountingFakeReranker(FakeReranker):
+        def __init__(self) -> None:
+            self.calls: list[int] = []
+
+        def score(self, query: str, passages):
+            self.calls.append(len(passages))
+            return super().score(query, passages)
+
+    pairs_data = [
+        {
+            "id": "q1",
+            "query": "incidentes graves",
+            "expected_article_ids": ["DORA:art-19"],
+            "candidates": [
+                {"chunk_id": "c1", "article_id": "OTRO:1", "embedding_text": "texto sin relacion"},
+                {
+                    "chunk_id": "c2",
+                    "article_id": "DORA:art-19",
+                    "embedding_text": "notificacion de incidentes graves",
+                },
+                {"chunk_id": "c3", "article_id": "OTRO:2", "embedding_text": "custodia"},
+            ],
+        },
+        {
+            "id": "q2",
+            "query": "copias seguridad",
+            "expected_article_ids": ["DORA:art-12"],
+            "candidates": [
+                {"chunk_id": "c4", "article_id": "OTRO:3", "embedding_text": "nada"},
+                {"chunk_id": "c5", "article_id": "OTRO:4", "embedding_text": "tampoco"},
+                {
+                    "chunk_id": "c6",
+                    "article_id": "DORA:art-12",
+                    "embedding_text": "copias seguridad",
+                },
+            ],
+        },
+    ]
+
+    reranker = _CountingFakeReranker()
+    res = run_rerank_benchmark(pairs_data, reranker, top_k_candidates=2, repeat=2)
+
+    # 1 llamada de calentamiento + 2 consultas * 2 repeticiones = 5 llamadas, todas de 2 candidatos.
+    assert reranker.calls == [2, 2, 2, 2, 2]
+    assert res["samples"] == 4
+    assert res["queries"] == 2
+    assert res["rerank_p50_ms"] >= 0.0
+    assert res["rerank_p95_ms"] >= res["rerank_p50_ms"]
+    assert res["peak_rss_mb"] > 0.0
+    # q1 acierta (c2 en top-2); q2 falla porque DORA:art-12 estaba en posición 3 y top_k=2.
+    assert res["quality"] == {"top5_hits": 1, "total_queries": 2}
+
+
+def test_bench_rerank_validaciones_threads_y_repeat() -> None:
+    """``--threads 0`` y ``--repeat 0`` lanzan ``ValueError`` en ``bench-rerank``."""
+    args_threads = build_parser().parse_args(["bench-rerank", "--threads", "0"])
+    with pytest.raises(ValueError, match="--threads debe ser >= 1"):
+        _run_bench_rerank(args_threads)
+
+    args_repeat = build_parser().parse_args(["bench-rerank", "--repeat", "0"])
+    with pytest.raises(ValueError, match="--repeat debe ser >= 1"):
+        _run_bench_rerank(args_repeat)

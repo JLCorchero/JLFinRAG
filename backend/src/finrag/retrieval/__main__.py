@@ -6,8 +6,10 @@ import argparse
 import json
 import resource
 import sys
+import time
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 import yaml
 from qdrant_client import QdrantClient
@@ -18,12 +20,13 @@ from finrag.retrieval.config import RetrievalSettings
 from finrag.retrieval.embedder import BgeM3Embedder
 from finrag.retrieval.indexer import build_index, rollback
 from finrag.retrieval.pipeline import Retriever
-from finrag.retrieval.reranker import BgeReranker
+from finrag.retrieval.reranker import Reranker, build_reranker
 from finrag.retrieval.search import HybridSearcher
 
 _DEFAULT_CHUNKS = Path("data/processed/chunks.jsonl")
 _DEFAULT_CACHE_DIR = Path("data/processed/embeddings")
 _DEFAULT_SMOKE_QUERIES = Path("backend/tests/retrieval/smoke_queries.yaml")
+_DEFAULT_BENCH_PAIRS = Path("backend/tests/fixtures/retrieval/bench_pairs.json")
 
 
 def _client(settings: RetrievalSettings) -> QdrantClient:
@@ -128,17 +131,7 @@ def _run_search(args: argparse.Namespace) -> None:
         use_fp16=settings.use_fp16,
         batch_size=settings.embed_batch_size,
     )
-    reranker = (
-        BgeReranker(
-            model_name=settings.reranker_model,
-            device=settings.embed_device,
-            use_fp16=settings.use_fp16,
-            max_length=settings.rerank_max_length,
-            batch_size=settings.rerank_batch_size,
-        )
-        if mode is RetrievalMode.HYBRID_RERANK
-        else None
-    )
+    reranker = build_reranker(settings) if mode is RetrievalMode.HYBRID_RERANK else None
 
     searcher = HybridSearcher(_client(settings), embedder, settings)
     retriever = Retriever(searcher, reranker, settings)
@@ -173,12 +166,10 @@ def _run_bench(args: argparse.Namespace) -> None:
         use_fp16=settings.use_fp16,
         batch_size=settings.embed_batch_size,
     )
-    reranker = BgeReranker(
-        model_name=settings.reranker_model,
+    reranker = build_reranker(
+        settings,
         device=args.device,
-        use_fp16=settings.use_fp16,
         max_length=args.rerank_max_length,
-        batch_size=settings.rerank_batch_size,
     )
     searcher = HybridSearcher(_client(settings), embedder, settings)
     retriever = Retriever(searcher, reranker, settings)
@@ -246,6 +237,157 @@ def _run_bench(args: argparse.Namespace) -> None:
     print(f"RSS pico: {summary['peak_rss_mb']:.2f} MiB")
 
 
+def _run_export_bench_pairs(args: argparse.Namespace) -> None:
+    """Exporta los 20 candidatos híbridos por consulta de humo para benchmarking sin Qdrant."""
+    settings = RetrievalSettings()
+    with args.queries.open("r", encoding="utf-8") as f:
+        smoke_queries: list[dict[str, Any]] = yaml.safe_load(f)
+
+    if not smoke_queries:
+        raise ValueError(f"No hay consultas en {args.queries}")
+
+    embedder = BgeM3Embedder(
+        model_name=settings.embedding_model,
+        device=settings.embed_device,
+        use_fp16=settings.use_fp16,
+        batch_size=settings.embed_batch_size,
+    )
+    searcher = HybridSearcher(_client(settings), embedder, settings)
+    retriever = Retriever(searcher, None, settings)
+
+    exported: list[dict[str, Any]] = []
+    for item in smoke_queries:
+        query = str(item["query"])
+        trace = retriever.retrieve(query, mode=RetrievalMode.HYBRID)
+        exported.append(
+            {
+                "id": item.get("id"),
+                "query": query,
+                "expected_article_ids": list(item.get("expected_article_ids", [])),
+                "candidates": [
+                    {
+                        "chunk_id": cand.chunk.chunk_id,
+                        "article_id": cand.chunk.article_id,
+                        "embedding_text": cand.chunk.embedding_text,
+                    }
+                    for cand in trace.candidates
+                ],
+            }
+        )
+
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(
+        json.dumps(exported, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    print(f"Exportadas {len(exported)} consultas a {args.output}")
+
+
+def run_rerank_benchmark(
+    pairs_data: Sequence[dict[str, Any]],
+    reranker: Reranker,
+    *,
+    top_k_candidates: int,
+    repeat: int,
+) -> dict[str, Any]:
+    """Ejecuta el benchmark de reranker sobre pares fijos (con calentamiento previo)."""
+    if not pairs_data:
+        raise ValueError("El fichero de pares está vacío")
+    if repeat < 1:
+        raise ValueError("--repeat debe ser >= 1")
+    if top_k_candidates < 1:
+        raise ValueError("--top-k-candidates debe ser >= 1")
+
+    first = pairs_data[0]
+    first_candidates = first["candidates"][:top_k_candidates]
+    reranker.score(str(first["query"]), [str(c["embedding_text"]) for c in first_candidates])
+
+    rerank_lat: list[float] = []
+    top5_hits = 0
+
+    for rep_idx in range(repeat):
+        for item in pairs_data:
+            query = str(item["query"])
+            candidates = list(item["candidates"])[:top_k_candidates]
+            passages = [str(c["embedding_text"]) for c in candidates]
+
+            t0 = time.perf_counter()
+            scores = reranker.score(query, passages)
+            rerank_lat.append((time.perf_counter() - t0) * 1000.0)
+
+            if rep_idx == 0:
+                ranked = sorted(
+                    zip(candidates, scores, range(len(candidates)), strict=True),
+                    key=lambda row: (-row[1], row[2]),
+                )
+                top5_articles = {str(cand["article_id"]) for cand, _, _ in ranked[:5]}
+                expected = {str(a) for a in item.get("expected_article_ids", [])}
+                if top5_articles & expected:
+                    top5_hits += 1
+
+    return {
+        "samples": len(rerank_lat),
+        "queries": len(pairs_data),
+        "rerank_p50_ms": round(percentile(rerank_lat, 50), 2),
+        "rerank_p95_ms": round(percentile(rerank_lat, 95), 2),
+        "peak_rss_mb": round(peak_rss_mb(), 2),
+        "quality": {
+            "top5_hits": top5_hits,
+            "total_queries": len(pairs_data),
+        },
+    }
+
+
+def _run_bench_rerank(args: argparse.Namespace) -> None:
+    if args.repeat < 1:
+        raise ValueError("--repeat debe ser >= 1")
+    if args.threads is not None:
+        if args.threads < 1:
+            raise ValueError("--threads debe ser >= 1")
+        if args.backend != "onnx-int8":
+            import torch  # importación perezosa (D10)
+
+            torch.set_num_threads(args.threads)
+
+    pairs_data: list[dict[str, Any]] = json.loads(args.pairs.read_text(encoding="utf-8"))
+    settings = RetrievalSettings()
+    reranker = build_reranker(
+        settings,
+        backend=args.backend,
+        device="cpu",
+        max_length=args.max_length,
+        threads=args.threads,
+    )
+    metrics = run_rerank_benchmark(
+        pairs_data,
+        reranker,
+        top_k_candidates=args.top_k_candidates,
+        repeat=args.repeat,
+    )
+    summary = {
+        "backend": args.backend,
+        "top_k_candidates": args.top_k_candidates,
+        "threads": args.threads,
+        "repeat": args.repeat,
+        "max_length": args.max_length,
+        **metrics,
+    }
+
+    if args.json:
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        return
+
+    print(
+        f"Bench reranker (backend={args.backend}, top_k={args.top_k_candidates}, "
+        f"threads={args.threads}, max_length={args.max_length}, n={summary['samples']})"
+    )
+    print(f"rerank p50: {summary['rerank_p50_ms']:.2f} ms")
+    print(f"rerank p95: {summary['rerank_p95_ms']:.2f} ms")
+    print(f"RSS pico:   {summary['peak_rss_mb']:.2f} MiB")
+    q = summary["quality"]
+    print(f"Calidad:    {q['top5_hits']}/{q['total_queries']} en top-5")
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Construye el parser de la CLI de ``finrag.retrieval``."""
     parser = argparse.ArgumentParser(prog="finrag.retrieval", description="Indexación y búsqueda.")
@@ -287,6 +429,36 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench.add_argument("--queries", type=Path, default=_DEFAULT_SMOKE_QUERIES)
     p_bench.add_argument("--json", action="store_true")
     p_bench.set_defaults(func=_run_bench)
+
+    p_export = sub.add_parser(
+        "export-bench-pairs",
+        help="Exporta los candidatos híbridos de humo para benchmarking sin Qdrant.",
+    )
+    p_export.add_argument("--queries", type=Path, default=_DEFAULT_SMOKE_QUERIES)
+    p_export.add_argument("--output", type=Path, default=_DEFAULT_BENCH_PAIRS)
+    p_export.set_defaults(func=_run_export_bench_pairs)
+
+    p_bench_rerank = sub.add_parser(
+        "bench-rerank",
+        help="Mide solo el reranker sobre un fichero de pares fijos.",
+    )
+    p_bench_rerank.add_argument("--pairs", type=Path, default=_DEFAULT_BENCH_PAIRS)
+    p_bench_rerank.add_argument(
+        "--backend",
+        choices=["flag", "transformers", "onnx-int8"],
+        default="flag",
+    )
+    p_bench_rerank.add_argument(
+        "--top-k-candidates",
+        type=int,
+        choices=[20, 10],
+        default=20,
+    )
+    p_bench_rerank.add_argument("--threads", type=int, default=None)
+    p_bench_rerank.add_argument("--repeat", type=int, default=3)
+    p_bench_rerank.add_argument("--max-length", type=int, default=640)
+    p_bench_rerank.add_argument("--json", action="store_true")
+    p_bench_rerank.set_defaults(func=_run_bench_rerank)
 
     return parser
 

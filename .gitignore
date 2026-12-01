@@ -22,6 +22,7 @@ dist/
 # Datos: el corpus descargado y los artefactos derivados se quedan en local
 data/raw/*
 data/processed/*
+data/models/
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 
