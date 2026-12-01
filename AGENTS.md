@@ -14,7 +14,7 @@ Todo agente que trabaje en este repositorio **debe leer `AGENTS.md` y `MEMORY.md
 1. **Coste estrictamente 0€ (sin tarjeta de crédito):**
    - Embeddings: `BAAI/bge-m3` (local, Dense + Sparse) o `Qwen3-Embedding-0.6B` + `FastEmbed BM25`.
    - Vector DB: **Qdrant** (Docker local + Qdrant Cloud Free Tier 1GB) con búsqueda híbrida nativa (**Dense + Sparse + RRF**).
-   - Reranker: **`BAAI/bge-reranker-v2-m3`** (local CPU/MPS) con interfaz intercambiable.
+   - Reranker: **cross-encoder multilingüe local** (CPU/MPS) con interfaz intercambiable; por defecto el elegido por ablation entre `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` y `BAAI/bge-reranker-v2-m3` (**ADR-004**).
    - LLM Generador: **Google AI Studio (Gemini Flash Free)** + fallback **Groq** / **OpenRouter (`:free`)**, siempre con `temperature=0` y *Structured Outputs*.
    - Observabilidad: **Arize Phoenix** (local open-source) o **Langfuse Free**.
    - Despliegue: Frontend en **Vercel / Cloudflare Pages Free** (o servido desde FastAPI) + Backend en **Hugging Face Spaces (Docker Free)** + **Qdrant Cloud Free**.
@@ -24,7 +24,7 @@ Todo agente que trabaje en este repositorio **debe leer `AGENTS.md` y `MEMORY.md
    - Si un artículo supera el límite de tokens, sub-chunkear manteniendo siempre `article_id` padre y contexto jerárquico.
 3. **Búsqueda Híbrida + Reranker:**
    - Etapa 1: Qdrant Dense + Sparse fusionados con RRF (top-20) + filtros opcionales por normativa/artículo.
-   - Etapa 2: Cross-Encoder Reranker (`bge-reranker-v2-m3`) reduciendo a top-3/5.
+   - Etapa 2: Cross-Encoder Reranker local (interfaz intercambiable, seleccionado por ablation en ADR-004) reduciendo a top-3/5.
 4. **Citas obligatorias y Abstención real ("No lo sé") en doble capa:**
    - **Capa 1 (Pre-LLM determinista):** Si el score máximo del reranker `< τ` (umbral calibrado empíricamente sobre el dataset dorado), devolver abstención estructurada sin invocar al LLM.
    - **Capa 2 (Post-LLM determinista):** El LLM responde en JSON estricto con `status` y `claims[{text, citation_ids}]`, sin texto libre `answer` (ADR-003). Un verificador determinista comprueba que todo `citation_id` existe en los chunks recuperados y que ninguna afirmación queda sin respaldo; si falla, degrada a abstención. El campo `answer` de la respuesta final de la API se construye de forma determinista a partir de los claims verificados.

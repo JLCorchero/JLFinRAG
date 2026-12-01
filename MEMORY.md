@@ -9,7 +9,7 @@
 
 ## 1. Foto Actual (Snapshot)
 - **Última actualización:** 2026-12-01
-- **Fase activa:** Fase 3 **EN CURSO** · rama `fase-3-generation` · T3.0 (prueba de backends del reranker, Hydrogen) en marcha → ADR del reranker → plan de tickets
+- **Fase activa:** Fase 3 **EN CURSO** · rama `fase-3-generation` (subida) · T3.0–T3.2 integrados · **ADR-004 aceptado** (reranker por defecto provisional `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` transformers fp32, top-20, lote 2, 512 tokens, ~5 s en 2 vCPU, smoke 7/8; perfil de calidad bge-reranker-v2-m3 onnx-int8 lote 2; decisión final por ablation en la Fase 4 con umbrales −3 pp Abstention F1 / −5 pp Recall@5 o Citation Recall frente a bge fp32; SLO demo p50 ≤ 9 s / p95 ≤ 12 s, GPU p95 ≤ 3 s; AGENTS.md §1 enmendado) → siguiente: `docs/phases/FASE_3_PLAN_TICKETS.md` (LLM intercambiable, gate τ, JSON estricto, verificador de citas), pre-revisión de Neon vía Terminal 2
 - **Rama / Worktree principal:** `main` (Fases 0, 1 y 2 mergeadas y subidas) · Remoto: `github.com/JLCorchero/JLFinRAG` (privado) · Run Orca: `run_c0b2d86477dc`
 - **Equipo activo (definitivo, AGENTS.md §2):** Orquestador: `Opus 5.5` · Implementador: `Gemini 4 Hydrogen` (`antigravity`, `gemini-4-hydrogen-medium`; `high` solo justificado) · Soporte: `Haiku 5.5` (`claude`, `claude-haiku-5-5`) · Auditoría: `Gemini 4 Neon` (`antigravity`, `gemini-4-neon-high`)
 - **Última auditoría (Gemini 4 Neon):** Fase 2 `APROBADO CON CONDICIONES` (0 P0, 11 P1, 5 P2) → 10 `aplicable-directo` aplicados por Hydrogen en el bucle directo, 3 escalados y decididos (`FASE_2_ENTREGABLE.md` §7, `docs/phases/audits/FASE_2_auditoria.md`)

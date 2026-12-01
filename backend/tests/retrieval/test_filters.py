@@ -102,14 +102,15 @@ def test_settings_valores_por_defecto() -> None:
     assert settings.qdrant_timeout_s == 60.0
     assert settings.qdrant_collection_alias == "finrag_chunks"
     assert settings.embedding_model == "BAAI/bge-m3"
-    assert settings.reranker_model == "BAAI/bge-reranker-v2-m3"
+    assert settings.reranker_model == "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+    assert settings.reranker_backend == "transformers"
+    assert settings.rerank_max_length == 512
+    assert settings.rerank_batch_size == 2
     assert settings.embed_device == "auto"
     assert settings.use_fp16 is False
     assert settings.top_k_candidates == 20
     assert settings.top_k_final == 5
     assert settings.rrf_k == 60
-    assert settings.rerank_max_length == 640
-    assert settings.rerank_batch_size == 8
     assert settings.embed_batch_size == 8
     assert settings.rerank_tau is None
 

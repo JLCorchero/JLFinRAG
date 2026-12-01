@@ -43,7 +43,7 @@ def test_bench_parse_args_por_defecto_y_personalizados() -> None:
     assert args_def.device == "cpu"
     assert args_def.threads is None
     assert args_def.repeat == 3
-    assert args_def.rerank_max_length == 640
+    assert args_def.rerank_max_length == 512
     assert args_def.tau == 0.0
     assert args_def.json is False
 
