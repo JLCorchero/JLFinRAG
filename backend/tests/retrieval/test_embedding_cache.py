@@ -99,3 +99,20 @@ def test_save_round_trip_con_fake_embedder(tmp_path: Path) -> None:
     ruta = tmp_path / "fake.npz"
     save_embeddings(ruta, chunk_ids, embeddings)
     _assert_embeddings_iguales(load_embeddings(ruta, chunk_ids), embeddings)
+
+
+def test_save_es_legible_con_allow_pickle_false(tmp_path: Path) -> None:
+    """El fichero guardado se puede leer con ``np.load(..., allow_pickle=False)``.
+
+    Regresión de seguridad: una caché manipulada no debe poder ejecutar código,
+    por lo que ``chunk_ids`` se guarda como unicode (no como object/pickle).
+    """
+    import numpy as np
+
+    chunk_ids, embeddings = _fixture_embeddings()
+    ruta = tmp_path / "seguro.npz"
+    save_embeddings(ruta, chunk_ids, embeddings)
+
+    with np.load(ruta, allow_pickle=False) as datos:
+        assert [str(c) for c in datos["chunk_ids"]] == chunk_ids
+        assert datos["dense"].shape[0] == len(chunk_ids)

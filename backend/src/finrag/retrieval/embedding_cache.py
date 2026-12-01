@@ -63,7 +63,7 @@ def save_embeddings(
         with os.fdopen(fd, "wb") as f:
             np.savez(
                 f,
-                chunk_ids=np.asarray(list(chunk_ids), dtype=object),
+                chunk_ids=np.asarray(list(chunk_ids), dtype=np.str_),
                 dense=dense,
                 offsets=np_offsets,
                 indices=np_indices,
@@ -82,7 +82,7 @@ def load_embeddings(path: Path, expected_chunk_ids: Sequence[str]) -> list[Embed
     Lanza ``ValueError`` si los ids guardados no coinciden 1 a 1 y en orden con
     ``expected_chunk_ids``.
     """
-    with np.load(path, allow_pickle=True) as datos:
+    with np.load(path, allow_pickle=False) as datos:
         guardados = [str(c) for c in datos["chunk_ids"]]
         esperados = list(expected_chunk_ids)
         if guardados != esperados:
