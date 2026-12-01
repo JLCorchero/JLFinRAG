@@ -21,8 +21,10 @@ from finrag.contracts.generation import (
     ProviderOutcome,
     strict_json_schema,
 )
+from finrag.generation.cache import LLMCache
 from finrag.generation.config import GenerationSettings, SchemaMode
 from finrag.generation.errors import ErrorKind, ProviderError
+from finrag.generation.prompt import PROMPT_VERSION
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +40,7 @@ class ProviderReply:
     latency_ms: float
     http_status: int | None = None
     usage: dict[str, int] | None = None
+    served_model: str | None = None
 
 
 @runtime_checkable
@@ -219,14 +222,19 @@ class GeminiProvider:
             raise ProviderError(ErrorKind.RETRYABLE, None, "Gemini transport error") from exc
 
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        served_model = getattr(response, "model_version", None) or self.model
 
         # Respuestas límite (sin candidatos, MAX_TOKENS o texto vacío) → JSON inválido.
         candidates = getattr(response, "candidates", None) or []
         if not candidates:
-            return ProviderReply(text="", latency_ms=elapsed_ms, http_status=200)
+            return ProviderReply(
+                text="", latency_ms=elapsed_ms, http_status=200, served_model=served_model
+            )
         finish_reason = getattr(candidates[0], "finish_reason", None)
         if finish_reason is not None and str(finish_reason).endswith("MAX_TOKENS"):
-            return ProviderReply(text="", latency_ms=elapsed_ms, http_status=200)
+            return ProviderReply(
+                text="", latency_ms=elapsed_ms, http_status=200, served_model=served_model
+            )
 
         text = response.text or ""
         usage: dict[str, int] | None = None
@@ -238,7 +246,13 @@ class GeminiProvider:
             if getattr(usage_meta, "candidates_token_count", None) is not None:
                 usage["output_tokens"] = int(usage_meta.candidates_token_count)
 
-        return ProviderReply(text=text, latency_ms=elapsed_ms, http_status=200, usage=usage)
+        return ProviderReply(
+            text=text,
+            latency_ms=elapsed_ms,
+            http_status=200,
+            usage=usage,
+            served_model=served_model,
+        )
 
 
 class OpenAICompatibleProvider:
@@ -352,13 +366,18 @@ class OpenAICompatibleProvider:
             raise ProviderError(ErrorKind.RETRYABLE, None, f"{self.name} transport error") from exc
 
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        served_model = getattr(completion, "model", None) or self.model
 
         if not completion.choices:
-            return ProviderReply(text="", latency_ms=elapsed_ms, http_status=200)
+            return ProviderReply(
+                text="", latency_ms=elapsed_ms, http_status=200, served_model=served_model
+            )
 
         choice = completion.choices[0]
         if choice.finish_reason == "length" or choice.message.content is None:
-            return ProviderReply(text="", latency_ms=elapsed_ms, http_status=200)
+            return ProviderReply(
+                text="", latency_ms=elapsed_ms, http_status=200, served_model=served_model
+            )
 
         usage: dict[str, int] | None = None
         if completion.usage is not None:
@@ -372,6 +391,7 @@ class OpenAICompatibleProvider:
             latency_ms=elapsed_ms,
             http_status=200,
             usage=usage,
+            served_model=served_model,
         )
 
 
@@ -393,7 +413,7 @@ class FallbackChain:
         providers: Sequence[LLMProvider],
         *,
         cache: LLMCacheProtocol | None = None,
-        prompt_version: str = "v1",
+        prompt_version: str = PROMPT_VERSION,
     ) -> None:
         self._providers = list(providers)
         self._cache = cache
@@ -482,13 +502,14 @@ class FallbackChain:
                     )
                     break
 
+                attempt_model = reply.served_model or provider.model
                 try:
                     parsed = schema.model_validate_json(reply.text)
                 except ValidationError as exc:
                     attempts.append(
                         ProviderAttempt(
                             provider=provider.name,
-                            model=provider.model,
+                            model=attempt_model,
                             outcome=ProviderOutcome.INVALID_JSON,
                             latency_ms=reply.latency_ms,
                             http_status=reply.http_status,
@@ -505,7 +526,7 @@ class FallbackChain:
                 attempts.append(
                     ProviderAttempt(
                         provider=provider.name,
-                        model=provider.model,
+                        model=attempt_model,
                         outcome=ProviderOutcome.OK,
                         latency_ms=reply.latency_ms,
                         http_status=reply.http_status,
@@ -517,7 +538,7 @@ class FallbackChain:
                     parsed=parsed,
                     attempts=attempts,
                     provider=provider.name,
-                    model=provider.model,
+                    model=attempt_model,
                 )
 
         return ChainResult(parsed=None, attempts=attempts, provider=None, model=None)
@@ -527,9 +548,12 @@ def build_provider_chain(
     settings: GenerationSettings,
     *,
     cache: LLMCacheProtocol | None = None,
-    prompt_version: str = "v1",
+    prompt_version: str = PROMPT_VERSION,
 ) -> FallbackChain:
     """Construye ``FallbackChain`` en el orden configurado en ``GenerationSettings``."""
+    resolved_cache = cache
+    if resolved_cache is None and settings.llm_cache_dir is not None:
+        resolved_cache = LLMCache(settings.llm_cache_dir)
     providers: list[LLMProvider] = []
     for name in settings.provider_order:
         if name == "gemini":
@@ -573,4 +597,4 @@ def build_provider_chain(
         else:
             logger.warning("Proveedor desconocido en provider_order: %s", name)
 
-    return FallbackChain(providers, cache=cache, prompt_version=prompt_version)
+    return FallbackChain(providers, cache=resolved_cache, prompt_version=prompt_version)

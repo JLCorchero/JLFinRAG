@@ -36,13 +36,13 @@ class GenerationSettings(BaseSettings):
 
     llm_primary: str = "gemini-3.8-flash"
     groq_model: str = "openai/gpt-oss-20b"
-    openrouter_model: str = "openrouter/free"
+    openrouter_model: str = "nvidia/nemotron-3.5-super-vl:free"
 
     provider_order: list[str] = Field(default_factory=lambda: ["gemini", "groq", "openrouter"])
 
     gemini_schema_mode: SchemaMode = SchemaMode.JSON_SCHEMA_STRIPPED
     groq_schema_mode: SchemaMode = SchemaMode.JSON_SCHEMA_STRICT
-    openrouter_schema_mode: SchemaMode = SchemaMode.JSON_OBJECT
+    openrouter_schema_mode: SchemaMode = SchemaMode.JSON_SCHEMA_STRIPPED
 
     llm_timeout_s: float = Field(default=20.0, gt=0, allow_inf_nan=False)
     llm_max_output_tokens: int = Field(default=1024, ge=1)

@@ -535,6 +535,34 @@ def test_openrouter_default_headers_are_sent(sample_messages: list[dict[str, str
     assert captured_headers.get("x-title") == "FinRAG"
 
 
+def test_served_model_propagates_to_chain_result_and_attempt(
+    sample_messages: list[dict[str, str]],
+) -> None:
+    """``served_model`` de Gemini y OpenAI-compatible se propaga a ``ChainResult.model``."""
+    gemini = _make_gemini(
+        lambda _req: gemini_ok_response(VALID_ANSWER_JSON, model_version="gemini-3.8-flash-001")
+    )
+    res_gemini = FallbackChain([gemini]).complete(sample_messages)
+    assert res_gemini.model == "gemini-3.8-flash-001"
+    assert res_gemini.attempts[0].model == "gemini-3.8-flash-001"
+
+    groq = _make_openai_compat(
+        "groq",
+        lambda _req: openai_ok_response(VALID_ANSWER_JSON, model="openai/gpt-oss-20b-202601"),
+    )
+    res_groq = FallbackChain([groq]).complete(sample_messages)
+    assert res_groq.model == "openai/gpt-oss-20b-202601"
+    assert res_groq.attempts[0].model == "openai/gpt-oss-20b-202601"
+
+
+def test_openrouter_default_model_is_concrete_free_not_router() -> None:
+    """Por defecto OpenRouter usa un modelo ``:free`` concreto, no ``openrouter/free``."""
+    settings = GenerationSettings(_env_file=None)  # type: ignore[call-arg]
+    assert settings.openrouter_model.endswith(":free")
+    assert settings.openrouter_model != "openrouter/free"
+    assert settings.openrouter_schema_mode is SchemaMode.JSON_SCHEMA_STRIPPED
+
+
 @pytest.mark.network
 @pytest.mark.parametrize("provider_name", ["gemini", "groq", "openrouter"])
 def test_network_provider_smoke(provider_name: str) -> None:

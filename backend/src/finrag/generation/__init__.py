@@ -1,7 +1,9 @@
 """Capa de generación LLM, proveedores, caché y verificación de citas de FinRAG."""
 
+from finrag.generation.cache import LLMCache
 from finrag.generation.config import GenerationSettings, SchemaMode
 from finrag.generation.errors import ErrorKind, ProviderError
+from finrag.generation.prompt import PROMPT_VERSION, SYSTEM_PROMPT, build_messages
 from finrag.generation.providers import (
     GROQ_BASE_URL,
     OPENROUTER_BASE_URL,
@@ -18,16 +20,20 @@ from finrag.generation.providers import (
 __all__ = [
     "GROQ_BASE_URL",
     "OPENROUTER_BASE_URL",
+    "PROMPT_VERSION",
+    "SYSTEM_PROMPT",
     "ChainResult",
     "ErrorKind",
     "FallbackChain",
     "GeminiProvider",
     "GenerationSettings",
+    "LLMCache",
     "LLMCacheProtocol",
     "LLMProvider",
     "OpenAICompatibleProvider",
     "ProviderError",
     "ProviderReply",
     "SchemaMode",
+    "build_messages",
     "build_provider_chain",
 ]

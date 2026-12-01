@@ -52,20 +52,25 @@ class FakeMemoryCache:
         self.store[key] = value
 
 
-def gemini_ok_response(text: str, *, finish_reason: str = "STOP") -> httpx.Response:
+def gemini_ok_response(
+    text: str,
+    *,
+    finish_reason: str = "STOP",
+    model_version: str | None = None,
+) -> httpx.Response:
     """Construye una respuesta HTTP 200 válida en formato ``google-genai``."""
-    return httpx.Response(
-        200,
-        json={
-            "candidates": [
-                {
-                    "content": {"role": "model", "parts": [{"text": text}]},
-                    "finishReason": finish_reason,
-                }
-            ],
-            "usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 12},
-        },
-    )
+    payload: dict[str, Any] = {
+        "candidates": [
+            {
+                "content": {"role": "model", "parts": [{"text": text}]},
+                "finishReason": finish_reason,
+            }
+        ],
+        "usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 12},
+    }
+    if model_version is not None:
+        payload["modelVersion"] = model_version
+    return httpx.Response(200, json=payload)
 
 
 def openai_ok_response(
@@ -73,6 +78,7 @@ def openai_ok_response(
     *,
     finish_reason: str = "stop",
     empty_choices: bool = False,
+    model: str = "test-model",
 ) -> httpx.Response:
     """Construye una respuesta HTTP 200 válida en formato OpenAI Chat Completions."""
     choices: list[dict[str, Any]] = (
@@ -92,7 +98,7 @@ def openai_ok_response(
             "id": "chatcmpl-test",
             "object": "chat.completion",
             "created": 1700000000,
-            "model": "test-model",
+            "model": model,
             "choices": choices,
             "usage": {"prompt_tokens": 10, "completion_tokens": 12, "total_tokens": 22},
         },
