@@ -405,8 +405,9 @@ def test_engine_unexpected_verifier_exception_degrades_to_provider_error(
 ) -> None:
     """Excepción inesperada en ``verify`` -> ``provider_error`` sin texto de usuario/chunks."""
     secret_query = "¿Consulta privada XYZ-987?"
-    trace = _sample_trace(gate_passed=True)
-    trace = make_trace(query=secret_query, candidates=trace.candidates, final=trace.final, tau=0.5)
+    secret_chunk_text = "FRAGMENTO_PRIVADO_VERIFIER_987"
+    c1 = make_retrieved(citation_id="C1", chunk=make_chunk(text=secret_chunk_text))
+    trace = make_trace(query=secret_query, candidates=[c1], final=[c1], tau=0.5)
     retriever = FakeRetriever(trace)
     provider = FakeProvider(
         reply_text=LLMStructuredAnswer(
@@ -416,7 +417,7 @@ def test_engine_unexpected_verifier_exception_degrades_to_provider_error(
     )
 
     def broken_verify(_answer: Any, _trace: Any) -> Any:
-        raise ValueError(f"Error interno con {secret_query}")
+        raise ValueError(f"Error interno con {secret_query} y {secret_chunk_text}")
 
     monkeypatch.setattr("finrag.generation.engine.verify", broken_verify)
     engine = FinRAGEngine(retriever, FallbackChain([provider]), tau=0.5)
@@ -432,7 +433,37 @@ def test_engine_unexpected_verifier_exception_degrades_to_provider_error(
     assert response.generation is not None
     assert response.generation.verify_ms is None
     assert secret_query not in caplog.text
+    assert secret_chunk_text not in caplog.text
     FinRAGResponse.model_validate(response.model_dump())
+
+
+def test_engine_tau_none_with_hybrid_rerank_delegates_and_propagates_missing_tau() -> None:
+    """``tau=None`` con ``HYBRID_RERANK`` delega en el retriever y propaga su ``ValueError``."""
+    trace = _sample_trace(gate_passed=True)
+    retriever_with_default = FakeRetriever(trace)
+    provider = FakeProvider(
+        reply_text=LLMStructuredAnswer(
+            status=AnswerStatus.ANSWERED,
+            claims=[LLMClaim(text="Afirmación [C1].", citation_ids=["C1"])],
+        ).model_dump_json()
+    )
+    engine = FinRAGEngine(retriever_with_default, FallbackChain([provider]), tau=None)
+    response = engine.answer(QueryRequest(query=trace.query, mode=RetrievalMode.HYBRID_RERANK))
+
+    assert retriever_with_default.calls[0][3] is None
+    assert response.status is AnswerStatus.ANSWERED
+
+    # Si el retriever tampoco tiene rerank_tau, ValueError se propaga sin llamar al LLM.
+    strict_retriever = FakeRetriever(
+        ValueError("El modo hybrid_rerank requiere un umbral tau explícito o en settings")
+    )
+    provider_unused = FakeProvider(reply_text="{}")
+    strict_engine = FinRAGEngine(strict_retriever, FallbackChain([provider_unused]), tau=None)
+
+    with pytest.raises(ValueError, match="tau"):
+        strict_engine.answer(QueryRequest(query=trace.query, mode=RetrievalMode.HYBRID_RERANK))
+
+    assert len(provider_unused.calls) == 0
 
 
 def test_engine_retriever_exception_propagates() -> None:

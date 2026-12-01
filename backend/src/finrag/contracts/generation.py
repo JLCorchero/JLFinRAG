@@ -423,6 +423,15 @@ class FinRAGResponse(BaseModel):
                         raise ValueError(
                             f"{self.abstention_reason.value} requiere generation.verify_ms=None"
                         )
+                    if self.abstention_reason is AbstentionReason.PROVIDER_ERROR:
+                        if self.llm_provider is not None or self.llm_model is not None:
+                            raise ValueError(
+                                "provider_error no debe informar llm_provider ni llm_model"
+                            )
+                    elif self.llm_provider is None or self.llm_model is None:
+                        raise ValueError(
+                            f"{self.abstention_reason.value} requiere llm_provider y llm_model"
+                        )
                 elif self.abstention_reason is AbstentionReason.CITATION_VERIFICATION_FAILED:
                     if self.verification is None or self.verification.passed:
                         raise ValueError(
@@ -431,5 +440,9 @@ class FinRAGResponse(BaseModel):
                     if self.generation.verify_ms is None:
                         raise ValueError(
                             "citation_verification_failed requiere generation.verify_ms"
+                        )
+                    if self.llm_provider is None or self.llm_model is None:
+                        raise ValueError(
+                            f"{self.abstention_reason.value} requiere llm_provider y llm_model"
                         )
         return self

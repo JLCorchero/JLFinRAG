@@ -94,4 +94,27 @@ git tag bench-minilm-<id> && git push origin bench-minilm-<id>   # solo MiniLM
 - **Pendientes de la Fase 4:** P1-10 (alcance en `embedding_text` de los RTS, smoke-7), P1-11 (temperature scaling), ablation del reranker según ADR-004 §4.
 
 ## 7. Auditoría de cierre (Gemini 4 Neon)
-Pendiente: `docs/phases/audits/FASE_3_auditoria.md`.
+`docs/phases/audits/FASE_3_auditoria.md`: **`APROBADO CON CONDICIONES`** (0 P0, 8 P1, 4 P2).
+
+- **Resueltos por el Orquestador:**
+  - P1-1: `data/cache/` en `.gitignore` y retirada de las 4 entradas de caché versionadas por error, sin secretos;
+  - P1-8: `MEMORY.md`;
+  - P2-4: fecha de ADR-001.
+- **Aplicados por Hydrogen en el bucle directo:**
+  - P1-2: un `PROVIDER_ORDER` vacío vuelve al orden vigente (`NoDecode` en pydantic-settings);
+  - P1-3: la clave de caché incluye el hash del esquema y `extra_body`, y se persiste `served_model`;
+  - P1-4: Gemini protege `response.text` ante `SAFETY`, `MAX_TOKENS` o candidatos vacíos y pasa por reintento y fallback;
+  - P1-5: el turno de corrección se añade al último mensaje `user` y los roles siguen alternando;
+  - P1-7: tests de los caminos defensivos del motor;
+  - P2-1 a P2-3, y `OPENROUTER_DISABLE_REASONING` configurable (pregunta de desafío 2).
+- **Escalado y autorizado por el usuario:** P1-6, invariantes de `llm_provider`/`llm_model` por motivo de abstención en `FinRAGResponse`.
+- **Abierto para fases siguientes:**
+  - el juez de RAGAS en la Fase 4 (pregunta 1: el generador primario ahora es Groq);
+  - distinguir en Phoenix los fallos internos del verificador en la Fase 5 (pregunta 3).
+- **Verificación final:**
+  - `make check` con **504 passed, 12 deselected**;
+  - humo real 5/5 correcto. La pregunta multi-norma la respondió **OpenRouter** tras fallar Groq y Gemini: la cadena de fallback completa queda probada en real.
+- **Revisión de secretos:**
+  - `.env` está ignorado y nunca se ha commiteado;
+  - ninguna clave real aparece en el repo ni en el historial;
+  - solo hay claves falsas de test.

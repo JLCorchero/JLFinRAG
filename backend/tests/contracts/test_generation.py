@@ -498,6 +498,40 @@ def test_finrag_response_abstained_invariants() -> None:
         abstention_reason=AbstentionReason.PROVIDER_ERROR,
     )
     assert provider_err.verification is None
+    assert provider_err.llm_provider is None
+    assert provider_err.llm_model is None
+
+    # PROVIDER_ERROR exige llm_provider=None y llm_model=None.
+    with pytest.raises(ValidationError):
+        make_response(
+            status=AnswerStatus.ABSTAINED,
+            abstention_reason=AbstentionReason.PROVIDER_ERROR,
+            llm_provider="groq",
+        )
+    with pytest.raises(ValidationError):
+        make_response(
+            status=AnswerStatus.ABSTAINED,
+            abstention_reason=AbstentionReason.PROVIDER_ERROR,
+            llm_model="openai/gpt-oss-20b",
+        )
+
+    # LLM_DECLINED y CITATION_VERIFICATION_FAILED exigen llm_provider y llm_model no nulos.
+    for reason in (
+        AbstentionReason.LLM_DECLINED,
+        AbstentionReason.CITATION_VERIFICATION_FAILED,
+    ):
+        with pytest.raises(ValidationError):
+            make_response(
+                status=AnswerStatus.ABSTAINED,
+                abstention_reason=reason,
+                llm_provider=None,
+            )
+        with pytest.raises(ValidationError):
+            make_response(
+                status=AnswerStatus.ABSTAINED,
+                abstention_reason=reason,
+                llm_model=None,
+            )
 
     for reason in (AbstentionReason.LLM_DECLINED, AbstentionReason.PROVIDER_ERROR):
         with pytest.raises(ValidationError):

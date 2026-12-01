@@ -308,6 +308,7 @@ def make_response(**overrides: Any) -> FinRAGResponse:
                 ],
                 prompt_version="v1",
             )
+        without_provider = is_layer1 or reason is AbstentionReason.PROVIDER_ERROR
         defaults = {
             "request_id": "req-002",
             "query": trace.query,
@@ -319,8 +320,8 @@ def make_response(**overrides: Any) -> FinRAGResponse:
             "retrieval_trace": trace,
             "verification": verification,
             "generation": generation,
-            "llm_provider": None if is_layer1 else "google_ai_studio",
-            "llm_model": None if is_layer1 else "gemini-3.8-flash",
+            "llm_provider": None if without_provider else "google_ai_studio",
+            "llm_model": None if without_provider else "gemini-3.8-flash",
             "latency_ms": 65.0,
         }
 

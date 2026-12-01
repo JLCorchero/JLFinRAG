@@ -80,6 +80,18 @@ class FinRAGEngine:
         tau: float | None,
         prompt_version: str = PROMPT_VERSION,
     ) -> None:
+        """Inicializa el motor RAG.
+
+        Args:
+            retriever: Recuperador conforme a ``RetrieverProtocol``.
+            chain: Cadena de proveedores LLM conforme a ``ChainProtocol``.
+            tau: Umbral de corte del reranker en ``[0, 1]`` o ``None``. Con
+                ``tau=None`` y ``mode=HYBRID_RERANK``, el motor delega en el
+                ``rerank_tau`` configurado en el ``retriever``; si este también
+                es ``None``, ``retriever.retrieve`` lanzará ``ValueError`` y se
+                propagará al llamante sin invocar al LLM.
+            prompt_version: Versión de plantilla incluida en ``GenerationTrace``.
+        """
         if tau is not None and (not math.isfinite(tau) or not 0.0 <= tau <= 1.0):
             raise ValueError("El umbral tau debe estar en el rango [0, 1]")
         self._retriever = retriever

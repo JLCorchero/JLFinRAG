@@ -21,7 +21,7 @@ from finrag.contracts.generation import (
     ProviderOutcome,
     strict_json_schema,
 )
-from finrag.generation.cache import LLMCache
+from finrag.generation.cache import CacheEntry, LLMCache
 from finrag.generation.config import GenerationSettings, SchemaMode
 from finrag.generation.errors import ErrorKind, ProviderError
 from finrag.generation.prompt import PROMPT_VERSION
@@ -56,11 +56,15 @@ class LLMCacheProtocol(Protocol):
         messages: Sequence[Mapping[str, str]],
         schema_name: str,
         schema_mode: SchemaMode,
+        schema_json: Mapping[str, Any] | None = None,
+        extra_body: Mapping[str, Any] | None = None,
     ) -> str: ...
 
     def get(self, key: str) -> str | None: ...
 
-    def put(self, key: str, value: str) -> None: ...
+    def get_entry(self, key: str) -> CacheEntry | None: ...
+
+    def put(self, key: str, value: str, *, served_model: str | None = None) -> None: ...
 
 
 @runtime_checkable
@@ -122,6 +126,46 @@ def _build_correction_turn(exc: ValidationError) -> str:
     )
 
 
+def _append_correction_to_last_user(
+    messages: Sequence[Mapping[str, str]],
+    correction: str,
+) -> list[dict[str, str]]:
+    """Añade ``correction`` al último turno ``user`` para mantener la alternancia de roles."""
+    copied = [{"role": m["role"], "content": m["content"]} for m in messages]
+    for idx in range(len(copied) - 1, -1, -1):
+        if copied[idx]["role"] == "user":
+            copied[idx]["content"] = f"{copied[idx]['content']}\n\n{correction}"
+            return copied
+    copied.append({"role": "user", "content": correction})
+    return copied
+
+
+def build_response_format(
+    schema: type[BaseModel],
+    schema_mode: SchemaMode,
+) -> dict[str, Any]:
+    """Construye ``response_format`` compatible con OpenAI Chat Completions según ``SchemaMode``."""
+    if schema_mode is SchemaMode.JSON_SCHEMA_STRICT:
+        return {
+            "type": "json_schema",
+            "json_schema": {
+                "name": schema.__name__,
+                "strict": True,
+                "schema": strict_json_schema(schema, strip_validation_keywords=False),
+            },
+        }
+    if schema_mode is SchemaMode.JSON_SCHEMA_STRIPPED:
+        return {
+            "type": "json_schema",
+            "json_schema": {
+                "name": schema.__name__,
+                "strict": False,
+                "schema": strict_json_schema(schema, strip_validation_keywords=True),
+            },
+        }
+    return {"type": "json_object"}
+
+
 class GeminiProvider:
     """Proveedor nativo de Gemini mediante ``google-genai`` (D1)."""
 
@@ -130,8 +174,8 @@ class GeminiProvider:
         *,
         model: str,
         api_key: SecretStr | None,
-        timeout_s: float = 20.0,
-        max_output_tokens: int = 1024,
+        timeout_s: float = 10.0,
+        max_output_tokens: int = 2048,
         schema_mode: SchemaMode = SchemaMode.JSON_SCHEMA_STRIPPED,
         http_client: httpx.Client | None = None,
     ) -> None:
@@ -224,19 +268,26 @@ class GeminiProvider:
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         served_model = getattr(response, "model_version", None) or self.model
 
-        # Respuestas límite (sin candidatos, MAX_TOKENS o texto vacío) → JSON inválido.
+        # Respuestas límite (sin candidatos, MAX_TOKENS, SAFETY o sin texto) → JSON inválido.
         candidates = getattr(response, "candidates", None) or []
         if not candidates:
             return ProviderReply(
                 text="", latency_ms=elapsed_ms, http_status=200, served_model=served_model
             )
         finish_reason = getattr(candidates[0], "finish_reason", None)
-        if finish_reason is not None and str(finish_reason).endswith("MAX_TOKENS"):
+        finish_reason_str = str(finish_reason) if finish_reason is not None else ""
+        if finish_reason_str.endswith(
+            ("MAX_TOKENS", "SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII")
+        ):
             return ProviderReply(
                 text="", latency_ms=elapsed_ms, http_status=200, served_model=served_model
             )
 
-        text = response.text or ""
+        try:
+            raw_text = response.text
+        except ValueError:
+            raw_text = ""
+        text = raw_text or ""
         usage: dict[str, int] | None = None
         usage_meta = getattr(response, "usage_metadata", None)
         if usage_meta is not None:
@@ -265,8 +316,8 @@ class OpenAICompatibleProvider:
         model: str,
         base_url: str,
         api_key: SecretStr | None,
-        timeout_s: float = 20.0,
-        max_output_tokens: int = 1024,
+        timeout_s: float = 10.0,
+        max_output_tokens: int = 2048,
         schema_mode: SchemaMode = SchemaMode.JSON_OBJECT,
         default_headers: Mapping[str, str] | None = None,
         extra_body: Mapping[str, Any] | None = None,
@@ -295,36 +346,15 @@ class OpenAICompatibleProvider:
     def has_key(self) -> bool:
         return self._api_key is not None
 
+    @property
+    def extra_body(self) -> dict[str, Any] | None:
+        return dict(self._extra_body) if self._extra_body is not None else None
+
     def __repr__(self) -> str:
         return (
             f"OpenAICompatibleProvider(name={self.name!r}, model={self.model!r}, "
             f"schema_mode={self.schema_mode.value!r}, has_key={self.has_key})"
         )
-
-    @staticmethod
-    def _build_response_format(
-        schema: type[BaseModel],
-        schema_mode: SchemaMode,
-    ) -> dict[str, Any]:
-        if schema_mode is SchemaMode.JSON_SCHEMA_STRICT:
-            return {
-                "type": "json_schema",
-                "json_schema": {
-                    "name": schema.__name__,
-                    "strict": True,
-                    "schema": strict_json_schema(schema, strip_validation_keywords=False),
-                },
-            }
-        if schema_mode is SchemaMode.JSON_SCHEMA_STRIPPED:
-            return {
-                "type": "json_schema",
-                "json_schema": {
-                    "name": schema.__name__,
-                    "strict": False,
-                    "schema": strict_json_schema(schema, strip_validation_keywords=True),
-                },
-            }
-        return {"type": "json_object"}
 
     def complete(
         self,
@@ -337,7 +367,7 @@ class OpenAICompatibleProvider:
                 ErrorKind.NON_RETRYABLE, None, f"{self.name} API key no configurada"
             )
 
-        response_format = self._build_response_format(schema, schema_mode)
+        response_format = build_response_format(schema, schema_mode)
         payload_messages: list[dict[str, str]] = [
             {"role": m["role"], "content": m["content"]} for m in messages
         ]
@@ -429,6 +459,7 @@ class FallbackChain:
     ) -> ChainResult:
         """Recorre los proveedores hasta obtener un ``LLMStructuredAnswer`` o agotar cadena."""
         attempts: list[ProviderAttempt] = []
+        schema_json = schema.model_json_schema()
 
         for provider in self._providers:
             if not provider.has_key:
@@ -453,11 +484,13 @@ class FallbackChain:
                     messages=messages,
                     schema_name=schema.__name__,
                     schema_mode=provider.schema_mode,
+                    schema_json=schema_json,
+                    extra_body=getattr(provider, "extra_body", None),
                 )
-                cached_raw = self._cache.get(cache_key)
-                if cached_raw is not None:
+                cached_entry = self._cache.get_entry(cache_key)
+                if cached_entry is not None:
                     try:
-                        parsed_cached = schema.model_validate_json(cached_raw)
+                        parsed_cached = schema.model_validate_json(cached_entry.text)
                     except ValidationError:
                         logger.warning(
                             "Entrada de caché corrupta para %s/%s; se ignora.",
@@ -465,10 +498,11 @@ class FallbackChain:
                             provider.model,
                         )
                     else:
+                        hit_model = cached_entry.served_model or provider.model
                         attempts.append(
                             ProviderAttempt(
                                 provider=provider.name,
-                                model=provider.model,
+                                model=hit_model,
                                 outcome=ProviderOutcome.CACHE_HIT,
                                 latency_ms=0.0,
                                 http_status=None,
@@ -478,7 +512,7 @@ class FallbackChain:
                             parsed=parsed_cached,
                             attempts=attempts,
                             provider=provider.name,
-                            model=provider.model,
+                            model=hit_model,
                         )
 
             current_messages: list[Mapping[str, str]] = list(messages)
@@ -519,10 +553,9 @@ class FallbackChain:
                         )
                     )
                     if attempt_idx == 0:
-                        current_messages = [
-                            *messages,
-                            {"role": "user", "content": _build_correction_turn(exc)},
-                        ]
+                        current_messages = _append_correction_to_last_user(
+                            messages, _build_correction_turn(exc)
+                        )
                         continue
                     break
 
@@ -536,7 +569,7 @@ class FallbackChain:
                     )
                 )
                 if self._cache is not None and cache_key is not None:
-                    self._cache.put(cache_key, reply.text)
+                    self._cache.put(cache_key, reply.text, served_model=attempt_model)
                 return ChainResult(
                     parsed=parsed,
                     attempts=attempts,
@@ -597,7 +630,11 @@ def build_provider_chain(
                     },
                     # Los modelos :free de OpenRouter activan reasoning por defecto y consumen
                     # el presupuesto de salida antes de emitir JSON (T3.7b).
-                    extra_body={"reasoning": {"enabled": False}},
+                    extra_body=(
+                        {"reasoning": {"enabled": False}}
+                        if settings.openrouter_disable_reasoning
+                        else None
+                    ),
                 )
             )
         else:

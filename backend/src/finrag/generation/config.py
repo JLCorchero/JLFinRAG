@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from enum import StrEnum
 from pathlib import Path
+from typing import Annotated
 
 from pydantic import AliasChoices, Field, SecretStr, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+_DEFAULT_PROVIDER_ORDER: tuple[str, ...] = ("groq", "gemini", "openrouter")
 
 
 class SchemaMode(StrEnum):
@@ -40,7 +43,9 @@ class GenerationSettings(BaseSettings):
 
     # Groq primero: latencia (~1,2 s) y fiabilidad medidas en el humo real de T3.7; Gemini Flash
     # gratuito devolvía 503/504 (revisión de ADR-001, aprobada por el usuario el 2026-12-01).
-    provider_order: list[str] = Field(default_factory=lambda: ["groq", "gemini", "openrouter"])
+    provider_order: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: list(_DEFAULT_PROVIDER_ORDER)
+    )
 
     gemini_schema_mode: SchemaMode = SchemaMode.JSON_SCHEMA_STRIPPED
     groq_schema_mode: SchemaMode = SchemaMode.JSON_SCHEMA_STRICT
@@ -52,6 +57,7 @@ class GenerationSettings(BaseSettings):
 
     openrouter_http_referer: str = "https://github.com/finrag"
     openrouter_app_title: str = "FinRAG"
+    openrouter_disable_reasoning: bool = True
 
     @field_validator("gemini_api_key", "groq_api_key", "openrouter_api_key", mode="before")
     @classmethod
@@ -75,5 +81,5 @@ class GenerationSettings(BaseSettings):
         """Permite configurar ``PROVIDER_ORDER`` como lista o cadena separada por comas."""
         if isinstance(value, str):
             items = [item.strip().lower() for item in value.split(",") if item.strip()]
-            return items or ["gemini", "groq", "openrouter"]
+            return items or list(_DEFAULT_PROVIDER_ORDER)
         return value

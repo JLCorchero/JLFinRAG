@@ -39,8 +39,23 @@ def test_make_key_changes_with_prompt_version_model_and_schema_mode(
     k_prompt = cache.make_key(**{**base_kwargs, "prompt_version": "v2"})  # type: ignore[arg-type]
     k_model = cache.make_key(**{**base_kwargs, "model": "openai/gpt-oss-120b"})  # type: ignore[arg-type]
     k_mode = cache.make_key(**{**base_kwargs, "schema_mode": SchemaMode.JSON_OBJECT})  # type: ignore[arg-type]
+    k_schema = cache.make_key(
+        **{
+            **base_kwargs,  # type: ignore[arg-type]
+            "schema_json": {"type": "object", "properties": {"a": {"type": "string"}}},
+        }
+    )
+    k_schema_v2 = cache.make_key(
+        **{
+            **base_kwargs,  # type: ignore[arg-type]
+            "schema_json": {"type": "object", "properties": {"b": {"type": "string"}}},
+        }
+    )
+    k_extra = cache.make_key(
+        **{**base_kwargs, "extra_body": {"reasoning": {"enabled": False}}}  # type: ignore[arg-type]
+    )
 
-    assert len({k_base, k_prompt, k_model, k_mode}) == 4
+    assert len({k_base, k_prompt, k_model, k_mode, k_schema, k_schema_v2, k_extra}) == 7
     assert k_base == cache.make_key(**base_kwargs)  # type: ignore[arg-type]
 
 
@@ -110,3 +125,55 @@ def test_build_provider_chain_wires_disk_cache_when_configured(
     assert second.parsed == first.parsed
     assert calls == 1
     assert [a.outcome for a in second.attempts] == [ProviderOutcome.CACHE_HIT]
+
+
+def test_cache_persists_served_model_and_falls_back_on_legacy_entries(
+    tmp_path: Path,
+    sample_messages: list[dict[str, str]],
+) -> None:
+    """``LLMCache`` persiste ``served_model`` en ``CACHE_HIT`` y tolera entradas antiguas."""
+    from pydantic import SecretStr
+
+    cache = LLMCache(tmp_path)
+    calls = 0
+
+    def groq_handler(_req: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return openai_ok_response(
+            json.dumps({"status": "abstained", "claims": []}),
+            model="openai/gpt-oss-20b-202601",
+        )
+
+    provider = OpenAICompatibleProvider(
+        name="groq",
+        model="openai/gpt-oss-20b",
+        base_url="https://api.groq.com/openai/v1",
+        api_key=SecretStr("test-key"),
+        schema_mode=SchemaMode.JSON_SCHEMA_STRICT,
+        http_client=httpx.Client(transport=httpx.MockTransport(groq_handler)),
+    )
+    chain = FallbackChain([provider], cache=cache, prompt_version="v1")
+
+    first = chain.complete(sample_messages)
+    assert first.model == "openai/gpt-oss-20b-202601"
+    assert calls == 1
+
+    second = chain.complete(sample_messages)
+    assert calls == 1
+    assert second.model == "openai/gpt-oss-20b-202601"
+    assert second.attempts[0].outcome is ProviderOutcome.CACHE_HIT
+    assert second.attempts[0].model == "openai/gpt-oss-20b-202601"
+
+    # Entrada antigua sin campo ``served_model`` -> fallback retrocompatible a ``provider.model``.
+    key_files = list(tmp_path.glob("*.json"))
+    assert len(key_files) == 1
+    legacy_payload = json.loads(key_files[0].read_text(encoding="utf-8"))
+    legacy_payload.pop("served_model", None)
+    key_files[0].write_text(json.dumps(legacy_payload), encoding="utf-8")
+
+    third = chain.complete(sample_messages)
+    assert calls == 1
+    assert third.model == "openai/gpt-oss-20b"
+    assert third.attempts[0].outcome is ProviderOutcome.CACHE_HIT
+    assert third.attempts[0].model == "openai/gpt-oss-20b"

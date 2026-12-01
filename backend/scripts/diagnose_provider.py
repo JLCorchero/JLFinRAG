@@ -21,7 +21,7 @@ from finrag.contracts.generation import LLMStructuredAnswer
 from finrag.contracts.retrieval import RetrievalMode
 from finrag.generation.config import GenerationSettings, SchemaMode
 from finrag.generation.prompt import build_messages
-from finrag.generation.providers import OPENROUTER_BASE_URL, OpenAICompatibleProvider
+from finrag.generation.providers import OPENROUTER_BASE_URL, build_response_format
 from finrag.retrieval.config import RetrievalSettings
 from finrag.retrieval.embedder import BgeM3Embedder
 from finrag.retrieval.pipeline import Retriever
@@ -138,9 +138,7 @@ def probe_openrouter_once(
     disable_reasoning: bool = False,
 ) -> DiagnosticResult:
     """Realiza una única llamada a OpenRouter y devuelve métricas diagnósticas seguras."""
-    response_format = OpenAICompatibleProvider._build_response_format(
-        LLMStructuredAnswer, schema_mode
-    )
+    response_format = build_response_format(LLMStructuredAnswer, schema_mode)
     extra_body: dict[str, Any] | None = (
         {"reasoning": {"enabled": False}} if disable_reasoning else None
     )

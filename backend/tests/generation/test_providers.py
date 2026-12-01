@@ -206,8 +206,9 @@ def test_invalid_json_retries_once_with_correction_and_without_invalid_output(
         ProviderOutcome.OK,
     ]
     retry_messages = bodies[1]["messages"]
-    assert len(retry_messages) == len(sample_messages) + 1
-    assert retry_messages[-1]["role"] == "user"
+    assert len(retry_messages) == len(sample_messages)
+    assert [m["role"] for m in retry_messages] == ["system", "user"]
+    assert "¿Qué dice DORA [C1]?" in retry_messages[-1]["content"]
     assert "MALICIOUS_ECHO" not in json.dumps(retry_messages)
     assert "extra_forbidden" in retry_messages[-1]["content"]
 
@@ -599,6 +600,179 @@ def test_openrouter_disables_reasoning_in_extra_body(
     )
     openrouter_mock.complete(sample_messages, LLMStructuredAnswer, SchemaMode.JSON_SCHEMA_STRIPPED)
     assert captured_bodies[0].get("reasoning") == {"enabled": False}
+
+
+def test_openrouter_reasoning_can_be_kept_enabled_via_setting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``OPENROUTER_DISABLE_REASONING=false`` evita inyectar ``reasoning`` en ``extra_body``."""
+    monkeypatch.setenv("OPENROUTER_DISABLE_REASONING", "false")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "or-test")
+    settings = GenerationSettings(_env_file=None)  # type: ignore[call-arg]
+    assert settings.openrouter_disable_reasoning is False
+
+    chain = build_provider_chain(settings)
+    openrouter_providers = [p for p in chain._providers if p.name == "openrouter"]
+    assert len(openrouter_providers) == 1
+    assert isinstance(openrouter_providers[0], OpenAICompatibleProvider)
+    assert openrouter_providers[0].extra_body is None
+
+
+@pytest.mark.parametrize("raw_order", ["", "   "])
+def test_empty_provider_order_falls_back_to_default_groq_first(
+    monkeypatch: pytest.MonkeyPatch,
+    raw_order: str,
+) -> None:
+    """``PROVIDER_ORDER`` vacío o con espacios revierte al orden por defecto (Groq primero)."""
+    monkeypatch.setenv("PROVIDER_ORDER", raw_order)
+    settings = GenerationSettings(_env_file=None)  # type: ignore[call-arg]
+    assert settings.provider_order == ["groq", "gemini", "openrouter"]
+
+
+def test_provider_constructor_defaults_match_generation_settings() -> None:
+    """Los valores por defecto de los proveedores coinciden con ``GenerationSettings``."""
+    settings = GenerationSettings(_env_file=None)  # type: ignore[call-arg]
+    gemini = GeminiProvider(model="gemini-3.8-flash", api_key=None)
+    openai_compat = OpenAICompatibleProvider(
+        name="groq",
+        model="openai/gpt-oss-20b",
+        base_url=GROQ_BASE_URL,
+        api_key=None,
+    )
+    assert gemini._timeout_s == settings.llm_timeout_s == 10.0
+    assert gemini._max_output_tokens == settings.llm_max_output_tokens == 2048
+    assert openai_compat._timeout_s == settings.llm_timeout_s == 10.0
+    assert openai_compat._max_output_tokens == settings.llm_max_output_tokens == 2048
+
+
+@pytest.mark.parametrize(
+    "response_factory",
+    [
+        lambda: gemini_ok_response(None, empty_candidates=True),
+        lambda: gemini_ok_response('{"status": "answered"', finish_reason="MAX_TOKENS"),
+        lambda: gemini_ok_response(None, finish_reason="SAFETY", empty_parts=True),
+        lambda: gemini_ok_response(None, finish_reason="STOP", empty_parts=True),
+    ],
+    ids=["empty_candidates", "finish_reason_max_tokens", "finish_reason_safety", "empty_parts"],
+)
+def test_gemini_edge_responses_treated_as_invalid_json_and_fallback(
+    sample_messages: list[dict[str, str]],
+    response_factory: Callable[[], httpx.Response],
+) -> None:
+    """``candidates=[]``, ``MAX_TOKENS``, ``SAFETY`` y sin partes → ``INVALID_JSON`` y fallback."""
+    calls = 0
+
+    def gemini_handler(_req: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return response_factory()
+
+    gemini = _make_gemini(gemini_handler)
+    groq = _make_openai_compat("groq", lambda _req: openai_ok_response(VALID_ANSWER_JSON))
+    result = FallbackChain([gemini, groq]).complete(sample_messages)
+
+    assert calls == 2
+    assert result.parsed is not None
+    assert result.provider == "groq"
+    assert [a.outcome for a in result.attempts] == [
+        ProviderOutcome.INVALID_JSON,
+        ProviderOutcome.INVALID_JSON,
+        ProviderOutcome.OK,
+    ]
+
+
+def test_gemini_response_text_value_error_falls_back_as_invalid_json(
+    sample_messages: list[dict[str, str]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Si ``response.text`` lanza ``ValueError`` en ``google-genai``, degrada a ``INVALID_JSON``."""
+
+    class _BlockedResponse:
+        model_version = "gemini-3.8-flash-001"
+        candidates = (type("_Cand", (), {"finish_reason": "STOP"})(),)
+        usage_metadata = None
+
+        @property
+        def text(self) -> str:
+            raise ValueError("Candidate blocked by safety filter")
+
+    gemini = _make_gemini(lambda _req: gemini_ok_response(VALID_ANSWER_JSON))
+    assert gemini._client is not None
+    monkeypatch.setattr(
+        gemini._client.models,
+        "generate_content",
+        lambda **_kwargs: _BlockedResponse(),
+    )
+    groq = _make_openai_compat("groq", lambda _req: openai_ok_response(VALID_ANSWER_JSON))
+
+    result = FallbackChain([gemini, groq]).complete(sample_messages)
+
+    assert result.parsed is not None
+    assert result.provider == "groq"
+    assert [a.outcome for a in result.attempts] == [
+        ProviderOutcome.INVALID_JSON,
+        ProviderOutcome.INVALID_JSON,
+        ProviderOutcome.OK,
+    ]
+
+
+def test_correction_turn_preserves_role_alternation_in_multiturn_history() -> None:
+    """El reintento D3 no introduce dos mensajes ``user`` seguidos en historiales multi-turno."""
+    captured_roles: list[list[str]] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        body = json.loads(req.content.decode("utf-8"))
+        captured_roles.append([m["role"] for m in body["messages"]])
+        if len(captured_roles) == 1:
+            return openai_ok_response("{bad")
+        return openai_ok_response(VALID_ANSWER_JSON)
+
+    messages = [
+        {"role": "system", "content": "Sistema"},
+        {"role": "user", "content": "Turno 1"},
+        {"role": "assistant", "content": '{"status":"abstained","claims":[]}'},
+        {"role": "user", "content": "Turno 2"},
+    ]
+    groq = _make_openai_compat("groq", handler)
+    result = FallbackChain([groq]).complete(messages)
+
+    assert result.parsed is not None
+    assert captured_roles == [
+        ["system", "user", "assistant", "user"],
+        ["system", "user", "assistant", "user"],
+    ]
+
+
+def test_cache_key_differs_when_extra_body_changes(
+    sample_messages: list[dict[str, str]],
+) -> None:
+    """Cambiar ``extra_body`` invalida la clave de caché en ``FallbackChain``."""
+    cache = FakeMemoryCache()
+    calls = 0
+
+    def handler(_req: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return openai_ok_response(VALID_ABSTAINED_JSON)
+
+    p_with_extra = _make_openai_compat(
+        "openrouter",
+        handler,
+        base_url=OPENROUTER_BASE_URL,
+        extra_body={"reasoning": {"enabled": False}},
+    )
+    p_without_extra = _make_openai_compat(
+        "openrouter",
+        handler,
+        base_url=OPENROUTER_BASE_URL,
+        extra_body=None,
+    )
+
+    FallbackChain([p_with_extra], cache=cache).complete(sample_messages)
+    FallbackChain([p_without_extra], cache=cache).complete(sample_messages)
+
+    assert calls == 2
+    assert cache.put_calls == 2
 
 
 @pytest.mark.network
