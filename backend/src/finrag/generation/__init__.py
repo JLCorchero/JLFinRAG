@@ -16,6 +16,7 @@ from finrag.generation.providers import (
     ProviderReply,
     build_provider_chain,
 )
+from finrag.generation.verifier import VerificationOutcome, verify
 
 __all__ = [
     "GROQ_BASE_URL",
@@ -34,6 +35,8 @@ __all__ = [
     "ProviderError",
     "ProviderReply",
     "SchemaMode",
+    "VerificationOutcome",
     "build_messages",
     "build_provider_chain",
+    "verify",
 ]
