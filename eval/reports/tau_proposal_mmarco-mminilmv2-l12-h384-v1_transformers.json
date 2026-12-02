@@ -1,0 +1,67 @@
+{
+  "reranker": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+  "reranker_backend": "transformers",
+  "reranker_slug": "mmarco-mminilmv2-l12-h384-v1_transformers",
+  "tau_logit": -0.9621047079563141,
+  "tau": 0.2764569952316234,
+  "signal": "max",
+  "top_k": 10,
+  "fold_f1s": [
+    1.0,
+    0.6666666666666666,
+    1.0,
+    0.0,
+    1.0
+  ],
+  "fold_taus": [
+    -0.9621047079563141,
+    -0.7375228703022003,
+    -0.9621047079563141,
+    -1.1226374208927155,
+    -0.9621047079563141
+  ],
+  "tau_variance": 0.01507745913027975,
+  "tau_range": 0.38511455059051514,
+  "unstable": false,
+  "global_tau_logit": -0.9621047079563141,
+  "global_f1": 1.0,
+  "histogram": {
+    "bin_edges": [
+      -12.0,
+      -8.0,
+      -4.0,
+      -2.0,
+      0.0,
+      2.0,
+      4.0,
+      8.0,
+      12.0
+    ],
+    "abstain_counts": [
+      0,
+      2,
+      1,
+      2,
+      0,
+      0,
+      0,
+      0
+    ],
+    "answer_counts": [
+      0,
+      0,
+      0,
+      3,
+      6,
+      0,
+      5,
+      2
+    ]
+  },
+  "saturation_rate": 0.09523809523809523,
+  "saturation_rate_abstain": 0.0,
+  "saturation_rate_answer": 0.125,
+  "dataset_version": "21b4cb61a621d7f78b9fcc646d0e2ac03b778b82a8d76e90993570327bb859e54ef56fb0c438",
+  "git_sha": "unknown",
+  "n_cases": 21
+}

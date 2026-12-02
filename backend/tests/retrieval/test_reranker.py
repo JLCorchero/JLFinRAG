@@ -893,3 +893,39 @@ def test_score_logits_coherente_con_score_sin_modelos(monkeypatch: pytest.Monkey
     logits_ox = ox.score_logits("q", ["uno", "dos tres cuatro"])
     scores_ox = ox.score("q", ["uno", "dos tres cuatro"])
     assert scores_ox == pytest.approx([_sigmoid(v) for v in logits_ox])
+
+
+def test_onnx_export_and_quantize_scripts_compilan(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Los scripts Python generados por ``_export_and_quantize`` deben compilar sin SyntaxError."""
+    from types import SimpleNamespace
+
+    from finrag.retrieval import reranker as reranker_mod
+
+    for rev in (None, "rev-test-123"):
+        captured_scripts: list[str] = []
+
+        def _fake_run(
+            cmd: list[str], *, _out: list[str] = captured_scripts, **_kwargs: object
+        ) -> SimpleNamespace:
+            if len(cmd) >= 3 and cmd[1] == "-c":
+                _out.append(cmd[2])
+            return SimpleNamespace(returncode=0)
+
+        monkeypatch.setattr(reranker_mod.subprocess, "run", _fake_run)
+        monkeypatch.setattr(reranker_mod.os, "replace", lambda _src, _dst: None)
+        ox = OnnxInt8Reranker(
+            model_name="BAAI/bge-reranker-v2-m3",
+            revision=rev,
+            cache_dir=tmp_path / f"cache_{rev or 'none'}",
+        )
+        ox._config = SimpleNamespace(
+            model_type="xlm-roberta", max_position_embeddings=514, num_labels=1
+        )
+        monkeypatch.setattr(ox, "_write_metadata", lambda _rev: None)
+        ox._export_and_quantize()
+
+        assert len(captured_scripts) == 2
+        for idx, script in enumerate(captured_scripts):
+            compile(script, f"<export_{idx}>", "exec")
