@@ -5,6 +5,7 @@
 | Reranker | `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` (transformers) |
 | Señal elegida | `max` |
 | `top_k` candidatos | `10` |
+| Recall@5 medio por `top_k` | `k=10`: 0.8438 · `k=15`: 0.8438 · `k=20`: 0.8438 |
 | `tau_logit` (mediana CV-5) | `-0.962105` |
 | `tau` (`sigmoid(tau_logit)`) | `0.276457` |
 | `tau_logit` global (cordura) | `-0.962105` (F1 = 1.0000) |

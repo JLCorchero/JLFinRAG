@@ -409,3 +409,46 @@ def test_ca8_y_ca9_propuesta_completa_sin_modelos_y_prohibicion_config(tmp_path:
     # Nunca debe escribir en eval/config/
     with pytest.raises(ValueError):
         write_tau_proposal(proposal, out_dir=Path("eval/config"))
+
+
+def test_ca8_incluye_recall_por_k(tmp_path: Path) -> None:
+    cases = _make_21_calibration_cases()
+    answer_cases = [c for c in cases if c.expected_behavior is ExpectedBehavior.ANSWER]
+    assert len(answer_cases) == 16
+
+    logits_by_case = [[6.0, 4.0] for _ in range(16)] + [[-2.0, -3.0] for _ in range(5)]
+    recall_10 = [0.5 if i == 0 else 1.0 for i in range(16)]
+    recall_15 = [1.0] * 16
+    recall_20 = [1.0] * 16
+    recall_by_k = {10: recall_10, 15: recall_15, 20: recall_20}
+
+    proposal = build_tau_proposal(
+        cases=cases,
+        logits_by_case=logits_by_case,
+        recall_by_k=recall_by_k,
+        reranker_model="cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+        reranker_backend="transformers",
+        dataset_version_str="deadbeef" * 8 + "1234567890ab",
+        git_sha="abc1234",
+    )
+
+    assert proposal.top_k == 15
+    assert proposal.mean_recall_by_k[10] == pytest.approx(15.5 / 16.0)
+    assert proposal.mean_recall_by_k[15] == pytest.approx(1.0)
+    assert proposal.mean_recall_by_k[20] == pytest.approx(1.0)
+    assert len(proposal.recall_by_case_k) == 16
+    first_id = answer_cases[0].case_id
+    assert proposal.recall_by_case_k[first_id][10] == pytest.approx(0.5)
+    assert proposal.recall_by_case_k[first_id][15] == pytest.approx(1.0)
+    assert proposal.recall_by_case_k[first_id][20] == pytest.approx(1.0)
+
+    json_path, md_path = write_tau_proposal(proposal, out_dir=tmp_path)
+    loaded = json.loads(json_path.read_text(encoding="utf-8"))
+    assert loaded["mean_recall_by_k"]["10"] == pytest.approx(15.5 / 16.0)
+    assert loaded["mean_recall_by_k"]["15"] == pytest.approx(1.0)
+    assert loaded["mean_recall_by_k"]["20"] == pytest.approx(1.0)
+    assert loaded["recall_by_case_k"][first_id]["10"] == pytest.approx(0.5)
+
+    md = md_path.read_text(encoding="utf-8")
+    assert "Recall@5" in md
+    assert "k=10" in md and "k=15" in md and "k=20" in md

@@ -114,6 +114,8 @@ class TauProposal(BaseModel):
     tau: float = Field(ge=0.0, le=1.0, allow_inf_nan=False)
     signal: GateSignal
     top_k: int = Field(ge=1, le=99)
+    mean_recall_by_k: dict[int, float] = Field(default_factory=dict)
+    recall_by_case_k: dict[str, dict[int, float]] = Field(default_factory=dict)
     fold_f1s: list[float]
     fold_taus: list[float]
     tau_variance: float = Field(ge=0.0, allow_inf_nan=False)
@@ -502,8 +504,19 @@ def build_tau_proposal(
 
     tau_prob = logit_to_probability_checked(chosen_cv.tau_logit, chosen_signals)
 
+    mean_recall_by_k: dict[int, float] = {}
+    recall_by_case_k: dict[str, dict[int, float]] = {}
     if recall_by_k is not None:
-        top_k = select_top_k_candidates(recall_by_k).selected_top_k
+        top_k_sel = select_top_k_candidates(recall_by_k)
+        top_k = top_k_sel.selected_top_k
+        mean_recall_by_k = top_k_sel.mean_recall_by_k
+        answer_cases = [c for c in validated_cases if c.expected_behavior.value == "answer"]
+        sorted_ks = sorted(recall_by_k)
+        if answer_cases and all(len(recall_by_k[k]) == len(answer_cases) for k in sorted_ks):
+            recall_by_case_k = {
+                case.case_id: {k: float(recall_by_k[k][idx]) for k in sorted_ks}
+                for idx, case in enumerate(answer_cases)
+            }
     else:
         top_k = default_top_k
 
@@ -519,6 +532,8 @@ def build_tau_proposal(
         tau=tau_prob,
         signal=chosen_signal,
         top_k=top_k,
+        mean_recall_by_k=mean_recall_by_k,
+        recall_by_case_k=recall_by_case_k,
         fold_f1s=chosen_cv.fold_f1s,
         fold_taus=chosen_cv.fold_taus,
         tau_variance=chosen_cv.tau_variance,
@@ -547,6 +562,17 @@ def render_tau_proposal_markdown(proposal: TauProposal) -> str:
         f"| Reranker | `{proposal.reranker}` ({proposal.reranker_backend}) |",
         f"| Señal elegida | `{proposal.signal.value}` |",
         f"| `top_k` candidatos | `{proposal.top_k}` |",
+        *(
+            [
+                "| Recall@5 medio por `top_k` | "
+                + " · ".join(
+                    f"`k={k}`: {val:.4f}" for k, val in sorted(proposal.mean_recall_by_k.items())
+                )
+                + " |"
+            ]
+            if proposal.mean_recall_by_k
+            else []
+        ),
         f"| `tau_logit` (mediana CV-5) | `{proposal.tau_logit:.6f}` |",
         f"| `tau` (`sigmoid(tau_logit)`) | `{proposal.tau:.6f}` |",
         f"| `tau_logit` global (cordura) | `{proposal.global_tau_logit:.6f}` "
