@@ -50,6 +50,10 @@ dev = [
     "pytest",
     "pytest-cov",
 ]
+eval = [
+    "ragas==0.4.4",
+    "instructor[google-genai]",
+]
 
 [tool.ruff]
 line-length = 100

@@ -200,7 +200,8 @@ def test_hojas_revision_generadas_existen_y_cumplen_formato() -> None:
         assert path.name == f"review_{idx:02d}.md"
         content = path.read_text(encoding="utf-8")
         assert "## Instrucciones para la revisión" in content
-        assert content.count("\nDECISIÓN: ") == 12
+        # Tras la revisión del usuario las líneas pueden ir rellenas (p. ej. "DECISIÓN:OK").
+        assert len(re.findall(r"^DECISIÓN:", content, flags=re.MULTILINE)) == 12
 
 
 @pytest.mark.corpus
