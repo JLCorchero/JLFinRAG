@@ -61,7 +61,7 @@ Todo agente que trabaje en este repositorio **debe leer `AGENTS.md` y `MEMORY.md
 - No edita `MEMORY.md` directamente; reporta resultados, salidas de tests y diffs a **Opus 5.5**.
 
 ### C. Soporte / Repetitivas — **Haiku 5.5 (Claude Code)**
-- Ejecuta tareas mecánicas, repetitivas o de alto volumen bajo especificación cerrada de Opus 5.5 (scaffolding, fixtures de tests, formateo de documentación, validación de enlaces/metadatos, checklists, búsquedas de información con entregable).
+- Ejecuta tareas mecánicas, repetitivas o de alto volumen bajo especificación cerrada de Opus 5.5 (scaffolding, fixtures y factories de tests, tablas de entregables, formateo de documentación, validación de enlaces/metadatos, checklists, búsquedas de información con entregable y, en la Fase 5, scaffolding inicial de componentes React/shadcn).
 - Las exploraciones rápidas del repo durante una sesión las hace Opus 5.5 con sus propios subagentes (más barato que un worker de Orca).
 - No toma decisiones de arquitectura ni modifica contratos Pydantic/OpenAPI.
 
@@ -84,6 +84,11 @@ Todo agente que trabaje en este repositorio **debe leer `AGENTS.md` y `MEMORY.md
 
 1. **Inicio de sesión / fase:** Leer `MEMORY.md` y verificar que no hay `P0` abiertos.
 2. **Desarrollo (SDD + TDD desde la Fase 4, T4.5):** Opus 5.5 define tickets con criterios de aceptación (la spec) → Hydrogen (o Haiku, si es mecánico) entrega primero los **tests derivados de esos criterios, ejecutados y en rojo** (con su salida) y después la implementación que los pone en verde, con lint en verde → Opus 5.5 revisa primero los tests (spec ejecutable), luego el código, e integra. Una rama por fase (`fase-N-...`) con los tickets en serie; sin worktree por ticket salvo que haya trabajo realmente paralelo.
+   - **Evidencia en Git:** dos commits por ticket en la rama de fase: `test(T<N>): tests en rojo (Entrega 1)` con los tests y stubs tal como se aprobaron, y `feat(T<N>): …` con la implementación. Así Neon puede comprobar en el cierre, con `git diff`, que los tests no se relajaron.
+   - **Revisión de la Entrega 1 (Opus 5.5):** al menos un caso negativo o de borde por cada criterio crítico; se rechazan los mocks que sustituyen la lógica bajo prueba y los tests tautológicos. En módulos de invariantes críticos (calibración, métricas, verificador, seguridad de la API) se añaden tests de propiedades ligeros con semilla fija. Sin mutation testing obligatorio.
+   - **Tamaño de ticket:** unas 200–400 líneas de código de producción; si es mayor, se trocea.
+   - **Válvula de escape (sin `high`):** si un ticket falla dos rondas seguidas, se trocea y se endurecen sus criterios; si vuelve a fallar, Opus 5.5 lo consulta con el usuario.
+   - **Alcance en la Fase 5:** TDD estricto en FastAPI, contratos OpenAPI y lógica de estado y citas del frontend; la maquetación visual (React/Tailwind/shadcn) se cubre con tests de humo, `tsc --noEmit` y `npm run build`.
 3. **Cierre de fase:** Opus 5.5 redacta `docs/phases/FASE_X_ENTREGABLE.md` (decisiones, archivos tocados, comandos ejecutados, salidas de tests y métricas).
 4. **Auditoría con bucle directo Auditor → Implementador** (cadena de tareas de Orca con dependencias, no mensajes entre workers):
    1. **Neon audita** el entregable y el diff de la fase y escribe sus hallazgos en `docs/phases/audits/FASE_X_auditoria.md`, con el formato obligatorio (§2.D) y cada hallazgo etiquetado `aplicable-directo` o `escalar`.
