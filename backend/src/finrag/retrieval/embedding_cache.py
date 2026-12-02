@@ -7,7 +7,7 @@ import hashlib
 import os
 import tempfile
 import zipfile
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -34,14 +34,26 @@ def corpus_embedding_key(
     return hashlib.sha256(material.encode("utf-8")).hexdigest()[:16]
 
 
-def save_embeddings(
+def text_hash(text: str) -> str:
+    """Hash SHA-256 determinista sobre el texto exacto a embeber."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def text_cache_key(model_name: str, precision: str, doc_max_length: int) -> str:
+    """Clave determinista de la caché por texto (16 hex, independiente del corpus)."""
+    material = f"by_text|{model_name}|{precision}|{doc_max_length}|v1"
+    return hashlib.sha256(material.encode("utf-8")).hexdigest()[:16]
+
+
+def _save_npz_embeddings(
     path: Path,
-    chunk_ids: Sequence[str],
+    keys_field: str,
+    keys: Sequence[str],
     embeddings: Sequence[EmbeddedText],
 ) -> None:
-    """Guarda los embeddings en ``.npz`` con escritura atómica (temp + ``os.replace``)."""
-    if len(chunk_ids) != len(embeddings):
-        raise ValueError("chunk_ids y embeddings deben tener la misma longitud")
+    """Serializa una secuencia de ``EmbeddedText`` en ``.npz`` con escritura atómica."""
+    if len(keys) != len(embeddings):
+        raise ValueError(f"{keys_field} y embeddings deben tener la misma longitud")
 
     dense = np.asarray([e.dense for e in embeddings], dtype=np.float32)
     offsets = [0]
@@ -64,7 +76,7 @@ def save_embeddings(
         with os.fdopen(fd, "wb") as f:
             np.savez(
                 f,
-                chunk_ids=np.asarray(list(chunk_ids), dtype=np.str_),
+                **{keys_field: np.asarray(list(keys), dtype=np.str_)},
                 dense=dense,
                 offsets=np_offsets,
                 indices=np_indices,
@@ -77,25 +89,27 @@ def save_embeddings(
         raise
 
 
-def load_embeddings(path: Path, expected_chunk_ids: Sequence[str]) -> list[EmbeddedText]:
-    """Carga los embeddings y valida integridad, formas, finitud y ``chunk_ids``.
-
-    Lanza ``ValueError`` si el fichero está corrupto, contiene arrays ``object``,
-    faltan claves, las dimensiones/offsets son inválidos o los ids no coinciden
-    1 a 1 y en orden con ``expected_chunk_ids``.
-    """
+def _load_npz_embeddings(
+    path: Path,
+    keys_field: str,
+    expected_keys: Sequence[str] | None = None,
+) -> tuple[list[str], list[EmbeddedText]]:
+    """Carga y valida integridad de un ``.npz`` de embeddings."""
     try:
         with np.load(path, allow_pickle=False) as datos:
-            guardados = [str(c) for c in datos["chunk_ids"]]
-            esperados = list(expected_chunk_ids)
-            if guardados != esperados:
-                raise ValueError(
-                    "los chunk_ids guardados no coinciden con los esperados "
-                    f"(guardados={len(guardados)}, esperados={len(esperados)})"
-                )
+            guardados = [str(c) for c in datos[keys_field]]
+            if expected_keys is not None:
+                esperados = list(expected_keys)
+                if guardados != esperados:
+                    raise ValueError(
+                        f"los {keys_field} guardados no coinciden con los esperados "
+                        f"(guardados={len(guardados)}, esperados={len(esperados)})"
+                    )
 
-            n = len(esperados)
+            n = len(guardados)
             dense = datos["dense"]
+            if n == 0 and dense.size == 0:
+                return [], []
             if dense.ndim != 2 or dense.shape[0] != n:
                 raise ValueError(
                     f"forma inválida para 'dense': {dense.shape}, se esperaba ({n}, dim)"
@@ -146,4 +160,32 @@ def load_embeddings(path: Path, expected_chunk_ids: Sequence[str]) -> list[Embed
                 sparse_values=tuple(values[inicio:fin]),
             )
         )
+    return guardados, embeddings
+
+
+def save_embeddings(
+    path: Path,
+    chunk_ids: Sequence[str],
+    embeddings: Sequence[EmbeddedText],
+) -> None:
+    """Guarda los embeddings en ``.npz`` con escritura atómica (temp + ``os.replace``)."""
+    _save_npz_embeddings(path, "chunk_ids", chunk_ids, embeddings)
+
+
+def load_embeddings(path: Path, expected_chunk_ids: Sequence[str]) -> list[EmbeddedText]:
+    """Carga los embeddings y valida integridad, formas, finitud y ``chunk_ids``."""
+    _, embeddings = _load_npz_embeddings(path, "chunk_ids", expected_keys=expected_chunk_ids)
     return embeddings
+
+
+def save_text_embeddings(path: Path, embeddings_by_hash: Mapping[str, EmbeddedText]) -> None:
+    """Guarda un diccionario ``{text_hash: EmbeddedText}`` en ``.npz`` atómicamente."""
+    hashes = list(embeddings_by_hash.keys())
+    embs = [embeddings_by_hash[h] for h in hashes]
+    _save_npz_embeddings(path, "text_hashes", hashes, embs)
+
+
+def load_text_embeddings(path: Path) -> dict[str, EmbeddedText]:
+    """Carga una caché por hash de texto ``{text_hash: EmbeddedText}``."""
+    hashes, embs = _load_npz_embeddings(path, "text_hashes", expected_keys=None)
+    return dict(zip(hashes, embs, strict=True))

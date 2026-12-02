@@ -27,6 +27,8 @@ from eval.metrics import binary_prf, recall_at_k
 from finrag.contracts.eval import EvalCase, EvalCategory
 from finrag.contracts.retrieval import QueryFilters, RetrievalMode
 from finrag.retrieval.config import RetrievalSettings
+from finrag.retrieval.indexer import is_scope_variant_collection
+from finrag.retrieval.scope import format_embedding_text, load_catalog_titles
 
 INSTABILITY_THRESHOLD_LOGIT: float = 2.0
 DEFAULT_CV_FOLDS: int = 5
@@ -646,6 +648,7 @@ def calibrate_from_retriever(
     out_dir: Path = DEFAULT_REPORTS_DIR,
     reranker_model: str | None = None,
     reranker_backend: Literal["flag", "transformers", "onnx-int8"] | None = None,
+    collection: str | None = None,
     candidate_ks: Sequence[int] = DEFAULT_CANDIDATE_TOP_KS,
     n_splits: int = DEFAULT_CV_FOLDS,
     seed: int = DEFAULT_CV_SEED,
@@ -668,6 +671,10 @@ def calibrate_from_retriever(
         updates["reranker_model"] = reranker_model
     if reranker_backend is not None:
         updates["reranker_backend"] = reranker_backend
+    if collection is not None:
+        updates["qdrant_collection_alias"] = collection
+        if is_scope_variant_collection(collection):
+            updates["index_scope_variant"] = True
     settings = base_settings.model_copy(update=updates)
 
     reranker = build_reranker(settings)
@@ -689,6 +696,7 @@ def calibrate_from_retriever(
     logits_by_case: list[list[float]] = []
     recall_by_k: dict[int, list[float]] = {k: [] for k in candidate_ks}
     empty_filters = QueryFilters()
+    catalog_titles = load_catalog_titles() if settings.index_scope_variant else None
 
     for case in cal_cases:
         stage1 = searcher.search(case.question, empty_filters, RetrievalMode.HYBRID_RERANK)
@@ -700,7 +708,14 @@ def calibrate_from_retriever(
                     recall_by_k[k].append(0.0)
             continue
 
-        passages = [h.chunk.embedding_text for h in hits]
+        passages = [
+            format_embedding_text(
+                h.chunk,
+                scope_variant=settings.index_scope_variant,
+                catalog_titles=catalog_titles,
+            )
+            for h in hits
+        ]
         all_logits = reranker.score_logits(case.question, passages)
 
         # Ordenación idéntica a Retriever.retrieve sobre el total de candidatos (max_k)
@@ -779,6 +794,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Backend del reranker (por defecto: RetrievalSettings.reranker_backend).",
     )
     parser.add_argument(
+        "--collection",
+        default=None,
+        help="Nombre de colección o alias Qdrant sobre el que calibrar (sin mover el alias).",
+    )
+    parser.add_argument(
         "--folds",
         type=int,
         default=DEFAULT_CV_FOLDS,
@@ -802,6 +822,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         out_dir=args.out,
         reranker_model=args.reranker_model,
         reranker_backend=args.reranker_backend,
+        collection=args.collection,
         n_splits=args.folds,
         seed=args.seed,
     )

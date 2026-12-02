@@ -57,6 +57,7 @@ class EvalRunConfig(BaseModel):
     reranker_model: str | None = None
     reranker_backend: Literal["flag", "transformers", "onnx-int8"] | None = None
     top_k_candidates: int | None = Field(default=None, ge=1, le=99)
+    collection: str | None = None
     gate_signal: GateSignal = GateSignal.MAX
     tau_file: Path | None = None
     tau: float | None = Field(default=None, ge=0.0, le=1.0, allow_inf_nan=False)

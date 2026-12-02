@@ -23,6 +23,7 @@ from finrag.retrieval.embedder import BgeM3Embedder
 from finrag.retrieval.indexer import build_index, rollback
 from finrag.retrieval.pipeline import Retriever
 from finrag.retrieval.reranker import Reranker, _hf_load_kwargs, build_reranker
+from finrag.retrieval.scope import format_embedding_text, load_catalog_titles
 from finrag.retrieval.search import HybridSearcher
 
 _DEFAULT_CHUNKS = Path("data/processed/chunks.jsonl")
@@ -92,7 +93,11 @@ def get_cpu_info() -> dict[str, Any]:
 
 
 def _run_index(args: argparse.Namespace) -> None:
+    import logging
+
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     settings = RetrievalSettings()
+    scope_variant = bool(args.scope_variant or settings.index_scope_variant)
     embedder = BgeM3Embedder(
         model_name=settings.embedding_model,
         device=settings.embed_device,
@@ -106,6 +111,7 @@ def _run_index(args: argparse.Namespace) -> None:
         alias=settings.qdrant_collection_alias,
         cache_dir=args.cache_dir,
         force=args.force,
+        scope_variant=scope_variant,
     )
     print(json.dumps(reporte.model_dump(mode="json"), ensure_ascii=False, indent=2))
 
@@ -288,6 +294,7 @@ def _run_export_bench_pairs(args: argparse.Namespace) -> None:
     searcher = HybridSearcher(_client(settings), embedder, settings)
     retriever = Retriever(searcher, None, settings)
 
+    catalog_titles = load_catalog_titles() if settings.index_scope_variant else None
     exported: list[dict[str, Any]] = []
     for item in smoke_queries:
         query = str(item["query"])
@@ -301,7 +308,11 @@ def _run_export_bench_pairs(args: argparse.Namespace) -> None:
                     {
                         "chunk_id": cand.chunk.chunk_id,
                         "article_id": cand.chunk.article_id,
-                        "embedding_text": cand.chunk.embedding_text,
+                        "embedding_text": format_embedding_text(
+                            cand.chunk,
+                            scope_variant=settings.index_scope_variant,
+                            catalog_titles=catalog_titles,
+                        ),
                     }
                     for cand in trace.candidates
                 ],
@@ -613,6 +624,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_index.add_argument("--chunks", type=Path, default=_DEFAULT_CHUNKS)
     p_index.add_argument("--force", action="store_true")
     p_index.add_argument("--cache-dir", type=Path, default=_DEFAULT_CACHE_DIR)
+    p_index.add_argument(
+        "--scope-variant",
+        action="store_true",
+        help="Variante P1-10: indexa en colección separada con ámbito de RTS sin mover el alias.",
+    )
     p_index.set_defaults(func=_run_index)
 
     p_rollback = sub.add_parser("rollback", help="Vuelve a la colección anterior.")

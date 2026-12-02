@@ -43,6 +43,7 @@ class RetrievalSettings(BaseSettings):
     rerank_batch_size: int = Field(default=2, ge=1)
     embed_batch_size: int = Field(default=8, ge=1)
     rerank_tau: float | None = Field(default=None, ge=0.0, le=1.0, allow_inf_nan=False)
+    index_scope_variant: bool = False
 
     @field_validator("qdrant_url", mode="before")
     @classmethod

@@ -69,6 +69,7 @@ from finrag.generation.providers import (
 )
 from finrag.retrieval.config import RetrievalSettings
 from finrag.retrieval.embedder import Embedder
+from finrag.retrieval.indexer import is_scope_variant_collection
 
 logger = logging.getLogger(__name__)
 
@@ -612,6 +613,11 @@ def run_evaluation(
         active_ret_settings = active_ret_settings.model_copy(
             update={"top_k_candidates": config.top_k_candidates}
         )
+    if config.collection is not None:
+        col_updates: dict[str, object] = {"qdrant_collection_alias": config.collection}
+        if is_scope_variant_collection(config.collection):
+            col_updates["index_scope_variant"] = True
+        active_ret_settings = active_ret_settings.model_copy(update=col_updates)
 
     active_gen_settings = gen_settings or GenerationSettings()
     resolved_reranker_model: str | None = None
@@ -1056,6 +1062,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Sobrescribe top_k_candidates de etapa 1.",
     )
     parser.add_argument(
+        "--collection",
+        default=None,
+        help="Nombre de colección o alias Qdrant sobre el que evaluar (sin mover el alias).",
+    )
+    parser.add_argument(
         "--gate-signal",
         choices=[g.value for g in GateSignal],
         default=GateSignal.MAX.value,
@@ -1123,6 +1134,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         reranker_model=args.reranker_model,
         reranker_backend=args.reranker_backend,
         top_k_candidates=args.top_k_candidates,
+        collection=args.collection,
         gate_signal=GateSignal(args.gate_signal),
         tau_file=args.tau_file,
         tau=args.tau,
