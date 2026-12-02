@@ -62,7 +62,10 @@ Todo agente que trabaje en este repositorio **debe leer `AGENTS.md` y `MEMORY.md
 
 ### C. Soporte / Repetitivas — **Haiku 5.5 (Claude Code)**
 - Ejecuta tareas mecánicas, repetitivas o de alto volumen bajo especificación cerrada de Opus 5.5 (scaffolding, fixtures y factories de tests, tablas de entregables, formateo de documentación, validación de enlaces/metadatos, checklists, búsquedas de información con entregable y, en la Fase 5, scaffolding inicial de componentes React/shadcn).
-- Las exploraciones rápidas del repo durante una sesión las hace Opus 5.5 con sus propios subagentes (más barato que un worker de Orca).
+- **Cómo se lanza (decisión del usuario, 2026-12-02):**
+  - **Por defecto, subagente propio de Opus 5.5 con modelo Haiku** para tareas cortas y cerradas (fixtures, tablas de entregable, validación de enlaces/metadatos, formateo de docs): más barato, sin arranque en frío ni mensajería de Orca. Opus 5.5 revisa su resultado antes de integrarlo.
+  - **Worker de Orca** (`--agent claude --model claude-haiku-5-5`) solo para tareas largas, que tocan muchos ficheros o que el usuario quiere supervisar en una terminal (p. ej. el scaffolding de componentes React en la Fase 5).
+- Las exploraciones rápidas del repo durante una sesión las hace Opus 5.5 con sus propios subagentes.
 - No toma decisiones de arquitectura ni modifica contratos Pydantic/OpenAPI.
 
 ### D. Revisor / Auditor Estricto — **Gemini 4 Neon (Antigravity CLI, `gemini-4-neon-medium`; nunca `high`, decisión del usuario 2026-12-02)**
