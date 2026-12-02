@@ -24,6 +24,7 @@
 - **Idioma:** todo en español (docstrings, comentarios, mensajes de error, commits, README, ADRs, docs e informes de workers) **salvo los identificadores de código**, que van en inglés. Los campos de dominio que ya están en español (`norma`, `articulo`, `apartado`, `fecha_vigencia`) se mantienen.
 - **Consultar siempre** antes de decisiones críticas (corpus, modelos, umbrales, métricas, arquitectura, servicios) o de cualquier desviación respecto a `AGENTS.md` o a lo acordado.
 - Los workers no hacen commit; integra y commitea el Orquestador.
+- **SDD + TDD desde T4.5** (decisión del usuario, 2026-12-02): cada ticket entrega primero los tests derivados de los criterios de aceptación, ejecutados y en rojo, y después la implementación; el Orquestador revisa primero los tests (AGENTS.md §3.2).
 - **Auditoría con bucle directo** Neon → Hydrogen (AGENTS.md §3.4) bajo **rutas protegidas** (§3.1); Opus revisa `git diff --stat` y el diff final antes de commitear. Desde la Fase 5, añadir los endpoints FastAPI a las rutas protegidas.
 - `docs/DIARIO_TECNICO.md` es **personal**: solo en local, en `.gitignore`, nunca se publica.
 

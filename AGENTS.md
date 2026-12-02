@@ -82,7 +82,7 @@ Todo agente que trabaje en este repositorio **debe leer `AGENTS.md` y `MEMORY.md
 ## 3. Protocolo de Ejecución y Auditoría Automática (Orca)
 
 1. **Inicio de sesión / fase:** Leer `MEMORY.md` y verificar que no hay `P0` abiertos.
-2. **Desarrollo:** Opus 5.5 define tickets → Hydrogen (o Haiku, si es mecánico) ejecuta con tests y lint en verde → Opus 5.5 revisa e integra. Una rama por fase (`fase-N-...`) con los tickets en serie; sin worktree por ticket salvo que haya trabajo realmente paralelo.
+2. **Desarrollo (SDD + TDD desde la Fase 4, T4.5):** Opus 5.5 define tickets con criterios de aceptación (la spec) → Hydrogen (o Haiku, si es mecánico) entrega primero los **tests derivados de esos criterios, ejecutados y en rojo** (con su salida) y después la implementación que los pone en verde, con lint en verde → Opus 5.5 revisa primero los tests (spec ejecutable), luego el código, e integra. Una rama por fase (`fase-N-...`) con los tickets en serie; sin worktree por ticket salvo que haya trabajo realmente paralelo.
 3. **Cierre de fase:** Opus 5.5 redacta `docs/phases/FASE_X_ENTREGABLE.md` (decisiones, archivos tocados, comandos ejecutados, salidas de tests y métricas).
 4. **Auditoría con bucle directo Auditor → Implementador** (cadena de tareas de Orca con dependencias, no mensajes entre workers):
    1. **Neon audita** el entregable y el diff de la fase y escribe sus hallazgos en `docs/phases/audits/FASE_X_auditoria.md`, con el formato obligatorio (§2.D) y cada hallazgo etiquetado `aplicable-directo` o `escalar`.

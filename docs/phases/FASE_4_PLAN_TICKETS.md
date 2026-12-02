@@ -8,6 +8,7 @@
 > - Los tests por defecto no usan red, claves, modelos ni Qdrant.
 > - **`eval/datasets/` y los ficheros de umbrales (τ) son rutas protegidas:** los workers escriben borradores en `eval/drafts/` y propuestas de τ en `eval/reports/`; el Orquestador congela tras la aprobación del usuario.
 > - Context7 antes de escribir código contra `ragas` o cualquier librería nueva.
+> - **TDD desde T4.5** (decisión del usuario, 2026-12-02): el worker entrega primero los tests derivados de los criterios de aceptación, ejecutados y **en rojo** (con su salida), y después la implementación que los pone en verde.
 
 **Objetivo:**
 1. 80 casos dorados aprobados por el usuario.
