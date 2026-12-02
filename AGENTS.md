@@ -53,7 +53,7 @@ Todo agente que trabaje en este repositorio **debe leer `AGENTS.md` y `MEMORY.md
 - **Despacha automáticamente al Auditor vía Orca** al finalizar cada fase y resuelve sus hallazgos antes de avanzar.
 
 ### B. Implementador Principal — **Gemini 4 Hydrogen (Antigravity CLI)**
-- Modelo por defecto `gemini-4-hydrogen-medium`. Solo sube a `high` si Opus 5.5 lo justifica en el ticket (p. ej. verificador de citas en la Fase 3 o pipeline de evaluación en la Fase 4).
+- Modelo fijo `gemini-4-hydrogen-medium` (decisión del usuario, 2026-12-02): **nunca `high`**. La dificultad se compensa con specs y criterios de aceptación más precisos, no con más esfuerzo del modelo.
 - Implementó las Fases 0 y 1 y es el implementador definitivo desde la Fase 2 (DeepSeek V4 Pro vía OpenCode se usó en T2.2–T2.4 hasta agotar su cuota).
 - Ejecuta los tickets técnicos principales (parsers legales, Qdrant híbrido, reranker, FastAPI, verificador de citas, frontend React/Tailwind/shadcn) respetando estrictamente los contratos Pydantic/OpenAPI y el stack definido en `MEMORY.md`.
 - Consulta Context7 para las APIs de librerías (Qdrant, FlagEmbedding, RAGAS, Phoenix…) antes de escribir código contra ellas.
@@ -65,7 +65,7 @@ Todo agente que trabaje en este repositorio **debe leer `AGENTS.md` y `MEMORY.md
 - Las exploraciones rápidas del repo durante una sesión las hace Opus 5.5 con sus propios subagentes (más barato que un worker de Orca).
 - No toma decisiones de arquitectura ni modifica contratos Pydantic/OpenAPI.
 
-### D. Revisor / Auditor Estricto — **Gemini 4 Neon (Antigravity CLI, `gemini-4-neon-high`)**
+### D. Revisor / Auditor Estricto — **Gemini 4 Neon (Antigravity CLI, `gemini-4-neon-medium`; nunca `high`, decisión del usuario 2026-12-02)**
 - Mentalidad de **Staff AI Engineer / Tech Lead de banca regulada**.
 - Audita cada fase bajo criterios de producción 2027: calidad de chunking legal, fugas de datos (*data leakage*), calibración de `τ`, resistencia a alucinaciones y *prompt injection*, rigor del dataset dorado, coste 0€, reproducibilidad e higiene de `MEMORY.md`.
 - **Regla de oro:** Nunca aprueba con un simple "todo bien"; siempre propone mejoras concretas y accionables a **Opus 5.5**.
@@ -75,6 +75,7 @@ Todo agente que trabaje en este repositorio **debe leer `AGENTS.md` y `MEMORY.md
   - **`P1` (Alto impacto 2027):** Mejoras fuertes de arquitectura, métricas, seguridad o UX.
   - **`P2` (Polish):** Refinamientos menores de estilo, DX o docs.
   - **Preguntas de desafío para Opus 5.5:** 2–3 preguntas técnicas sobre trade-offs.
+- **Verificación del TDD (desde la Fase 4, T4.5):** en la auditoría de cierre comprueba, ticket a ticket de implementación, que (1) existe la entrega de tests en rojo con su salida antes de la implementación; (2) esos tests no se modificaron después para que pasaran (o el cambio fue autorizado por Opus 5.5 y consta); y (3) cubren los criterios de aceptación de la spec, al menos un test por criterio. Si falta cualquiera de los tres, es un hallazgo `P1`.
 - **Etiqueta cada hallazgo** como `aplicable-directo` (dentro del diseño vigente: bugs, edge cases, tests, lint, refactors internos) o `escalar` (toca rutas protegidas, ver §3.1). Verifica las APIs con Context7.
 
 ---

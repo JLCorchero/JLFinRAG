@@ -11,7 +11,7 @@
 - **Última actualización:** 2026-12-01
 - **Fase activa:** Fase 3 **CERRADA** (mergeada en `main`) · Fase 4 por planificar · resumen Fase 3: · rama `fase-3-generation` · T3.0–T3.7b integrados (reranker ADR-004, proveedores LLM con fallback, prompt v1 y caché, verificador de citas, `FinRAGEngine`, CLI `ask`) · humo real extremo a extremo 5/5 correcto (5–9 s en caliente en el Mac) · auditoría de cierre de Neon `APROBADO CON CONDICIONES` (0 P0) → bucle directo aplicado (504 tests)
 - **Rama / Worktree principal:** `main` (Fases 0–3 mergeadas y subidas) · Remoto: `github.com/JLCorchero/JLFinRAG` (privado) · Run Orca: `run_c0b2d86477dc`
-- **Equipo activo (definitivo, AGENTS.md §2):** Orquestador: `Opus 5.5` · Implementador: `Gemini 4 Hydrogen` (`antigravity`, `gemini-4-hydrogen-medium`; `high` solo justificado) · Soporte: `Haiku 5.5` (`claude`, `claude-haiku-5-5`) · Auditoría: `Gemini 4 Neon` (`antigravity`, `gemini-4-neon-high`)
+- **Equipo activo (definitivo, AGENTS.md §2):** Orquestador: `Opus 5.5` · Implementador: `Gemini 4 Hydrogen` (`antigravity`, `gemini-4-hydrogen-medium`; nunca `high`) · Soporte: `Haiku 5.5` (`claude`, `claude-haiku-5-5`) · Auditoría: `Gemini 4 Neon` (`antigravity`, `gemini-4-neon-medium`; nunca `high`; verifica el TDD en el cierre)
 - **Última auditoría (Gemini 4 Neon):** Fase 3 `APROBADO CON CONDICIONES` (0 P0, 8 P1, 4 P2): P1-1, P1-8 y P2-4 resueltos por el Orquestador; P1-6 (contrato) autorizado por el usuario; el resto aplicado por Hydrogen en el bucle directo (`docs/phases/audits/FASE_3_auditoria.md`)
 - **Bloqueantes (`P0`) abiertos:** Ninguno
 - **Siguiente acción exacta (para retomar):**
