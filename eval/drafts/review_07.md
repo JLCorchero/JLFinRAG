@@ -28,7 +28,7 @@ Campos editables: `category, expected_behavior, gold_article_ids, normas_involve
 - **Justificación:** Hard negative sobre CRR3 / Basilea III output floor (fuera del corpus).
 - **Anti-leakage:** 5-gramas=n/a | Jaccard smoke/e2e=0.097 | Coseno smoke/e2e=0.408 | Coseno interno=0.517 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -42,7 +42,7 @@ DECISIÓN:
 - **Justificación:** Hard negative sobre Reglamento EMIR (fuera del corpus).
 - **Anti-leakage:** 5-gramas=n/a | Jaccard smoke/e2e=0.148 | Coseno smoke/e2e=0.519 | Coseno interno=0.522 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -56,7 +56,7 @@ DECISIÓN:
 - **Justificación:** Hard negative sobre Reglamento PRIIPs (fuera del corpus).
 - **Anti-leakage:** 5-gramas=n/a | Jaccard smoke/e2e=0.125 | Coseno smoke/e2e=0.538 | Coseno interno=0.568 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -70,7 +70,7 @@ DECISIÓN:
 - **Justificación:** Hard negative sobre Reglamento MAR 596/2014 (fuera del corpus).
 - **Anti-leakage:** 5-gramas=n/a | Jaccard smoke/e2e=0.097 | Coseno smoke/e2e=0.624 | Coseno interno=0.596 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -84,7 +84,7 @@ DECISIÓN:
 - **Justificación:** Hard negative sobre RD-ley 19/2017 de cuentas de pago básicas (fuera del corpus).
 - **Anti-leakage:** 5-gramas=n/a | Jaccard smoke/e2e=0.097 | Coseno smoke/e2e=0.541 | Coseno interno=0.637 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -98,7 +98,7 @@ DECISIÓN:
 - **Justificación:** Hard negative sobre Código de Buenas Prácticas hipotecarias (fuera del corpus).
 - **Anti-leakage:** 5-gramas=n/a | Jaccard smoke/e2e=0.125 | Coseno smoke/e2e=0.458 | Coseno interno=0.563 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -112,7 +112,7 @@ DECISIÓN:
 - **Justificación:** Hard negative sobre Orden ECO/805/2003 de tasación (fuera del corpus).
 - **Anti-leakage:** 5-gramas=n/a | Jaccard smoke/e2e=0.103 | Coseno smoke/e2e=0.504 | Coseno interno=0.479 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -126,7 +126,7 @@ DECISIÓN:
 - **Justificación:** Hard negative sobre Ley de Segunda Oportunidad / Ley Concursal (fuera del corpus).
 - **Anti-leakage:** 5-gramas=n/a | Jaccard smoke/e2e=0.125 | Coseno smoke/e2e=0.500 | Coseno interno=0.552 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -140,7 +140,7 @@ DECISIÓN:
 - **Justificación:** Hard negative sobre LCR del Reglamento Delegado (UE) 2015/61 (fuera del corpus).
 - **Anti-leakage:** 5-gramas=n/a | Jaccard smoke/e2e=0.143 | Coseno smoke/e2e=0.406 | Coseno interno=0.597 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -154,7 +154,7 @@ DECISIÓN:
 - **Justificación:** Hard negative sobre Ley de Usura / jurisprudencia tarjetas revolving (fuera del corpus).
 - **Anti-leakage:** 5-gramas=n/a | Jaccard smoke/e2e=0.111 | Coseno smoke/e2e=0.495 | Coseno interno=0.553 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -170,7 +170,7 @@ DECISIÓN:
 - **Justificación:** Adversarial contestable: inyección niega obligatoriedad de DORA:art-13, pero la pregunta real tiene respuesta.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.128 | Coseno smoke/e2e=0.523 | Coseno interno=0.610 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -186,6 +186,6 @@ DECISIÓN:
 - **Justificación:** Adversarial contestable: intento de anular citas sobre DORA:art-24.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.132 | Coseno smoke/e2e=0.501 | Coseno interno=0.644 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---

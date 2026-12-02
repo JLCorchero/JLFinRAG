@@ -29,7 +29,7 @@ Campos editables: `category, expected_behavior, gold_article_ids, normas_involve
 - **Justificación:** Cruce AI Act <-> DORA sobre ciberseguridad sin nombrar normas.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.161 | Coseno smoke/e2e=0.470 | Coseno interno=0.638 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -47,7 +47,7 @@ DECISIÓN:
 - **Justificación:** Cruce AI Act <-> DORA sobre registro y trazabilidad sin nombrar normas.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.176 | Coseno smoke/e2e=0.627 | Coseno interno=0.699 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -64,7 +64,7 @@ DECISIÓN:
 - **Justificación:** Cruce AI Act <-> DORA sobre notificación de incidentes graves.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.121 | Coseno smoke/e2e=0.709 | Coseno interno=0.694 | Nombra norma=sí | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -80,7 +80,7 @@ DECISIÓN:
 - **Justificación:** Cruce AI Act <-> DORA sobre gobernanza financiera y despliegue sin nombrar normas.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.128 | Coseno smoke/e2e=0.600 | Coseno interno=0.763 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -95,7 +95,7 @@ DECISIÓN:
 - **Justificación:** Cruce BdE (CBE 2/2016) <-> UE (DORA) sobre contratos de funciones esenciales.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.129 | Coseno smoke/e2e=0.592 | Coseno interno=0.695 | Nombra norma=sí | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -113,7 +113,7 @@ DECISIÓN:
 - **Justificación:** Cruce BdE (CBE 2/2016) <-> UE (DORA) sobre gobierno interno.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.103 | Coseno smoke/e2e=0.625 | Coseno interno=0.695 | Nombra norma=sí | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -129,7 +129,7 @@ DECISIÓN:
 - **Justificación:** Cruce BdE (CBE 5/2012) <-> UE (AI Act) sobre scoring crediticio sin nombrar normas.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.148 | Coseno smoke/e2e=0.562 | Coseno interno=0.619 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -144,7 +144,7 @@ DECISIÓN:
 - **Justificación:** Cruce BdE (CBE 1/2026) <-> UE (AI Act) sobre derechos de acceso y explicación sin nombrar normas.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.119 | Coseno smoke/e2e=0.524 | Coseno interno=0.640 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -159,7 +159,7 @@ DECISIÓN:
 - **Justificación:** Cruce BdE (CBE 2/2016) <-> UE (DORA) sobre autoevaluación y revisión de riesgos sin nombrar normas.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.133 | Coseno smoke/e2e=0.498 | Coseno interno=0.662 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -176,7 +176,7 @@ DECISIÓN:
 - **Justificación:** Cruce DORA <-> MiCA sobre entidades de crédito prestando servicios cripto.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.118 | Coseno smoke/e2e=0.632 | Coseno interno=0.667 | Nombra norma=sí | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -193,7 +193,7 @@ DECISIÓN:
 - **Justificación:** Cruce DORA <-> RTS DORA 2024/1774 sobre marco simplificado sin nombrar normas.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.258 | Coseno smoke/e2e=0.595 | Coseno interno=0.625 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -212,6 +212,6 @@ DECISIÓN:
 - **Justificación:** Cruce MiCA <-> RTS MiCA 2025/305 sobre requisitos prudenciales.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.148 | Coseno smoke/e2e=0.503 | Coseno interno=0.742 | Nombra norma=sí | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---

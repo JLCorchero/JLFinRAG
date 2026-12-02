@@ -29,7 +29,7 @@ Campos editables: `category, expected_behavior, gold_article_ids, normas_involve
 - **Justificación:** Lookup sobre gobernanza y plazo del IAC en BDE_CIRCULAR_2_2016:norma-44 sin nombrar la norma.
 - **Anti-leakage:** 5-gramas=0.087 | Jaccard smoke/e2e=0.108 | Coseno smoke/e2e=0.569 | Coseno interno=0.629 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -46,7 +46,7 @@ DECISIÓN:
 - **Justificación:** Evalúa frecuencia semanal y control de librerías open-source en DORA_RTS_ICT_RISK:art-10 (nombra RTS).
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.200 | Coseno smoke/e2e=0.631 | Coseno interno=0.621 | Nombra norma=sí | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -64,7 +64,7 @@ DECISIÓN:
 - **Justificación:** Lookup sobre revisión semestral/anual de accesos y offboarding en DORA_RTS_ICT_RISK:art-21 sin nombrar la norma.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.156 | Coseno smoke/e2e=0.558 | Coseno interno=0.642 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK
 
 ---
 
@@ -81,7 +81,7 @@ DECISIÓN:
 - **Justificación:** Evalúa escenarios de terceros e infraestructuras en DORA_RTS_ICT_RISK:art-25 sin nombrar la norma.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.185 | Coseno smoke/e2e=0.578 | Coseno interno=0.633 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -99,7 +99,7 @@ DECISIÓN:
 - **Justificación:** Lookup sobre estrategia de continuidad del solicitante CASP en MICA_RTS_CASP_AUTH:art-5 (nombra RTS).
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.125 | Coseno smoke/e2e=0.473 | Coseno interno=0.677 | Nombra norma=sí | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -115,7 +115,7 @@ DECISIÓN:
 - **Justificación:** Evalúa D+1 bancario y cuentas ómnibus en MICA_RTS_CASP_AUTH:art-10 sin nombrar la norma.
 - **Anti-leakage:** 5-gramas=0.035 | Jaccard smoke/e2e=0.219 | Coseno smoke/e2e=0.758 | Coseno interno=0.704 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -131,7 +131,7 @@ DECISIÓN:
 - **Justificación:** Lookup sobre cómputo de duración e interrupción en DORA_RTS_INCIDENTS:art-3 sin nombrar la norma.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.179 | Coseno smoke/e2e=0.574 | Coseno interno=0.626 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -150,7 +150,7 @@ DECISIÓN:
 - **Justificación:** Evalúa cálculo económico y exclusiones en DORA_RTS_INCIDENTS:art-7 (nombra RTS).
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.172 | Coseno smoke/e2e=0.550 | Coseno interno=0.553 | Nombra norma=sí | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -166,7 +166,7 @@ DECISIÓN:
 - **Justificación:** Evalúa diligencia debida previa en DORA_RTS_ICT_CONTRACTS:art-6 (nombra RTS).
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.185 | Coseno smoke/e2e=0.607 | Coseno interno=0.746 | Nombra norma=sí | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -186,7 +186,7 @@ DECISIÓN:
 - **Justificación:** Lookup sobre desencadenantes del plan de salida en DORA_RTS_ICT_CONTRACTS:art-10 sin nombrar la norma.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.115 | Coseno smoke/e2e=0.570 | Coseno interno=0.621 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -202,7 +202,7 @@ DECISIÓN:
 - **Justificación:** Evalúa exención de declaración a la CIR en BDE_CIRCULAR_1_2026:norma-2 (nombra CBE 1/2026).
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.143 | Coseno smoke/e2e=0.500 | Coseno interno=0.595 | Nombra norma=sí | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -217,6 +217,6 @@ DECISIÓN:
 - **Justificación:** Lookup sobre plazo de entrega y cesionarios en BDE_CIRCULAR_1_2026:norma-19 sin nombrar CBE 1/2026.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.176 | Coseno smoke/e2e=0.566 | Coseno interno=0.596 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---

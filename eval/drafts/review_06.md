@@ -29,7 +29,7 @@ Campos editables: `category, expected_behavior, gold_article_ids, normas_involve
 - **Justificación:** Cruce AI Act <-> RTS DORA 2024/1774 sobre calidad de software sin nombrar normas.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.162 | Coseno smoke/e2e=0.617 | Coseno interno=0.763 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -47,7 +47,7 @@ DECISIÓN:
 - **Justificación:** Cruce BdE (CBE 2/2016) <-> UE (DORA) sobre inventarios de terceros.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.182 | Coseno smoke/e2e=0.649 | Coseno interno=0.655 | Nombra norma=sí | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -61,7 +61,7 @@ DECISIÓN:
 - **Justificación:** Hard negative bancario sobre PSD2 / RTS SCA (fuera del corpus).
 - **Anti-leakage:** 5-gramas=n/a | Jaccard smoke/e2e=0.138 | Coseno smoke/e2e=0.486 | Coseno interno=0.594 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -75,7 +75,7 @@ DECISIÓN:
 - **Justificación:** Hard negative bancario sobre MiFID II (fuera del corpus).
 - **Anti-leakage:** 5-gramas=n/a | Jaccard smoke/e2e=0.125 | Coseno smoke/e2e=0.508 | Coseno interno=0.553 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -89,7 +89,7 @@ DECISIÓN:
 - **Justificación:** Hard negative bancario sobre Ley Hipotecaria LCCI 5/2019 (fuera del corpus).
 - **Anti-leakage:** 5-gramas=n/a | Jaccard smoke/e2e=0.065 | Coseno smoke/e2e=0.482 | Coseno interno=0.509 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -103,7 +103,7 @@ DECISIÓN:
 - **Justificación:** Hard negative sobre RGPD puro / AEPD (fuera del corpus).
 - **Anti-leakage:** 5-gramas=n/a | Jaccard smoke/e2e=0.121 | Coseno smoke/e2e=0.481 | Coseno interno=0.587 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -117,7 +117,7 @@ DECISIÓN:
 - **Justificación:** Hard negative sobre Ley 10/2010 PBC/FT y SEPBLAC sin mencionar MiCA (fuera del corpus).
 - **Anti-leakage:** 5-gramas=n/a | Jaccard smoke/e2e=0.176 | Coseno smoke/e2e=0.558 | Coseno interno=0.554 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -131,7 +131,7 @@ DECISIÓN:
 - **Justificación:** Hard negative sobre RD-ley 16/2011 del FGD (fuera del corpus).
 - **Anti-leakage:** 5-gramas=n/a | Jaccard smoke/e2e=0.120 | Coseno smoke/e2e=0.452 | Coseno interno=0.637 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -145,7 +145,7 @@ DECISIÓN:
 - **Justificación:** Hard negative sobre resolución bancaria BRRD / MREL (fuera del corpus).
 - **Anti-leakage:** 5-gramas=n/a | Jaccard smoke/e2e=0.133 | Coseno smoke/e2e=0.457 | Coseno interno=0.547 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -159,7 +159,7 @@ DECISIÓN:
 - **Justificación:** Hard negative sobre reporting ESG / CSRD (fuera del corpus).
 - **Anti-leakage:** 5-gramas=n/a | Jaccard smoke/e2e=0.200 | Coseno smoke/e2e=0.542 | Coseno interno=0.546 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -173,7 +173,7 @@ DECISIÓN:
 - **Justificación:** Hard negative sobre Reglamento SEPA instantáneo 2024/886 (fuera del corpus).
 - **Anti-leakage:** 5-gramas=n/a | Jaccard smoke/e2e=0.143 | Coseno smoke/e2e=0.470 | Coseno interno=0.567 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -187,6 +187,6 @@ DECISIÓN:
 - **Justificación:** Hard negative sobre fiscalidad bancaria / IRPF (fuera del corpus).
 - **Anti-leakage:** 5-gramas=n/a | Jaccard smoke/e2e=0.222 | Coseno smoke/e2e=0.597 | Coseno interno=0.631 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---

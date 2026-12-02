@@ -33,7 +33,7 @@ Campos editables: `category, expected_behavior, gold_article_ids, normas_involve
 - **Justificación:** Evalúa cálculo prudencial y requisitos de póliza en MICA:art-67 sin nombrar MiCA.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.108 | Coseno smoke/e2e=0.669 | Coseno interno=0.647 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -49,7 +49,7 @@ DECISIÓN:
 - **Justificación:** Lookup sobre segregación concursal y tope de responsabilidad en MICA:art-75 sin nombrar MiCA.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.143 | Coseno smoke/e2e=0.747 | Coseno interno=0.704 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -65,7 +65,7 @@ DECISIÓN:
 - **Justificación:** Evalúa prácticas prohibidas en AI_ACT:art-5 (nombra RIA).
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.207 | Coseno smoke/e2e=0.610 | Coseno interno=0.618 | Nombra norma=sí | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -82,7 +82,7 @@ DECISIÓN:
 - **Justificación:** Lookup sobre sistema iterativo de gestión de riesgos en AI_ACT:art-9 sin nombrar el RIA.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.194 | Coseno smoke/e2e=0.532 | Coseno interno=0.680 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -99,7 +99,7 @@ DECISIÓN:
 - **Justificación:** Evalúa controles de supervisión humana en AI_ACT:art-14 (nombra RIA).
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.125 | Coseno smoke/e2e=0.644 | Coseno interno=0.649 | Nombra norma=sí | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -114,7 +114,7 @@ DECISIÓN:
 - **Justificación:** Lookup sobre evaluación de impacto en derechos fundamentales en AI_ACT:art-27 sin nombrar RIA.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.125 | Coseno smoke/e2e=0.622 | Coseno interno=0.699 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -129,7 +129,7 @@ DECISIÓN:
 - **Justificación:** Evalúa deberes de transparencia de contenido sintético en AI_ACT:art-50 sin nombrar RIA.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.121 | Coseno smoke/e2e=0.538 | Coseno interno=0.586 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -147,7 +147,7 @@ DECISIÓN:
 - **Justificación:** Lookup sobre plazos de 15, 10 y 2 días en AI_ACT:art-73 sin nombrar el RIA.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.111 | Coseno smoke/e2e=0.634 | Coseno interno=0.698 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK
 
 ---
 
@@ -165,7 +165,7 @@ DECISIÓN:
 - **Justificación:** Caso trampa obligatorio (ADR-003 §4 / D2): fórmula publicada como imagen en BDE_CIRCULAR_2_2016:norma-8.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.074 | Coseno smoke/e2e=0.550 | Coseno interno=0.557 | Nombra norma=sí | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -181,7 +181,7 @@ DECISIÓN:
 - **Justificación:** Evalúa restricciones de distribución y factores IMD en BDE_CIRCULAR_2_2016:norma-24 sin nombrar la circular.
 - **Anti-leakage:** 5-gramas=0.045 | Jaccard smoke/e2e=0.121 | Coseno smoke/e2e=0.546 | Coseno interno=0.601 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -196,7 +196,7 @@ DECISIÓN:
 - **Justificación:** Lookup sobre plazos y consecuencias del rechazo del plan en BDE_CIRCULAR_2_2016:norma-25 sin nombrar la circular.
 - **Anti-leakage:** 5-gramas=0.033 | Jaccard smoke/e2e=0.098 | Coseno smoke/e2e=0.509 | Coseno interno=0.629 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -211,6 +211,6 @@ DECISIÓN:
 - **Justificación:** Evalúa diferimiento, retención y malus/clawback en BDE_CIRCULAR_2_2016:norma-39 (nombra CBE 2/2016).
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.118 | Coseno smoke/e2e=0.423 | Coseno interno=0.643 | Nombra norma=sí | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---

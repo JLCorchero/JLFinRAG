@@ -29,7 +29,7 @@ Campos editables: `category, expected_behavior, gold_article_ids, normas_involve
 - **Justificación:** Evalúa gobernanza de préstamo responsable en BDE_CIRCULAR_5_2012:norma-12 (nombra CBE 5/2012).
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.120 | Coseno smoke/e2e=0.520 | Coseno interno=0.564 | Nombra norma=sí | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -48,7 +48,7 @@ DECISIÓN:
 - **Justificación:** Lookup sobre cálculo de TAE en descubiertos y TAEVariable en BDE_CIRCULAR_5_2012:norma-13 sin nombrar la circular.
 - **Anti-leakage:** 5-gramas=0.045 | Jaccard smoke/e2e=0.103 | Coseno smoke/e2e=0.527 | Coseno interno=0.553 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -63,7 +63,7 @@ DECISIÓN:
 - **Justificación:** Cruce DORA <-> RTS DORA 2024/1772 sobre criterio de clientes y transacciones.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.179 | Coseno smoke/e2e=0.713 | Coseno interno=0.719 | Nombra norma=sí | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -81,7 +81,7 @@ DECISIÓN:
 - **Justificación:** Cruce DORA <-> RTS DORA 2024/1772 sin nombrar las normas.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.172 | Coseno smoke/e2e=0.596 | Coseno interno=0.591 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -98,7 +98,7 @@ DECISIÓN:
 - **Justificación:** Cruce DORA <-> RTS DORA 2024/1773 sobre auditorías de proveedores sin nombrar normas.
 - **Anti-leakage:** 5-gramas=0.059 | Jaccard smoke/e2e=0.103 | Coseno smoke/e2e=0.593 | Coseno interno=0.633 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -115,7 +115,7 @@ DECISIÓN:
 - **Justificación:** Cruce DORA <-> RTS DORA 2024/1773 sobre concentración y conflictos de intereses.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.148 | Coseno smoke/e2e=0.545 | Coseno interno=0.746 | Nombra norma=sí | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -137,7 +137,7 @@ DECISIÓN:
 - **Justificación:** Cruce DORA <-> RTS DORA 2024/1774 sobre gestión de cambios sin nombrar las normas.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.191 | Coseno smoke/e2e=0.556 | Coseno interno=0.606 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -155,7 +155,7 @@ DECISIÓN:
 - **Justificación:** Cruce DORA <-> RTS DORA 2024/1774 sobre detección de anomalías sin nombrar normas.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.148 | Coseno smoke/e2e=0.604 | Coseno interno=0.591 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -173,7 +173,7 @@ DECISIÓN:
 - **Justificación:** Cruce MiCA <-> RTS MiCA 2025/305 sobre gobernanza y control interno.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.121 | Coseno smoke/e2e=0.507 | Coseno interno=0.742 | Nombra norma=sí | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -190,7 +190,7 @@ DECISIÓN:
 - **Justificación:** Cruce MiCA <-> RTS MiCA 2025/305 sobre reclamaciones sin nombrar normas.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.160 | Coseno smoke/e2e=0.712 | Coseno interno=0.679 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -207,7 +207,7 @@ DECISIÓN:
 - **Justificación:** Cruce MiCA <-> RTS MiCA 2025/305 sobre política de custodia.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.148 | Coseno smoke/e2e=0.482 | Coseno interno=0.665 | Nombra norma=sí | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
 
@@ -224,6 +224,6 @@ DECISIÓN:
 - **Justificación:** Cruce MiCA <-> RTS MiCA 2025/305 sobre requisitos TIC sin nombrar normas.
 - **Anti-leakage:** 5-gramas=0.000 | Jaccard smoke/e2e=0.156 | Coseno smoke/e2e=0.653 | Coseno interno=0.673 | Nombra norma=no | Blanqueo MiCA=no | Estado=OK
 
-DECISIÓN: 
+DECISIÓN:OK 
 
 ---
