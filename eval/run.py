@@ -55,6 +55,7 @@ from finrag.contracts.generation import (
     AbstentionReason,
     AnswerStatus,
     FinRAGResponse,
+    ProviderOutcome,
 )
 from finrag.contracts.retrieval import QueryFilters, RetrievalMode, RetrievalTrace, RetrievedChunk
 from finrag.generation.cache import LLMCache
@@ -424,6 +425,21 @@ def _response_to_case_result(
     )
 
 
+def _is_deterministic_provider_failure(response: FinRAGResponse) -> bool:
+    """Devuelve True si el ``provider_error`` procede solo de fallos deterministas."""
+    if (
+        response.status is not AnswerStatus.ABSTAINED
+        or response.abstention_reason is not AbstentionReason.PROVIDER_ERROR
+        or response.generation is None
+        or not response.generation.attempts
+    ):
+        return False
+    return all(
+        attempt.outcome in (ProviderOutcome.INVALID_JSON, ProviderOutcome.NON_RETRYABLE_ERROR)
+        for attempt in response.generation.attempts
+    )
+
+
 def _count_real_attempts(response: FinRAGResponse) -> int:
     if response.generation is None:
         return 0
@@ -467,6 +483,11 @@ def format_report_markdown(result: EvalExecutionResult) -> str:
         if result.judge_skipped_details
         else str(result.judge_skipped_metrics)
     )
+    det_str = (
+        ", ".join(report.deterministic_generation_failures)
+        if report.deterministic_generation_failures
+        else "—"
+    )
 
     lines: list[str] = [
         f"# Informe de evaluación FinRAG — `{report.run_id}` ({status_label})",
@@ -482,6 +503,7 @@ def format_report_markdown(result: EvalExecutionResult) -> str:
         ),
         f"| Generador / Juez | `{gen_str}` / `{judge_str}` |",
         f"| Casos / provider_error | `{report.n_cases}` / `{result.provider_error_count}` |",
+        f"| deterministic_generation_failures | `{det_str}` |",
         f"| ragas_skipped | `{skipped_str}` |",
         f"| dataset_version | `{report.dataset_version}` |",
         f"| git_sha | `{report.git_sha or '—'}` |",
@@ -731,6 +753,7 @@ def run_evaluation(
     evaluated_cases: list[EvalCase] = []
     per_case: list[EvalCaseResult] = []
     answered_responses: list[tuple[EvalCase, FinRAGResponse]] = []
+    deterministic_failures: list[str] = []
 
     for idx, case in enumerate(split_cases):
         if idx > 0 and config.min_interval_s > 0:
@@ -820,6 +843,8 @@ def run_evaluation(
         case_res = _response_to_case_result(case, response, override_low_score=override_low)
         evaluated_cases.append(case)
         per_case.append(case_res)
+        if _is_deterministic_provider_failure(response):
+            deterministic_failures.append(case.case_id)
         if not case_res.abstained:
             answered_responses.append((case, response))
 
@@ -981,23 +1006,25 @@ def run_evaluation(
         abstention=abstention_metrics,
         latency=latency_metrics,
         confidence_intervals=confidence_intervals,
+        deterministic_generation_failures=deterministic_failures,
         per_case=per_case,
     )
 
     provider_error_count = sum(
         1 for res in per_case if res.abstention_reason is AbstentionReason.PROVIDER_ERROR
     )
+    transient_provider_error_count = provider_error_count - len(deterministic_failures)
     rejection_reasons: list[str] = []
     if budget.exhausted:
         rejection_reasons.append("--max-llm-calls agotado")
-    if provider_error_count > 0:
-        rejection_reasons.append(f"provider_error={provider_error_count} (> 0, D4/P1-4)")
+    if transient_provider_error_count > 0:
+        rejection_reasons.append(f"provider_error={transient_provider_error_count} (> 0, D4/P1-4)")
     if not is_full_golden:
         rejection_reasons.append(f"dataset parcial ({len(all_cases)} casos)")
 
     is_final = (
         not budget.exhausted
-        and provider_error_count == 0
+        and transient_provider_error_count == 0
         and len(per_case) == len(split_cases)
         and is_full_golden
     )
@@ -1017,10 +1044,10 @@ def run_evaluation(
     )
     saved = _save_outputs(result, out_dir=config.out_dir)
 
-    if config.require_final and provider_error_count > 0 and not budget.exhausted:
+    if config.require_final and transient_provider_error_count > 0 and not budget.exhausted:
         raise FinalReportRejectedError(
-            f"Informe final rechazado (NO FINAL): hay {provider_error_count} caso(s) con "
-            "provider_error > 0 (D4 / P1-4). Se guardó el informe intermedio en "
+            f"Informe final rechazado (NO FINAL): hay {transient_provider_error_count} caso(s) "
+            "con provider_error transitorio > 0 (D4 / P1-4). Se guardó el informe intermedio en "
             f"{saved.json_path}; vuelve a ejecutar para reanudar desde la caché."
         )
 

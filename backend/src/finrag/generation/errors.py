@@ -10,6 +10,7 @@ class ErrorKind(StrEnum):
 
     RETRYABLE = "retryable"
     NON_RETRYABLE = "non_retryable"
+    INVALID_JSON = "invalid_json"
     TIMEOUT = "timeout"
 
 

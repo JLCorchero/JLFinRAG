@@ -52,7 +52,7 @@ class GenerationSettings(BaseSettings):
     openrouter_schema_mode: SchemaMode = SchemaMode.JSON_SCHEMA_STRIPPED
 
     llm_timeout_s: float = Field(default=10.0, gt=0, allow_inf_nan=False)
-    llm_max_output_tokens: int = Field(default=2048, ge=1)
+    llm_max_output_tokens: int = Field(default=3072, ge=1)
     llm_cache_dir: Path | None = None
 
     openrouter_http_referer: str = "https://github.com/finrag"

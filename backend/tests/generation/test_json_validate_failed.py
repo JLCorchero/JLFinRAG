@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -35,6 +36,7 @@ def _make_api_status_error(status_code: int, code: str, message: str) -> openai.
 def _ok_completion(text: str) -> SimpleNamespace:
     return SimpleNamespace(
         model="openai/gpt-oss-20b",
+        usage=None,
         choices=[
             SimpleNamespace(
                 finish_reason="stop",
@@ -102,9 +104,7 @@ def test_ca1_400_json_validate_failed_reintenta_con_correccion_y_pasa() -> None:
     )
     provider._client = fake_client  # type: ignore[assignment]
     chain = FallbackChain([provider])
-    res = chain.complete(
-        [{"role": "user", "content": "¿Qué exige DORA?"}], LLMStructuredAnswer
-    )
+    res = chain.complete([{"role": "user", "content": "¿Qué exige DORA?"}], LLMStructuredAnswer)
 
     assert res.parsed is not None
     assert [a.outcome for a in res.attempts] == [
@@ -132,9 +132,7 @@ def test_ca3_400_json_validate_failed_dos_veces_pasa_al_siguiente_proveedor() ->
     primary._client = fake_client  # type: ignore[assignment]
     fb = _FallbackProvider()
     chain = FallbackChain([primary, fb])
-    res = chain.complete(
-        [{"role": "user", "content": "¿Qué exige DORA?"}], LLMStructuredAnswer
-    )
+    res = chain.complete([{"role": "user", "content": "¿Qué exige DORA?"}], LLMStructuredAnswer)
 
     assert res.parsed is not None
     assert res.provider == "fallback"
@@ -162,9 +160,7 @@ def test_ca3_400_de_otro_tipo_no_reintenta() -> None:
     primary._client = fake_client  # type: ignore[assignment]
     fb = _FallbackProvider()
     chain = FallbackChain([primary, fb])
-    res = chain.complete(
-        [{"role": "user", "content": "¿Qué exige DORA?"}], LLMStructuredAnswer
-    )
+    res = chain.complete([{"role": "user", "content": "¿Qué exige DORA?"}], LLMStructuredAnswer)
 
     assert len(scripted.calls) == 1
     assert res.provider == "fallback"
@@ -175,15 +171,16 @@ def test_ca3_400_de_otro_tipo_no_reintenta() -> None:
 
 
 def test_ca4_llm_max_output_tokens_default_3072_y_cache_key_independiente(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """CA4: ``llm_max_output_tokens`` por defecto es 3072 y no altera ``LLMCache.make_key``."""
     monkeypatch.delenv("LLM_MAX_OUTPUT_TOKENS", raising=False)
     settings = GenerationSettings(_env_file=None)
     assert settings.llm_max_output_tokens == 3072
 
+    cache = LLMCache(tmp_path)
     msgs = [{"role": "user", "content": "¿Qué exige DORA?"}]
-    k1 = LLMCache.make_key(
+    k1 = cache.make_key(
         provider="groq",
         model="openai/gpt-oss-20b",
         prompt_version="v1",
@@ -191,7 +188,7 @@ def test_ca4_llm_max_output_tokens_default_3072_y_cache_key_independiente(
         schema_name="LLMStructuredAnswer",
         schema_mode=SchemaMode.JSON_SCHEMA_STRICT,
     )
-    k2 = LLMCache.make_key(
+    k2 = cache.make_key(
         provider="groq",
         model="openai/gpt-oss-20b",
         prompt_version="v1",

@@ -88,7 +88,7 @@ def test_ca2_llm_max_output_tokens_y_judge_max_output_tokens_independientes(
     monkeypatch.setenv("EVAL_JUDGE_MAX_OUTPUT_TOKENS", "16384")
     gen_default = GenerationSettings(_env_file=None)
     judge_high = EvalJudgeSettings(_env_file=None)
-    assert gen_default.llm_max_output_tokens == 2048
+    assert gen_default.llm_max_output_tokens == 3072
     assert judge_high.judge_max_output_tokens == 16384
 
 

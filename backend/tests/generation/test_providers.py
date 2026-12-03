@@ -565,7 +565,7 @@ def test_openrouter_default_model_is_concrete_free_not_router() -> None:
     assert settings.openrouter_model.endswith(":free")
     assert settings.openrouter_model != "openrouter/free"
     assert settings.openrouter_schema_mode is SchemaMode.JSON_SCHEMA_STRIPPED
-    assert settings.llm_max_output_tokens == 2048
+    assert settings.llm_max_output_tokens == 3072
 
 
 def test_openrouter_disables_reasoning_in_extra_body(
@@ -640,9 +640,9 @@ def test_provider_constructor_defaults_match_generation_settings() -> None:
         api_key=None,
     )
     assert gemini._timeout_s == settings.llm_timeout_s == 10.0
-    assert gemini._max_output_tokens == settings.llm_max_output_tokens == 2048
+    assert gemini._max_output_tokens == settings.llm_max_output_tokens == 3072
     assert openai_compat._timeout_s == settings.llm_timeout_s == 10.0
-    assert openai_compat._max_output_tokens == settings.llm_max_output_tokens == 2048
+    assert openai_compat._max_output_tokens == settings.llm_max_output_tokens == 3072
 
 
 @pytest.mark.parametrize(

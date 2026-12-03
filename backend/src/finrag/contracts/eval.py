@@ -198,6 +198,7 @@ class EvalReport(BaseModel):
     abstention: AbstentionMetrics | None = None
     latency: LatencyMetrics
     confidence_intervals: dict[str, MetricCI] = Field(default_factory=dict)
+    deterministic_generation_failures: list[str] = Field(default_factory=list)
     per_case: list[EvalCaseResult]
 
     @model_validator(mode="after")
