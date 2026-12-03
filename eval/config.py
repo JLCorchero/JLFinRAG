@@ -23,6 +23,8 @@ DEFAULT_JUDGE_CACHE_DIR = Path("data/cache/ragas_judge")
 DEFAULT_EMBED_CACHE_DIR = Path("data/cache/ragas_embeddings")
 
 DEFAULT_GENERATOR_PROVIDER = "groq"
+DEFAULT_ANTHROPIC_JUDGE_MODEL = "claude-haiku-5-5"
+DEFAULT_GROQ_JUDGE_MODEL = "qwen/qwen3.8-27b"
 DEFAULT_PROVISIONAL_TAU = 0.1
 DEFAULT_BOOTSTRAP_N = 1000
 DEFAULT_BOOTSTRAP_SEED = 42
@@ -42,7 +44,9 @@ class GateSignal(StrEnum):
 class JudgeProvider(StrEnum):
     """Proveedores admitidos para el juez RAGAS (D5: un único juez por ejecución)."""
 
+    ANTHROPIC = "anthropic"
     GEMINI = "gemini"
+    GROQ = "groq"
     OPENROUTER = "openrouter"
 
 
@@ -88,7 +92,12 @@ def sanitize_cache_segment(value: str) -> str:
     return "".join(ch if ch.isalnum() or ch in ("-", "_", ".") else "__" for ch in value)
 
 
-def load_tau_from_file(path: Path, *, reranker_model: str | None = None) -> float:
+def load_tau_from_file(
+    path: Path,
+    *,
+    reranker_model: str | None = None,
+    reranker_backend: str | None = None,
+) -> float:
     """Lee el umbral ``tau`` desde un fichero JSON de propuesta o configuración."""
     if not path.is_file():
         raise FileNotFoundError(f"no existe el fichero de umbral tau: {path}")
@@ -155,6 +164,8 @@ def resolve_judge_provider(
     no_judge: bool,
     gemini_available: bool,
     openrouter_available: bool,
+    groq_available: bool = False,
+    anthropic_available: bool = False,
     allow_switch_on_collision: bool = True,
 ) -> tuple[JudgeProvider | None, str]:
     """Aplica la regla ``judge_provider != generator_provider`` (ADR-003 / D5)."""
