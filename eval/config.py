@@ -8,7 +8,8 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationInfo, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from finrag.contracts.eval import EvalSplit
 from finrag.contracts.retrieval import RetrievalMode
@@ -48,6 +49,36 @@ class JudgeProvider(StrEnum):
     GEMINI = "gemini"
     GROQ = "groq"
     OPENROUTER = "openrouter"
+
+
+class EvalJudgeSettings(BaseSettings):
+    """Ajustes de los jueces RAGAS leídos desde variables de entorno o ``.env``."""
+
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    anthropic_api_key: SecretStr | None = None
+    eval_anthropic_judge_model: str = DEFAULT_ANTHROPIC_JUDGE_MODEL
+    eval_groq_judge_model: str = DEFAULT_GROQ_JUDGE_MODEL
+
+    @field_validator("anthropic_api_key", mode="before")
+    @classmethod
+    def _blank_secret_to_none(cls, value: object) -> object:
+        """Convierte cadenas vacías o de solo espacios en ``None``."""
+        if isinstance(value, str) and value.strip() == "":
+            return None
+        return value
+
+    @field_validator("eval_anthropic_judge_model", "eval_groq_judge_model", mode="before")
+    @classmethod
+    def _blank_model_to_default(cls, value: object, info: ValidationInfo) -> object:
+        """Restaura el modelo por defecto si la variable de entorno está vacía."""
+        if isinstance(value, str) and value.strip() == "":
+            return (
+                DEFAULT_ANTHROPIC_JUDGE_MODEL
+                if info.field_name == "eval_anthropic_judge_model"
+                else DEFAULT_GROQ_JUDGE_MODEL
+            )
+        return value
 
 
 class EvalRunConfig(BaseModel):
@@ -92,6 +123,74 @@ def sanitize_cache_segment(value: str) -> str:
     return "".join(ch if ch.isalnum() or ch in ("-", "_", ".") else "__" for ch in value)
 
 
+def _extract_tau_from_rerankers(
+    data: dict[str, object],
+    *,
+    path: Path,
+    reranker_model: str | None,
+    reranker_backend: str | None,
+) -> object:
+    """Resuelve ``tau`` en el formato ``{"default": slug, "rerankers": {...}}``."""
+    rerankers = data.get("rerankers")
+    if not isinstance(rerankers, dict):
+        raise ValueError(f"el campo 'rerankers' en {path} debe ser un objeto JSON")
+
+    if reranker_model is None:
+        default_slug = data.get("default")
+        if not isinstance(default_slug, str) or default_slug not in rerankers:
+            raise ValueError(f"no se encontró una entrada 'default' válida en {path}")
+        entry = rerankers[default_slug]
+        if (
+            reranker_backend is not None
+            and isinstance(entry, dict)
+            and entry.get("reranker_backend") != reranker_backend
+        ):
+            raise ValueError(
+                f"la entrada 'default' ({default_slug}) en {path} no coincide con "
+                f"reranker_backend={reranker_backend!r}"
+            )
+        return entry.get("tau") if isinstance(entry, dict) else entry
+
+    model_matches = [
+        entry
+        for entry in rerankers.values()
+        if isinstance(entry, dict) and entry.get("reranker_model") == reranker_model
+    ]
+    if reranker_backend is not None:
+        matches = [
+            entry for entry in model_matches if entry.get("reranker_backend") == reranker_backend
+        ]
+        if not matches:
+            raise ValueError(
+                f"no se encontró entrada en {path} para reranker_model={reranker_model!r} "
+                f"y reranker_backend={reranker_backend!r}"
+            )
+        if len(matches) > 1:
+            raise ValueError(
+                f"múltiples entradas ambiguas en {path} para reranker_model={reranker_model!r} "
+                f"y reranker_backend={reranker_backend!r}"
+            )
+        return matches[0].get("tau")
+
+    if not model_matches:
+        raise ValueError(f"no se encontró entrada en {path} para reranker_model={reranker_model!r}")
+    if len(model_matches) > 1:
+        backends = ", ".join(
+            sorted(
+                {
+                    str(m.get("reranker_backend"))
+                    for m in model_matches
+                    if m.get("reranker_backend") is not None
+                }
+            )
+        )
+        raise ValueError(
+            f"modelo ambiguo en {path} para reranker_model={reranker_model!r}: "
+            f"especifica reranker_backend (disponibles: {backends})"
+        )
+    return model_matches[0].get("tau")
+
+
 def load_tau_from_file(
     path: Path,
     *,
@@ -110,17 +209,25 @@ def load_tau_from_file(
         raise ValueError(f"el fichero tau debe contener un objeto JSON: {path}")
 
     raw_tau: object = None
-    if reranker_model is not None:
-        by_reranker = data.get("by_reranker")
-        if isinstance(by_reranker, dict) and reranker_model in by_reranker:
-            entry = by_reranker[reranker_model]
-            raw_tau = entry.get("tau") if isinstance(entry, dict) else entry
-        elif reranker_model in data:
-            entry = data[reranker_model]
-            raw_tau = entry.get("tau") if isinstance(entry, dict) else entry
+    if "rerankers" in data:
+        raw_tau = _extract_tau_from_rerankers(
+            data,
+            path=path,
+            reranker_model=reranker_model,
+            reranker_backend=reranker_backend,
+        )
+    else:
+        if reranker_model is not None:
+            by_reranker = data.get("by_reranker")
+            if isinstance(by_reranker, dict) and reranker_model in by_reranker:
+                entry = by_reranker[reranker_model]
+                raw_tau = entry.get("tau") if isinstance(entry, dict) else entry
+            elif reranker_model in data:
+                entry = data[reranker_model]
+                raw_tau = entry.get("tau") if isinstance(entry, dict) else entry
 
-    if raw_tau is None and "tau" in data:
-        raw_tau = data["tau"]
+        if raw_tau is None and "tau" in data:
+            raw_tau = data["tau"]
 
     if not isinstance(raw_tau, (int, float)) or isinstance(raw_tau, bool):
         raise ValueError(f"no se encontró un valor numérico 'tau' válido en {path}")
@@ -138,6 +245,7 @@ def resolve_tau(
     tau_file: Path | None,
     retrieval_settings: RetrievalSettings,
     reranker_model: str | None,
+    reranker_backend: str | None = None,
     default_tau_path: Path = DEFAULT_TAU_CONFIG_PATH,
 ) -> tuple[float | None, str | None]:
     """Resuelve ``tau`` para ``hybrid_rerank`` y devuelve ``(None, None)`` en otros modos."""
@@ -146,12 +254,22 @@ def resolve_tau(
     if explicit_tau is not None:
         return explicit_tau, "cli"
     if tau_file is not None:
-        return load_tau_from_file(tau_file, reranker_model=reranker_model), str(tau_file)
+        return (
+            load_tau_from_file(
+                tau_file, reranker_model=reranker_model, reranker_backend=reranker_backend
+            ),
+            str(tau_file),
+        )
     if retrieval_settings.rerank_tau is not None:
         return retrieval_settings.rerank_tau, "env"
     if default_tau_path.is_file():
-        return load_tau_from_file(default_tau_path, reranker_model=reranker_model), str(
-            default_tau_path
+        return (
+            load_tau_from_file(
+                default_tau_path,
+                reranker_model=reranker_model,
+                reranker_backend=reranker_backend,
+            ),
+            str(default_tau_path),
         )
     return DEFAULT_PROVISIONAL_TAU, "provisional"
 
@@ -175,6 +293,11 @@ def resolve_judge_provider(
         return None, "desactivado (--no-judge)"
 
     gen_norm = generator_provider.strip().casefold()
+    if requested_judge is JudgeProvider.GROQ:
+        # Mismo proveedor con modelo distinto está permitido; la igualdad de modelo
+        # se valida antes de evaluar.
+        return JudgeProvider.GROQ, "configurado"
+
     if requested_judge.value.casefold() != gen_norm:
         return requested_judge, "configurado"
 

@@ -22,6 +22,7 @@ from eval.config import (
     DEFAULT_DATASET_PATH,
     DEFAULT_REPORTS_DIR,
     INTERMEDIATE_REPORTS_SUBDIR,
+    EvalJudgeSettings,
     EvalRunConfig,
     GateSignal,
     JudgeProvider,
@@ -621,8 +622,10 @@ def run_evaluation(
 
     active_gen_settings = gen_settings or GenerationSettings()
     resolved_reranker_model: str | None = None
+    resolved_reranker_backend: str | None = None
     if config.mode is RetrievalMode.HYBRID_RERANK:
         resolved_reranker_model = reranker_model_name or active_ret_settings.reranker_model
+        resolved_reranker_backend = active_ret_settings.reranker_backend
 
     tau, tau_source = resolve_tau(
         mode=config.mode,
@@ -630,6 +633,7 @@ def run_evaluation(
         tau_file=config.tau_file,
         retrieval_settings=active_ret_settings,
         reranker_model=resolved_reranker_model,
+        reranker_backend=resolved_reranker_backend,
     )
 
     if cases is None:
@@ -680,10 +684,29 @@ def run_evaluation(
             openrouter_available=(
                 active_gen_settings.openrouter_api_key is not None or judge is not None
             ),
+            groq_available=(active_gen_settings.groq_api_key is not None or judge is not None),
+            anthropic_available=(
+                EvalJudgeSettings().anthropic_api_key is not None or judge is not None
+            ),
             allow_switch_on_collision=True,
         )
         if "omitidas" in judge_note or "cambiado" in judge_note:
             logger.warning("Política juez != generador: %s", judge_note)
+        if (
+            resolved_judge is JudgeProvider.GROQ
+            and config.generator_provider.strip().casefold() == "groq"
+        ):
+            from eval.ragas_adapter import resolve_judge_model
+
+            judge_model_name = resolve_judge_model(resolved_judge, active_gen_settings)
+            if (
+                judge_model_name.strip().casefold()
+                == active_gen_settings.groq_model.strip().casefold()
+            ):
+                raise ValueError(
+                    f"El modelo del juez ({judge_model_name}) no puede coincidir con el "
+                    f"modelo del generador ({active_gen_settings.groq_model}) (ADR-003)."
+                )
 
     active_chain = chain
     active_engine = engine
@@ -1093,7 +1116,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--judge",
         choices=[j.value for j in JudgeProvider],
         default=JudgeProvider.GEMINI.value,
-        help="Juez RAGAS único por ejecución: gemini (defecto) u openrouter.",
+        help="Juez RAGAS único por ejecución: anthropic, groq, gemini (defecto) u openrouter.",
     )
     parser.add_argument(
         "--no-judge",

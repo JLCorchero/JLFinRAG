@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
+import anthropic
 import openai
 from google import genai
 from google.genai import errors as genai_errors
@@ -20,9 +21,9 @@ from ragas.embeddings.base import BaseRagasEmbedding
 from ragas.llms import InstructorBaseRagasLLM, llm_factory
 from ragas.metrics.collections import AnswerRelevancy, Faithfulness
 
-from eval.config import JudgeProvider, sanitize_cache_segment
+from eval.config import EvalJudgeSettings, JudgeProvider, sanitize_cache_segment
 from finrag.generation.config import GenerationSettings
-from finrag.generation.providers import OPENROUTER_BASE_URL
+from finrag.generation.providers import GROQ_BASE_URL, OPENROUTER_BASE_URL
 from finrag.retrieval.embedder import Embedder
 
 logger = logging.getLogger(__name__)
@@ -122,6 +123,10 @@ def build_embedding_cache(cache_dir: Path, *, model_name: str) -> DiskCacheBacke
 
 def resolve_judge_model(judge_provider: JudgeProvider, gen_settings: GenerationSettings) -> str:
     """Devuelve el nombre de modelo configurado para el proveedor juez elegido."""
+    if judge_provider is JudgeProvider.ANTHROPIC:
+        return EvalJudgeSettings().eval_anthropic_judge_model
+    if judge_provider is JudgeProvider.GROQ:
+        return EvalJudgeSettings().eval_groq_judge_model
     if judge_provider is JudgeProvider.GEMINI:
         return gen_settings.llm_primary
     return gen_settings.openrouter_model
@@ -137,6 +142,44 @@ def build_ragas_judge_llm(
 ) -> InstructorBaseRagasLLM:
     """Construye el LLM juez con ``llm_factory`` sin usar nunca el cliente OpenAI por defecto."""
     provider = JudgeProvider(judge_provider)
+
+    if provider is JudgeProvider.ANTHROPIC:
+        api_key = EvalJudgeSettings().anthropic_api_key
+        if api_key is None:
+            raise ValueError("ANTHROPIC_API_KEY no configurada para el juez Anthropic.")
+        resolved_model = model or resolve_judge_model(provider, gen_settings)
+        anthropic_client = anthropic.AsyncAnthropic(
+            api_key=api_key.get_secret_value(),
+            timeout=timeout_s,
+            max_retries=0,
+        )
+        # Haiku 5.5 no admite temperature, top_p ni top_k: no los enviamos.
+        return llm_factory(
+            resolved_model,
+            provider="anthropic",
+            client=anthropic_client,
+            cache=cache,
+            max_tokens=gen_settings.llm_max_output_tokens,
+        )
+
+    if provider is JudgeProvider.GROQ:
+        if gen_settings.groq_api_key is None:
+            raise ValueError("GROQ_API_KEY no configurada para el juez Groq.")
+        resolved_model = model or resolve_judge_model(provider, gen_settings)
+        groq_client = openai.AsyncOpenAI(
+            api_key=gen_settings.groq_api_key.get_secret_value(),
+            base_url=GROQ_BASE_URL,
+            timeout=timeout_s,
+            max_retries=0,
+        )
+        return llm_factory(
+            resolved_model,
+            provider="openai",
+            client=groq_client,
+            cache=cache,
+            temperature=0.0,
+            max_tokens=gen_settings.llm_max_output_tokens,
+        )
 
     if provider is JudgeProvider.GEMINI:
         if gen_settings.gemini_api_key is None:
@@ -197,7 +240,7 @@ def _is_retryable_judge_error(exc: Exception) -> bool:
             return False
         if isinstance(item, genai_errors.APIError):
             return item.code is None or item.code == 429 or 500 <= item.code < 600
-        if isinstance(item, openai.APIStatusError):
+        if isinstance(item, (openai.APIStatusError, anthropic.APIStatusError)):
             return item.status_code == 429 or 500 <= item.status_code < 600
     return True
 

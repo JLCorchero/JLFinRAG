@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import anthropic
@@ -45,10 +44,11 @@ def test_ca7_judge_provider_anthropic_cli_y_env(monkeypatch: pytest.MonkeyPatch)
 
 
 def test_ca7_anthropic_sin_clave_error_claro_sin_llamadas(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """CA7 (negativo): sin ``ANTHROPIC_API_KEY`` falla con ``ValueError`` sin instanciar cliente."""
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.chdir(tmp_path)
 
     def _forbidden_client(*args: Any, **kwargs: Any) -> Any:
         raise AssertionError("No debe instanciarse ningún cliente Anthropic sin clave")
@@ -119,14 +119,14 @@ def test_ca7_anthropic_no_envia_temperature_top_p_ni_top_k(
 
     async def _fake_create(self: Any, *args: Any, **kwargs: Any) -> Any:
         captured_kwargs.append(dict(kwargs))
-        return SimpleNamespace(
+        return anthropic.types.Message(
             id="msg_1",
             type="message",
             role="assistant",
             model="claude-haiku-5-5",
             stop_reason="end_turn",
-            content=[SimpleNamespace(type="text", text='{"score": 1.0}')],
-            usage=SimpleNamespace(input_tokens=10, output_tokens=5),
+            content=[anthropic.types.TextBlock(type="text", text='{"score": 1.0}')],
+            usage=anthropic.types.Usage(input_tokens=10, output_tokens=5),
         )
 
     monkeypatch.setattr(anthropic.resources.messages.AsyncMessages, "create", _fake_create)

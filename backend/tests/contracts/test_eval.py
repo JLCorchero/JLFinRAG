@@ -255,10 +255,20 @@ def test_eval_report_invariants() -> None:
         )
 
     with pytest.raises(ValidationError):
-        make_eval_report(generator_provider="groq", judge_provider="groq")
+        make_eval_report(
+            generator_provider="groq",
+            judge_provider="groq",
+            llm_model="openai/gpt-oss-20b",
+            judge_llm_model="openai/gpt-oss-20b",
+        )
 
     with pytest.raises(ValidationError):
-        make_eval_report(generator_provider="Groq", judge_provider="groq")
+        make_eval_report(
+            generator_provider="Groq",
+            judge_provider="groq",
+            llm_model="openai/gpt-oss-20b",
+            judge_llm_model="OpenAI/gpt-oss-20b",
+        )
 
     # Sin faithfulness ni answer_relevancy no exige judge_provider ni judge_llm_model.
     no_ragas = make_eval_report(
@@ -277,6 +287,43 @@ def test_eval_report_invariants() -> None:
     # Round-trip JSON completo.
     restored = EvalReport.model_validate_json(report.model_dump_json())
     assert restored == report
+
+
+def test_eval_report_mismo_proveedor_mismo_modelo_rechazado() -> None:
+    """Mismo proveedor y mismo modelo de juez y generador se rechaza nombrando ambos modelos."""
+    with pytest.raises(ValidationError) as exc_info:
+        make_eval_report(
+            generator_provider="groq",
+            judge_provider="groq",
+            llm_model="openai/gpt-oss-20b",
+            judge_llm_model="OpenAI/gpt-oss-20b",
+        )
+    msg = str(exc_info.value)
+    assert "openai/gpt-oss-20b" in msg
+    assert "OpenAI/gpt-oss-20b" in msg
+
+
+def test_eval_report_mismo_proveedor_distinto_modelo_valido() -> None:
+    """Mismo proveedor con distinto modelo de juez y generador es válido."""
+    report = make_eval_report(
+        generator_provider="groq",
+        judge_provider="groq",
+        llm_model="openai/gpt-oss-20b",
+        judge_llm_model="qwen/qwen3.8-27b",
+    )
+    assert report.judge_provider == "groq"
+    assert report.judge_llm_model == "qwen/qwen3.8-27b"
+
+
+def test_eval_report_mismo_proveedor_sin_llm_model_rechazado() -> None:
+    """Mismo proveedor con ``llm_model=None`` se sigue rechazando."""
+    with pytest.raises(ValidationError):
+        make_eval_report(
+            generator_provider="groq",
+            judge_provider="groq",
+            llm_model=None,
+            judge_llm_model="qwen/qwen3.8-27b",
+        )
 
 
 def test_eval_case_result_and_metric_ci_invariants() -> None:

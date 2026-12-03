@@ -229,5 +229,14 @@ class EvalReport(BaseModel):
                 self.generator_provider is not None
                 and self.judge_provider.casefold() == self.generator_provider.casefold()
             ):
-                raise ValueError("judge_provider debe ser distinto de generator_provider")
+                if self.llm_model is None:
+                    raise ValueError(
+                        "mismo judge_provider y generator_provider requiere llm_model para "
+                        "verificar que el modelo juez es distinto del generador"
+                    )
+                if self.judge_llm_model.casefold() == self.llm_model.casefold():
+                    raise ValueError(
+                        f"el modelo juez ({self.judge_llm_model}) debe ser distinto del modelo "
+                        f"generador ({self.llm_model}) cuando comparten proveedor"
+                    )
         return self
