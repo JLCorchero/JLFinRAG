@@ -8,7 +8,15 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationInfo, field_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    ValidationInfo,
+    field_validator,
+)
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from finrag.contracts.eval import EvalSplit
@@ -31,6 +39,7 @@ DEFAULT_BOOTSTRAP_N = 1000
 DEFAULT_BOOTSTRAP_SEED = 42
 DEFAULT_JUDGE_TIMEOUT_S = 30.0
 DEFAULT_JUDGE_MAX_RETRIES = 3
+DEFAULT_JUDGE_MAX_OUTPUT_TOKENS = 8192
 DEFAULT_JUDGE_BACKOFF_BASE_S = 2.0
 DEFAULT_RAGAS_STRICTNESS = 3
 
@@ -59,6 +68,11 @@ class EvalJudgeSettings(BaseSettings):
     anthropic_api_key: SecretStr | None = None
     eval_anthropic_judge_model: str = DEFAULT_ANTHROPIC_JUDGE_MODEL
     eval_groq_judge_model: str = DEFAULT_GROQ_JUDGE_MODEL
+    judge_max_output_tokens: int = Field(
+        default=DEFAULT_JUDGE_MAX_OUTPUT_TOKENS,
+        gt=0,
+        validation_alias=AliasChoices("EVAL_JUDGE_MAX_OUTPUT_TOKENS", "judge_max_output_tokens"),
+    )
 
     @field_validator("anthropic_api_key", mode="before")
     @classmethod

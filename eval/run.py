@@ -183,6 +183,7 @@ class EvalExecutionResult:
     provider_error_count: int = 0
     budget_exhausted: bool = False
     judge_skipped_metrics: int = 0
+    judge_skipped_details: list[str] = field(default_factory=list)
     gate_signal: GateSignal = GateSignal.MAX
     tau_source: str | None = None
     per_case_faithfulness: dict[str, float | None] = field(default_factory=dict)
@@ -461,6 +462,11 @@ def format_report_markdown(result: EvalExecutionResult) -> str:
         if report.judge_provider and report.judge_llm_model
         else "—"
     )
+    skipped_str = (
+        f"{result.judge_skipped_metrics} ({', '.join(result.judge_skipped_details)})"
+        if result.judge_skipped_details
+        else str(result.judge_skipped_metrics)
+    )
 
     lines: list[str] = [
         f"# Informe de evaluación FinRAG — `{report.run_id}` ({status_label})",
@@ -476,6 +482,7 @@ def format_report_markdown(result: EvalExecutionResult) -> str:
         ),
         f"| Generador / Juez | `{gen_str}` / `{judge_str}` |",
         f"| Casos / provider_error | `{report.n_cases}` / `{result.provider_error_count}` |",
+        f"| ragas_skipped | `{skipped_str}` |",
         f"| dataset_version | `{report.dataset_version}` |",
         f"| git_sha | `{report.git_sha or '—'}` |",
         "",
@@ -571,6 +578,7 @@ def _save_outputs(result: EvalExecutionResult, *, out_dir: Path) -> EvalExecutio
         provider_error_count=result.provider_error_count,
         budget_exhausted=result.budget_exhausted,
         judge_skipped_metrics=result.judge_skipped_metrics,
+        judge_skipped_details=result.judge_skipped_details,
         gate_signal=result.gate_signal,
         tau_source=result.tau_source,
         per_case_faithfulness=result.per_case_faithfulness,
@@ -849,6 +857,7 @@ def run_evaluation(
     per_case_faith: dict[str, float | None] = {}
     per_case_rel: dict[str, float | None] = {}
     judge_skipped = 0
+    judge_skipped_details: list[str] = []
     resolved_judge_model: str | None = None
     generation_metrics: GenerationMetrics | None = None
 
@@ -915,6 +924,7 @@ def run_evaluation(
                 per_case_faith = dict(judge_outcome.faithfulness)
                 per_case_rel = dict(judge_outcome.answer_relevancy)
                 judge_skipped = int(judge_outcome.skipped_metrics)
+                judge_skipped_details = list(judge_outcome.errors)
 
         faith_vals = [v for v in per_case_faith.values() if v is not None]
         rel_vals = [v for v in per_case_rel.values() if v is not None]
@@ -998,6 +1008,7 @@ def run_evaluation(
         provider_error_count=provider_error_count,
         budget_exhausted=budget.exhausted,
         judge_skipped_metrics=judge_skipped,
+        judge_skipped_details=judge_skipped_details,
         gate_signal=config.gate_signal,
         tau_source=tau_source,
         per_case_faithfulness=per_case_faith,

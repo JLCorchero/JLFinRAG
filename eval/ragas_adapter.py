@@ -142,9 +142,11 @@ def build_ragas_judge_llm(
 ) -> InstructorBaseRagasLLM:
     """Construye el LLM juez con ``llm_factory`` sin usar nunca el cliente OpenAI por defecto."""
     provider = JudgeProvider(judge_provider)
+    judge_settings = EvalJudgeSettings()
+    judge_max_tokens = judge_settings.judge_max_output_tokens
 
     if provider is JudgeProvider.ANTHROPIC:
-        api_key = EvalJudgeSettings().anthropic_api_key
+        api_key = judge_settings.anthropic_api_key
         if api_key is None:
             raise ValueError("ANTHROPIC_API_KEY no configurada para el juez Anthropic.")
         resolved_model = model or resolve_judge_model(provider, gen_settings)
@@ -159,7 +161,7 @@ def build_ragas_judge_llm(
             provider="anthropic",
             client=anthropic_client,
             cache=cache,
-            max_tokens=gen_settings.llm_max_output_tokens,
+            max_tokens=judge_max_tokens,
         )
 
     if provider is JudgeProvider.GROQ:
@@ -178,7 +180,7 @@ def build_ragas_judge_llm(
             client=groq_client,
             cache=cache,
             temperature=0.0,
-            max_tokens=gen_settings.llm_max_output_tokens,
+            max_tokens=judge_max_tokens,
         )
 
     if provider is JudgeProvider.GEMINI:
@@ -198,7 +200,7 @@ def build_ragas_judge_llm(
             client=client,
             cache=cache,
             temperature=0.0,
-            max_tokens=gen_settings.llm_max_output_tokens,
+            max_tokens=judge_max_tokens,
         )
 
     if gen_settings.openrouter_api_key is None:
@@ -223,7 +225,7 @@ def build_ragas_judge_llm(
         client=or_client,
         cache=cache,
         temperature=0.0,
-        max_tokens=gen_settings.llm_max_output_tokens,
+        max_tokens=judge_max_tokens,
         **extra_kwargs,
     )
 
