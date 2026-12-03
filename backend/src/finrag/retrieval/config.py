@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from pathlib import Path
 from typing import Literal, Self
 
@@ -32,6 +33,7 @@ class RetrievalSettings(BaseSettings):
     reranker_backend: Literal["flag", "transformers", "onnx-int8"] = "transformers"
     onnx_cache_dir: Path = Path("data/models/onnx")
     onnx_threads: int | None = Field(default=None, ge=1)
+    torch_threads: int | None = Field(default=None, ge=1)
     onnx_per_channel: bool = False
     embed_device: Literal["auto", "cpu", "mps", "cuda"] = "auto"
     use_fp16: bool = False
@@ -53,7 +55,9 @@ class RetrievalSettings(BaseSettings):
             return "http://localhost:6333"
         return value
 
-    @field_validator("qdrant_api_key", "rerank_tau", "reranker_revision", mode="before")
+    @field_validator(
+        "qdrant_api_key", "rerank_tau", "reranker_revision", "torch_threads", mode="before"
+    )
     @classmethod
     def _blank_to_none(cls, value: object) -> object:
         """Convierte las cadenas vacías (o solo espacios) en ``None``."""
@@ -71,4 +75,14 @@ class RetrievalSettings(BaseSettings):
 
 def configure_torch_determinism(num_threads: int | None = None) -> None:
     """Configura hilos y algoritmos deterministas de PyTorch para el proceso."""
-    raise NotImplementedError
+    try:
+        import torch
+    except ImportError:
+        return
+
+    if num_threads is not None:
+        torch.set_num_threads(num_threads)
+    # PyTorch solo permite fijar interop_threads antes de inicializar trabajo paralelo.
+    with contextlib.suppress(RuntimeError):
+        torch.set_num_interop_threads(1)
+    torch.use_deterministic_algorithms(True, warn_only=True)

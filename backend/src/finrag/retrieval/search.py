@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
+from typing import Any
 
 from qdrant_client import QdrantClient, models
 
@@ -194,23 +195,31 @@ class HybridSearcher:
                         ),
                     ],
                     query=models.RrfQuery(rrf=models.Rrf(k=rrf_k)),
-                    limit=limit,
+                    limit=2 * limit,
                     with_payload=True,
                 ),
             ],
         )
 
+        dense_sorted = sorted(
+            responses[0].points,
+            key=lambda point: (-float(point.score), str(point.id)),
+        )
         dense_by_id = {
             str(point.id): (rank, float(point.score))
-            for rank, point in enumerate(responses[0].points, start=1)
+            for rank, point in enumerate(dense_sorted, start=1)
         }
+        sparse_sorted = sorted(
+            responses[1].points,
+            key=lambda point: (-float(point.score), str(point.id)),
+        )
         sparse_by_id = {
             str(point.id): (rank, float(point.score))
-            for rank, point in enumerate(responses[1].points, start=1)
+            for rank, point in enumerate(sparse_sorted, start=1)
         }
 
-        hits: list[StageOneHit] = []
-        for rank, point in enumerate(responses[2].points, start=1):
+        candidates: list[tuple[float, int, str, dict[str, Any]]] = []
+        for point in responses[2].points:
             pid = str(point.id)
             dense_entry = dense_by_id.get(pid)
             sparse_entry = sparse_by_id.get(pid)
@@ -220,16 +229,28 @@ class HybridSearcher:
                 )
             dense_rank, dense_score = dense_entry if dense_entry is not None else (None, None)
             sparse_rank, sparse_score = sparse_entry if sparse_entry is not None else (None, None)
-            hits.append(
-                StageOneHit(
-                    chunk=LegalChunk.model_validate(point.payload),
-                    dense_score=dense_score,
-                    dense_rank=dense_rank,
-                    sparse_score=sparse_score,
-                    sparse_rank=sparse_rank,
-                    rrf_score=float(point.score),
-                    rrf_rank=rank,
-                    stage1_rank=rank,
+            branch_ranks = [r for r in (dense_rank, sparse_rank) if r is not None]
+            min_branch_rank = min(branch_ranks)
+            chunk = LegalChunk.model_validate(point.payload)
+            rrf_score = float(point.score)
+            candidates.append(
+                (
+                    -rrf_score,
+                    min_branch_rank,
+                    chunk.chunk_id,
+                    {
+                        "chunk": chunk,
+                        "dense_score": dense_score,
+                        "dense_rank": dense_rank,
+                        "sparse_score": sparse_score,
+                        "sparse_rank": sparse_rank,
+                        "rrf_score": rrf_score,
+                    },
                 )
             )
-        return hits
+
+        candidates.sort(key=lambda item: (item[0], item[1], item[2]))
+        return [
+            StageOneHit(**payload, rrf_rank=rank, stage1_rank=rank)
+            for rank, (_, _, _, payload) in enumerate(candidates[:limit], start=1)
+        ]

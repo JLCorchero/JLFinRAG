@@ -711,6 +711,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> None:
     """Punto de entrada de la CLI."""
+    from finrag.retrieval.config import RetrievalSettings, configure_torch_determinism
+
+    configure_torch_determinism(RetrievalSettings().torch_threads)
     args = build_parser().parse_args(argv)
     args.func(args)
 

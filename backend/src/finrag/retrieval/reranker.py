@@ -227,8 +227,7 @@ def _order_passages_by_length(
     )["input_ids"]
     return sorted(
         range(len(passages)),
-        key=lambda idx: len(encoded_lengths[idx]),
-        reverse=True,
+        key=lambda idx: (-len(encoded_lengths[idx]), idx),
     )
 
 

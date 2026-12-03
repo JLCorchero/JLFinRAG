@@ -68,7 +68,7 @@ from finrag.generation.providers import (
     OpenAICompatibleProvider,
     ProviderReply,
 )
-from finrag.retrieval.config import RetrievalSettings
+from finrag.retrieval.config import RetrievalSettings, configure_torch_determinism
 from finrag.retrieval.embedder import Embedder
 from finrag.retrieval.indexer import is_scope_variant_collection
 
@@ -610,6 +610,7 @@ def run_evaluation(
         raise ValueError("--retrieval-only no admite un motor de generación.")
 
     active_ret_settings = ret_settings or RetrievalSettings()
+    configure_torch_determinism(active_ret_settings.torch_threads)
     if config.reranker_model is not None:
         active_ret_settings = active_ret_settings.model_copy(
             update={"reranker_model": config.reranker_model}

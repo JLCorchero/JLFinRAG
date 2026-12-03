@@ -81,8 +81,8 @@ def test_ca1_search_hybrid_desempate_y_limite_doble() -> None:
     settings = RetrievalSettings(top_k_candidates=2, top_k_final=2, _env_file=None)
     searcher = HybridSearcher(client, FakeEmbedder(dim=8), settings)  # type: ignore[arg-type]
 
-    hits_1 = searcher.search("consulta", QueryFilters(), mode=RetrievalMode.HYBRID)
-    hits_2 = searcher.search("consulta", QueryFilters(), mode=RetrievalMode.HYBRID)
+    hits_1 = searcher.search("consulta", QueryFilters(), mode=RetrievalMode.HYBRID).hits
+    hits_2 = searcher.search("consulta", QueryFilters(), mode=RetrievalMode.HYBRID).hits
 
     assert client.rrf_limits == [4, 4]
     ids_1 = [h.chunk.chunk_id for h in hits_1]
