@@ -52,7 +52,7 @@ dev = [
 ]
 eval = [
     "ragas==0.4.4",
-    "instructor[google-genai]",
+    "instructor[anthropic,google-genai]",
 ]
 
 [tool.ruff]
