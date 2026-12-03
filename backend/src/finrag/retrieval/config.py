@@ -67,3 +67,8 @@ class RetrievalSettings(BaseSettings):
         if self.top_k_final > self.top_k_candidates:
             raise ValueError("top_k_final debe ser <= top_k_candidates")
         return self
+
+
+def configure_torch_determinism(num_threads: int | None = None) -> None:
+    """Configura hilos y algoritmos deterministas de PyTorch para el proceso."""
+    raise NotImplementedError
