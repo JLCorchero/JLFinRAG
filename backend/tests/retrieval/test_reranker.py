@@ -183,7 +183,7 @@ def test_build_reranker_selecciona_backend() -> None:
     onnx_rr = build_reranker(s_onnx)
     assert isinstance(onnx_rr, OnnxInt8Reranker)
     assert onnx_rr.intra_op_num_threads == 2
-    assert str(onnx_rr.cache_dir).endswith("mmarco-mminilmv2-l12-h384-v1-int8")
+    assert str(onnx_rr.cache_dir).endswith("bge-reranker-v2-m3-int8")
 
     with pytest.raises(ValueError, match="no soportado"):
         build_reranker(s_flag, backend="inexistente")
