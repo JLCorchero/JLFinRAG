@@ -154,3 +154,49 @@
 - **Truncado a 512 tokens:** afecta al 1,9 % de los pares de smoke y a unos pocos tokens por pasaje, pero las excepciones, plazos y umbrales suelen estar al final de los apartados. El ablation lo vigila.
 - **Paso a producción comercial sin tocar código:** `RERANKER_MODEL=BAAI/bge-reranker-v2-m3` (licencia sin restricciones de datos de entrenamiento) sobre una GPU T4/L4, recalibrando τ. Así se evita la limitación no comercial de mMARCO y se cumple el SLO de referencia.
 - **Valor de portfolio:** la decisión se documenta como un compromiso medido (tabla en un único runner, regla de prioridad fijada de antemano y SLO dual), no como un límite oculto.
+
+---
+
+## Revisión de la Fase 4 (2026-12-04): decisión final por ablation
+
+- **Estado:** Aceptado por el usuario (2026-12-04); pre-revisión de Gemini 4 Neon `APROBADO CON CONDICIONES` (0 P0), con sus P1 y P2 incorporados.
+- **Evidencia:** `test` (56 casos), código determinista (T4.8a, verificado con dos pasadas idénticas), τ por reranker calibrado solo en `calibration`, generador Groq `openai/gpt-oss-20b` y juez RAGAS Claude Haiku 5.5.
+
+| Métrica | MiniLM fp32 (A3/B3) | bge onnx-int8 (A4/B4) | bge fp32 (A5) |
+|---|---|---|---|
+| Recall@5 | 0,875 | **0,925** | 0,913 |
+| MRR | 0,817 | **0,963** | 0,958 |
+| Abstention F1, capa 1 (nivel A) | 0,757 | **0,769** | 0,741 |
+| Abstention F1 extremo a extremo (nivel B) | 0,762 | **0,865** | pendiente (B5) |
+| Citation Recall (nivel B) | 0,663 | **0,825** | pendiente (B5) |
+| Faithfulness (nivel B) | **0,955** | 0,907 | pendiente (B5) |
+| p50 de recuperación (Mac Intel, CPU) | **2,0 s** | 18,4 s | 16,9 s |
+
+### Aplicación de la regla de §4
+1. **MiniLM reabre la decisión.** Frente a bge cae −10 pp en Abstention F1 extremo a extremo (umbral −3 pp) y −16 pp en Citation Recall (umbral −5 pp).
+   - **Referencia usada:** bge onnx-int8, porque el nivel B no incluyó bge fp32. En el nivel A, int8 iguala o supera a fp32, así que usar int8 no oculta una degradación de MiniLM.
+2. **bge onnx-int8 cumple los márgenes frente a bge fp32 en el nivel A:** +1,2 pp en Recall@5 y +2,8 pp en Abstention F1 de capa 1.
+   - El margen de Citation Recall frente a fp32 se confirma con **B5** (bge fp32, nivel B), que se ejecuta en cuanto lo permita la cuota diaria de Groq. Al compartir la mayoría de los top-5 con B4, saldrá casi entero de la caché.
+   - **Si B5 rompiera el margen** (−5 pp), se reabre con el usuario.
+
+### Decisión
+- **Reranker por defecto: `BAAI/bge-reranker-v2-m3`, backend `onnx-int8`, lote 2, top-k 10 y τ = 0,1212** (`eval/config/tau.json`), con señal `max`.
+- **MiniLM fp32 pasa a perfil rápido configurable,** para desarrollo y demos en las que prime la latencia, con su propio τ = 0,2765.
+- **La variante P1-10 (ámbito del RTS en el texto indexado) no se adopta.** En `test` baja Recall@5 de 0,875 a 0,863 (`test_hybrid_rerank_max_20261203T205713Z_688398` frente a `…201706Z_46c1f5`), y la regla fijada exigía mejorarlo. Queda detrás de su flag.
+- **τ propio por backend (§5):** bge fp32 y bge int8 se calibraron por separado en `calibration` y convergen a τ casi idénticos (0,12120 y 0,12124). A5 usó el suyo vía `--tau-file` con backend; no reutilizó el de int8.
+- **B5 vigila también Faithfulness:** 0,907 en B4 frente a 0,955 en B3, con IC95 solapados.
+
+### Consecuencias: el SLO de la demo se reescribe (§4 lo exige)
+- Con bge INT8 en 2 vCPU, el rerank ronda los **19–22 s** (coherente con `bench-t31-1`). El extremo a extremo en vivo, con LLM sin caché, rondará los 21–23 s de p50. El objetivo anterior (p50 ≤ 9 s) **no se cumple en CPU gratuita**.
+- **Nuevo SLO de la demo 0 €:** p50 ≤ 25 s y p95 ≤ 35 s, a validar con medición real en HF Spaces en la Fase 5.
+  - UX de progreso por etapas (SSE: recuperando → reordenando → generando → verificando).
+  - Ejemplos precacheados, con botón "Ejecutar en vivo".
+- **La referencia de producción (GPU, p95 ≤ 3 s) no cambia.**
+- **Trabajo de la Fase 5** para reducir la latencia sin tocar `test`:
+  1. top-k de candidatos menor (p. ej. 5–8), elegido **solo con `calibration`**;
+  2. reordenar en un hilo dedicado con la sesión ONNX precargada;
+  3. `max_length=512` en lugar de 640 en bge-int8, evaluado solo con `calibration` (el 1,9 % de los pares supera 512 tokens);
+  4. medir en HF Spaces.
+- **Regla:** cualquier cambio de top-k, `max_length` o backend obliga a recalibrar τ en `calibration` y a **volver a ejecutar `test` con la configuración que realmente se despliega**. El README nunca reporta métricas de una configuración distinta de la servida.
+- **Candidato v2 si HF Spaces supera los 25 s:** `Alibaba-NLP/gte-multilingual-reranker-base` (305 M, Apache-2.0, ~2× más rápido que bge).
+- **Si B5 rompiera el margen frente a int8:** antes de renunciar a onnx-int8, se prueba la cuantización por canal (`per_channel=True`, medida en T3.1 con la misma latencia y −0,8 GB de RAM).
