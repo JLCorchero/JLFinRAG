@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 import yaml
-
 from eval.ablation import AblationError, generate_ablation_markdown, main
+
 from finrag.contracts.eval import (
     AbstentionMetrics,
     EvalCaseResult,
@@ -315,7 +315,7 @@ def test_ablation_is_deterministic_byte_for_byte(tmp_path: Path) -> None:
 
 
 def test_ablation_rejects_missing_or_non_final_run_id(tmp_path: Path) -> None:
-    """Si un run_id no existe en reports/ (o solo está en reports/runs/), falla nombrando la fila."""
+    """Falla nombrando la fila si el run_id no existe en reports/ o solo está en runs/."""
     reports_dir = tmp_path / "reports"
     # Solo existe en reports/runs/ (NO FINAL)
     _write_report(reports_dir / "runs", _make_report(run_id="run_solo_no_final"))
@@ -367,7 +367,9 @@ def test_ablation_rejects_mismatched_judge_in_level_b(tmp_path: Path) -> None:
     reports_dir = tmp_path / "reports"
     _write_report(
         reports_dir,
-        _make_report(run_id="run_b1", judge_provider="anthropic", judge_llm_model="claude-haiku-5-5"),
+        _make_report(
+            run_id="run_b1", judge_provider="anthropic", judge_llm_model="claude-haiku-5-5"
+        ),
     )
     _write_report(
         reports_dir,

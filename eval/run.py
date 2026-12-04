@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import logging
+import os
 import subprocess
 import sys
 import time
@@ -244,6 +245,9 @@ def _retrieval_latency_ms(trace: RetrievalTrace) -> float:
 
 
 def _resolve_git_sha() -> str | None:
+    env_sha = os.environ.get("GIT_SHA", "").strip()
+    if env_sha:
+        return env_sha
     try:
         proc = subprocess.run(
             ["git", "rev-parse", "--short", "HEAD"],

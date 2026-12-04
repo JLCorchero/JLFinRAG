@@ -1,4 +1,4 @@
-.PHONY: install lint test check ingest ingest-download ingest-parse qdrant-up qdrant-down ml-build index index-cloud index-variant test-models test-smoke ask
+.PHONY: install lint test check ingest ingest-download ingest-parse qdrant-up qdrant-down ml-build index index-cloud index-variant test-models test-smoke ask eval ablation
 
 install:
 	uv sync --all-groups
@@ -51,3 +51,10 @@ test-smoke:
 TAU ?= 0.1212
 ask:
 	docker compose run --rm ml uv run python -m finrag.generation ask "$(Q)" --tau $(TAU)
+
+# Fase 4: evaluación y generación determinista de ABLATION.md.
+eval:
+	docker compose run --rm -e GIT_SHA=$$(git rev-parse --short HEAD) ml uv run python -m eval.run $(ARGS)
+
+ablation:
+	uv run python -m eval.ablation --manifest eval/config/ablation_manifest.yaml --out eval/reports/ABLATION.md
