@@ -47,7 +47,7 @@ test-models:
 test-smoke:
 	docker compose run --rm ml uv run pytest backend/tests/retrieval/test_smoke_real.py -m "models and corpus" -o addopts="-q --strict-markers -s"
 
-# Fase 3: consulta extremo a extremo en el contenedor ml (TAU=0.1 es provisional, NO calibrado).
-TAU ?= 0.1
+# Fase 3: consulta extremo a extremo en el contenedor ml (TAU=0.1212 calibrado en eval/config/tau.json para bge onnx-int8).
+TAU ?= 0.1212
 ask:
 	docker compose run --rm ml uv run python -m finrag.generation ask "$(Q)" --tau $(TAU)
