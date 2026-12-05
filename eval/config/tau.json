@@ -3,7 +3,7 @@
   "approved_by": "usuario",
   "source_commit": "aa428db",
   "method": "ADR-003 §1 + D7/D8: barrido exacto en logits, CV estratificada 5 folds (mediana), solo casos in_tau_calibration (21)",
-  "default": "mmarco-mminilmv2-l12-h384-v1_transformers",
+  "default": "bge-reranker-v2-m3_onnx-int8",
   "rerankers": {
     "mmarco-mminilmv2-l12-h384-v1_transformers": {
       "reranker_model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
@@ -35,5 +35,15 @@
       "dataset_version": "21b4cb61a621d7f78b9fcc646d0e2ac03b778b82a8d76e90993570327bb859e54ef56fb0c438",
       "calibration_f1": 0.888888888888889
     }
+  },
+  "verified_post_t48a": {
+    "date": "2026-12-05",
+    "commit": "c2b72b4",
+    "result": "recalibración con recuperación determinista (T4.8a): los 3 τ son idénticos bit a bit",
+    "evidence": "eval/reports/recal_t48a/"
+  },
+  "default_changed": {
+    "date": "2026-12-04",
+    "reason": "ADR-004 rev. Fase 4 (decisión del usuario): bge-reranker-v2-m3 onnx-int8 por defecto"
   }
 }

@@ -43,8 +43,10 @@
 | T4.8c | Reranker por defecto bge onnx-int8 | d4b0ac5 → 2b36fb6 |
 | T4.8d | `ABLATION.md` reproducible + `git_sha` | 95cbe07 → 6eb0a55 |
 
-**Cambios autorizados en tests ya aprobados:**
-- T4.8a: ajuste del wiring de un test, declarado en el commit.
+**Cambios autorizados en tests ya aprobados** (ninguno relaja aserciones; verificado por Neon):
+- T4.7b: regla de proveedor+modelo en `test_eval.py`, y `chdir(tmp_path)` y tipos reales `anthropic.types.*` en `test_judge_anthropic.py`.
+- T4.8a: `.hits` en `test_determinism.py` y `preserve_qdrant` en `conftest.py` (wiring), declarado en el commit.
+- T4.8b: tope 2048 → 3072 en `test_providers.py` y `test_judge_max_tokens.py` (cambio de spec), `usage=None`, firma de `cache.make_key` y formato de `ruff`.
 - T4.8c: dos tests que fijaban MiniLM como defecto (cambio de spec).
 - T4.8d: solo formato de `ruff`.
 

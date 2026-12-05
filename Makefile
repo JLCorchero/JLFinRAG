@@ -4,8 +4,8 @@ install:
 	uv sync --all-groups
 
 lint:
-	uv run ruff check .
-	uv run ruff format --check .
+	uv run ruff check . --extend-exclude .agents
+	uv run ruff format --check . --extend-exclude .agents
 
 test:
 	uv run pytest

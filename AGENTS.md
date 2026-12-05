@@ -209,4 +209,15 @@ Las mejoras internas que respetan el contrato de `SPEC.md` las aprueba Opus 5.5.
 - **Comando de tests:** `make check` (`ruff check`, `ruff format --check` y `pytest`; en la Fase 5, además `tsc --noEmit` y `npm run build`).
 - **Smoke real:** el del ticket, rápido y determinista (p. ej. `make test-smoke`, o una petición real a la API en un contenedor temporal). Las ejecuciones largas con cuotas (evaluación de nivel B con Groq, 200.000 tokens/día) **quedan fuera del ciclo por ticket**: se ejecutan en segundo plano y se reanudan desde la caché.
 - **TDD en la Fase 5:** estricto en FastAPI, contratos OpenAPI y la lógica de estado y citas del frontend. La maquetación visual se cubre con humo, `tsc --noEmit` y `npm run build`.
+- **Skills del proyecto** (`.agents/skills/`, instaladas por el usuario el 2026-12-05):
+  - **Cuándo se usan:**
+    - `python-testing-patterns`: Entrega 1 (tests en rojo) y revisión de tests.
+    - `pydantic`: contratos y modelos de la API.
+    - `frontend-design`, `accessibility` (WCAG 2.2) y `seo`: frontend de la Fase 5.
+    - `pandas-data-analysis` y `machine-learning`: análisis de evaluación y calibración.
+  - **Cómo se transmiten:** Opus 5.5 las aplica en su revisión. Cada spec de ticket nombra las skills que el worker debe leer (`.agents/skills/<skill>/SKILL.md`) antes de la Entrega 1.
+  - **Siempre por debajo de AGENTS.md y de `SPEC.md`:**
+    - las convenciones del repo prevalecen sobre los ejemplos de la skill (p. ej. su estructura `test_unit/`, `test_integration/`);
+    - una skill nunca justifica añadir dependencias sin ADR.
+  - **`python-executor` queda excluida:** ejecuta código en un servicio externo (inference.sh), lo que choca con la privacidad del corpus y los datos y con el coste 0 €.
 - **`SPEC.md`:** índice vivo y ligero (≤ 120 líneas) en la raíz, que se crea al arrancar la Fase 5. Lista los invariantes vigentes, el contrato público de la API, los SLO y la configuración servida (reranker, τ), y apunta a `backend/src/finrag/contracts/`, `docs/adr/` y `docs/phases/FASE_X_PLAN_TICKETS.md`, sin duplicarlos.
