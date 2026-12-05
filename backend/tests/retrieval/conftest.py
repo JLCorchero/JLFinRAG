@@ -23,11 +23,17 @@ _SETTINGS_ENV = (
     "RERANK_BATCH_SIZE",
     "EMBED_BATCH_SIZE",
     "RERANK_TAU",
+    "INDEX_SCOPE_VARIANT",
 )
 
 
 @pytest.fixture(autouse=True)
-def _aislar_entorno_retrieval(monkeypatch: pytest.MonkeyPatch) -> None:
+def _aislar_entorno_retrieval(
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> None:
     """Elimina las variables de ``RetrievalSettings`` para no depender del entorno."""
+    preserve_qdrant = request.node.get_closest_marker("qdrant") is not None
     for var in _SETTINGS_ENV:
+        if preserve_qdrant and var in ("QDRANT_URL", "QDRANT_API_KEY"):
+            continue
         monkeypatch.delenv(var, raising=False)

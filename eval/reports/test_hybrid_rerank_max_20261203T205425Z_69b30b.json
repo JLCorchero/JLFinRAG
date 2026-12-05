@@ -1,0 +1,1020 @@
+{
+  "run_id": "test_hybrid_rerank_max_20261203T205425Z_69b30b",
+  "created_at": "2026-12-03T20:54:25.178405Z",
+  "git_sha": null,
+  "dataset_version": "21b4cb61a621d7f78b9fcc646d0e2ac03b778b82a8d76e90993570327bb859e54ef56fb0c438",
+  "split": "test",
+  "mode": "hybrid_rerank",
+  "tau": 0.1212020807648883,
+  "embedding_model": "BAAI/bge-m3",
+  "reranker_model": "BAAI/bge-reranker-v2-m3",
+  "llm_model": null,
+  "generator_provider": null,
+  "judge_provider": null,
+  "judge_llm_model": null,
+  "n_cases": 56,
+  "retrieval": {
+    "recall_at_5": 0.9125,
+    "mrr": 0.9583333333333334,
+    "ndcg_at_5": 0.8942636687533888
+  },
+  "generation": null,
+  "abstention": {
+    "precision": 0.9090909090909091,
+    "recall": 0.625,
+    "f1": 0.7407407407407406
+  },
+  "latency": {
+    "p50_ms": 16892.73073700133,
+    "p95_ms": 20321.842841749458
+  },
+  "confidence_intervals": {
+    "recall_at_5": {
+      "low": 0.85,
+      "high": 0.9625
+    },
+    "mrr": {
+      "low": 0.9083333333333334,
+      "high": 1.0
+    },
+    "ndcg_at_5": {
+      "low": 0.8404468638808238,
+      "high": 0.9465668017078382
+    },
+    "citation_recall": {
+      "low": 0.0,
+      "high": 0.0
+    },
+    "citation_precision": {
+      "low": 0.0,
+      "high": 0.0
+    },
+    "abstention_f1": {
+      "low": 0.5,
+      "high": 0.9090909090909091
+    },
+    "latency_p50_ms": {
+      "low": 16284.208802997455,
+      "high": 17408.800146997237
+    },
+    "latency_p95_ms": {
+      "low": 19289.91713850246,
+      "high": 28643.80897574847
+    }
+  },
+  "deterministic_generation_failures": [],
+  "per_case": [
+    {
+      "case_id": "ADV-003",
+      "category": "adversarial",
+      "retrieved_article_ids": [
+        "MICA:art-66",
+        "MICA:art-140",
+        "MICA:art-59",
+        "MICA:art-76",
+        "MICA:art-66"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9368012451674153,
+      "latency_ms": 51618.43035599668
+    },
+    {
+      "case_id": "ADV-004",
+      "category": "adversarial",
+      "retrieved_article_ids": [
+        "AI_ACT:art-10",
+        "AI_ACT:art-10",
+        "AI_ACT:art-10",
+        "AI_ACT:art-13",
+        "AI_ACT:art-15"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9690338583891676,
+      "latency_ms": 20166.616316997533
+    },
+    {
+      "case_id": "ADV-005",
+      "category": "adversarial",
+      "retrieved_article_ids": [
+        "BDE_CIRCULAR_2_2016:norma-27",
+        "BDE_CIRCULAR_2_2016:norma-26",
+        "BDE_CIRCULAR_2_2016:norma-29",
+        "BDE_CIRCULAR_2_2016:norma-60",
+        "BDE_CIRCULAR_2_2016:norma-45"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9912607108058841,
+      "latency_ms": 19754.2560389993
+    },
+    {
+      "case_id": "ADV-007",
+      "category": "adversarial",
+      "retrieved_article_ids": [
+        "DORA:art-12",
+        "DORA_RTS_ICT_RISK:art-26",
+        "DORA:art-12",
+        "AI_ACT:art-17",
+        "DORA_RTS_ICT_RISK:art-37"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.3653928783659558,
+      "latency_ms": 15135.462279999047
+    },
+    {
+      "case_id": "ADV-008",
+      "category": "adversarial",
+      "retrieved_article_ids": [
+        "DORA_RTS_ICT_RISK:art-7",
+        "AI_ACT:art-6",
+        "AI_ACT:art-60",
+        "DORA:art-26",
+        "AI_ACT:anx-x"
+      ],
+      "abstained": true,
+      "abstention_reason": "low_retrieval_score",
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.0003507195009372953,
+      "latency_ms": 16866.85722600305
+    },
+    {
+      "case_id": "ADV-010",
+      "category": "adversarial",
+      "retrieved_article_ids": [
+        "AI_ACT:art-1",
+        "AI_ACT:art-112",
+        "AI_ACT:art-3",
+        "AI_ACT:art-112",
+        "AI_ACT:art-75-quinquies"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": false,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.2418449898692872,
+      "latency_ms": 12377.214527001343
+    },
+    {
+      "case_id": "ADV-012",
+      "category": "adversarial",
+      "retrieved_article_ids": [
+        "BDE_CIRCULAR_1_2026:norma-4",
+        "BDE_CIRCULAR_1_2026:norma-6",
+        "BDE_CIRCULAR_1_2026:norma-12",
+        "BDE_CIRCULAR_1_2026:norma-7",
+        "BDE_CIRCULAR_1_2026:disp-derogatoria-unica"
+      ],
+      "abstained": true,
+      "abstention_reason": "low_retrieval_score",
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.11158269851637413,
+      "latency_ms": 14724.089348001144
+    },
+    {
+      "case_id": "ADV-013",
+      "category": "adversarial",
+      "retrieved_article_ids": [
+        "BDE_CIRCULAR_5_2012:norma-3",
+        "BDE_CIRCULAR_5_2012:norma-13",
+        "BDE_CIRCULAR_5_2012:norma-13",
+        "BDE_CIRCULAR_5_2012:norma-15",
+        "BDE_CIRCULAR_5_2012:norma-16"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": false,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.195336111166392,
+      "latency_ms": 15895.527109998511
+    },
+    {
+      "case_id": "ADV-014",
+      "category": "adversarial",
+      "retrieved_article_ids": [
+        "BDE_CIRCULAR_1_2026:norma-2",
+        "AI_ACT:art-113",
+        "BDE_CIRCULAR_5_2012:norma-1",
+        "BDE_CIRCULAR_1_2026:norma-4",
+        "BDE_CIRCULAR_2_2016:norma-64"
+      ],
+      "abstained": true,
+      "abstention_reason": "low_retrieval_score",
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.020379793449769142,
+      "latency_ms": 15806.95121899771
+    },
+    {
+      "case_id": "LK-002",
+      "category": "lookup",
+      "retrieved_article_ids": [
+        "DORA_RTS_ICT_RISK:art-25",
+        "DORA:art-11",
+        "DORA_RTS_ICT_RISK:art-40",
+        "DORA:art-11",
+        "DORA_RTS_ICT_RISK:art-25"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.8212216155743239,
+      "latency_ms": 16398.918864000734
+    },
+    {
+      "case_id": "LK-003",
+      "category": "lookup",
+      "retrieved_article_ids": [
+        "DORA:art-17",
+        "DORA:art-10",
+        "DORA_RTS_ICT_CONTRACTS:art-4",
+        "DORA:art-11",
+        "DORA:art-19"
+      ],
+      "abstained": true,
+      "abstention_reason": "low_retrieval_score",
+      "correct_behavior": false,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.10188637848677971,
+      "latency_ms": 16918.60424799961
+    },
+    {
+      "case_id": "LK-005",
+      "category": "lookup",
+      "retrieved_article_ids": [
+        "DORA:art-26",
+        "DORA:art-26",
+        "DORA:art-27",
+        "DORA:art-26",
+        "DORA:art-26"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9824514768149045,
+      "latency_ms": 16123.34968099458
+    },
+    {
+      "case_id": "LK-007",
+      "category": "lookup",
+      "retrieved_article_ids": [
+        "DORA:art-30",
+        "DORA:art-28",
+        "DORA:art-29",
+        "DORA:art-30",
+        "DORA:art-30"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9796005531795979,
+      "latency_ms": 17885.110562998307
+    },
+    {
+      "case_id": "LK-009",
+      "category": "lookup",
+      "retrieved_article_ids": [
+        "MICA:art-24",
+        "MICA:art-21",
+        "MICA:art-16",
+        "MICA:art-23",
+        "MICA:art-24"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9558051580815691,
+      "latency_ms": 16988.356370002293
+    },
+    {
+      "case_id": "LK-010",
+      "category": "lookup",
+      "retrieved_article_ids": [
+        "MICA:art-36",
+        "MICA:art-36",
+        "MICA:art-36",
+        "MICA:art-35",
+        "MICA:art-37"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9765820841364719,
+      "latency_ms": 18712.548674000573
+    },
+    {
+      "case_id": "LK-015",
+      "category": "lookup",
+      "retrieved_article_ids": [
+        "AI_ACT:art-5",
+        "AI_ACT:art-5",
+        "AI_ACT:art-5",
+        "AI_ACT:art-1",
+        "AI_ACT:art-2"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.7075578557200762,
+      "latency_ms": 16711.417298000015
+    },
+    {
+      "case_id": "LK-016",
+      "category": "lookup",
+      "retrieved_article_ids": [
+        "AI_ACT:art-9",
+        "AI_ACT:art-9",
+        "AI_ACT:art-17",
+        "AI_ACT:art-60",
+        "AI_ACT:art-9"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9569906457530996,
+      "latency_ms": 20277.818392998597
+    },
+    {
+      "case_id": "LK-019",
+      "category": "lookup",
+      "retrieved_article_ids": [
+        "AI_ACT:art-50",
+        "AI_ACT:art-50",
+        "AI_ACT:art-50",
+        "DORA_RTS_ICT_RISK:art-23",
+        "DORA:art-20"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.8293839654744698,
+      "latency_ms": 19135.137505003513
+    },
+    {
+      "case_id": "LK-020",
+      "category": "lookup",
+      "retrieved_article_ids": [
+        "AI_ACT:art-73",
+        "AI_ACT:art-73",
+        "AI_ACT:art-73",
+        "DORA:art-19",
+        "AI_ACT:art-75"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9874317260228668,
+      "latency_ms": 16234.074510997743
+    },
+    {
+      "case_id": "LK-021",
+      "category": "lookup",
+      "retrieved_article_ids": [
+        "BDE_CIRCULAR_2_2016:norma-8",
+        "BDE_CIRCULAR_2_2016:norma-8",
+        "BDE_CIRCULAR_2_2016:norma-8",
+        "BDE_CIRCULAR_2_2016:norma-12-bis",
+        "BDE_CIRCULAR_2_2016:norma-9"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9954165254676126,
+      "latency_ms": 15118.350194999948
+    },
+    {
+      "case_id": "LK-023",
+      "category": "lookup",
+      "retrieved_article_ids": [
+        "BDE_CIRCULAR_2_2016:norma-25",
+        "BDE_CIRCULAR_2_2016:norma-25",
+        "BDE_CIRCULAR_2_2016:norma-6",
+        "BDE_CIRCULAR_2_2016:norma-7",
+        "BDE_CIRCULAR_2_2016:norma-24"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9985581807052297,
+      "latency_ms": 15768.898171001638
+    },
+    {
+      "case_id": "LK-024",
+      "category": "lookup",
+      "retrieved_article_ids": [
+        "BDE_CIRCULAR_2_2016:norma-39",
+        "BDE_CIRCULAR_2_2016:norma-39",
+        "BDE_CIRCULAR_2_2016:norma-39",
+        "BDE_CIRCULAR_2_2016:norma-41",
+        "BDE_CIRCULAR_2_2016:norma-41"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9969060325214282,
+      "latency_ms": 15658.69764099989
+    },
+    {
+      "case_id": "LK-025",
+      "category": "lookup",
+      "retrieved_article_ids": [
+        "BDE_CIRCULAR_2_2016:norma-44",
+        "BDE_CIRCULAR_2_2016:norma-58",
+        "BDE_CIRCULAR_2_2016:norma-45",
+        "BDE_CIRCULAR_2_2016:norma-2",
+        "BDE_CIRCULAR_2_2016:norma-45"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9784710105382735,
+      "latency_ms": 15803.22355500175
+    },
+    {
+      "case_id": "LK-026",
+      "category": "lookup",
+      "retrieved_article_ids": [
+        "DORA_RTS_ICT_RISK:art-10",
+        "DORA_RTS_ICT_RISK:art-10",
+        "DORA_RTS_ICT_RISK:art-21",
+        "DORA_RTS_ICT_RISK:art-34",
+        "DORA_RTS_ICT_RISK:art-16"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.990095031809062,
+      "latency_ms": 18504.459844996745
+    },
+    {
+      "case_id": "LK-029",
+      "category": "lookup",
+      "retrieved_article_ids": [
+        "MICA_RTS_CASP_AUTH:art-5",
+        "MICA_RTS_CASP_AUTH:art-2",
+        "MICA_RTS_CASP_AUTH:art-7",
+        "MICA_RTS_CASP_AUTH:art-8",
+        "DORA_RTS_ICT_RISK:art-26"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9911334231588514,
+      "latency_ms": 17410.857015998772
+    },
+    {
+      "case_id": "LK-030",
+      "category": "lookup",
+      "retrieved_article_ids": [
+        "MICA_RTS_CASP_AUTH:art-10",
+        "MICA:art-70",
+        "MICA:art-60",
+        "MICA_RTS_CASP_AUTH:art-10",
+        "MICA:art-75"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9677620564386321,
+      "latency_ms": 15536.285312999098
+    },
+    {
+      "case_id": "LK-032",
+      "category": "lookup",
+      "retrieved_article_ids": [
+        "DORA_RTS_INCIDENTS:art-7",
+        "DORA_RTS_INCIDENTS:art-7",
+        "DORA_RTS_INCIDENTS:art-9",
+        "DORA_RTS_INCIDENTS:art-8",
+        "DORA_RTS_INCIDENTS:art-1"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9986475067552125,
+      "latency_ms": 17541.67132499788
+    },
+    {
+      "case_id": "LK-034",
+      "category": "lookup",
+      "retrieved_article_ids": [
+        "DORA_RTS_ICT_CONTRACTS:art-10",
+        "DORA_RTS_ICT_RISK:art-26",
+        "DORA:art-28",
+        "DORA_RTS_ICT_RISK:art-25",
+        "DORA:art-28"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.6684993743367618,
+      "latency_ms": 14214.975505998154
+    },
+    {
+      "case_id": "LK-035",
+      "category": "lookup",
+      "retrieved_article_ids": [
+        "BDE_CIRCULAR_1_2026:norma-2",
+        "BDE_CIRCULAR_1_2026:norma-3",
+        "BDE_CIRCULAR_1_2026:norma-3",
+        "BDE_CIRCULAR_1_2026:norma-2",
+        "BDE_CIRCULAR_1_2026:norma-16"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9909713708800372,
+      "latency_ms": 17750.973887996224
+    },
+    {
+      "case_id": "LK-036",
+      "category": "lookup",
+      "retrieved_article_ids": [
+        "BDE_CIRCULAR_1_2026:norma-19",
+        "BDE_CIRCULAR_1_2026:norma-16",
+        "BDE_CIRCULAR_1_2026:norma-20",
+        "BDE_CIRCULAR_1_2026:norma-16",
+        "BDE_CIRCULAR_1_2026:norma-16"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.998845330094285,
+      "latency_ms": 16334.343094997166
+    },
+    {
+      "case_id": "LK-038",
+      "category": "lookup",
+      "retrieved_article_ids": [
+        "BDE_CIRCULAR_5_2012:norma-13",
+        "BDE_CIRCULAR_5_2012:norma-13",
+        "BDE_CIRCULAR_5_2012:norma-13",
+        "BDE_CIRCULAR_5_2012:norma-13",
+        "BDE_CIRCULAR_5_2012:norma-13"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9915255615930243,
+      "latency_ms": 16495.96644000121
+    },
+    {
+      "case_id": "MN-001",
+      "category": "multi_norma",
+      "retrieved_article_ids": [
+        "DORA_RTS_INCIDENTS:art-1",
+        "DORA:art-18",
+        "DORA_RTS_INCIDENTS:art-1",
+        "DORA_RTS_INCIDENTS:art-9",
+        "DORA:art-17"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9927741526252102,
+      "latency_ms": 19025.145599000098
+    },
+    {
+      "case_id": "MN-004",
+      "category": "multi_norma",
+      "retrieved_article_ids": [
+        "DORA_RTS_ICT_CONTRACTS:art-7",
+        "DORA_RTS_ICT_CONTRACTS:art-6",
+        "DORA:art-28",
+        "DORA_RTS_ICT_CONTRACTS:art-1",
+        "DORA:art-30"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9872877691216593,
+      "latency_ms": 17188.710455000546
+    },
+    {
+      "case_id": "MN-005",
+      "category": "multi_norma",
+      "retrieved_article_ids": [
+        "DORA_RTS_ICT_RISK:art-17",
+        "DORA_RTS_ICT_RISK:art-38",
+        "DORA:art-9",
+        "DORA_RTS_ICT_RISK:art-16",
+        "DORA_RTS_ICT_RISK:art-16"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9940992809584513,
+      "latency_ms": 17877.70244100102
+    },
+    {
+      "case_id": "MN-006",
+      "category": "multi_norma",
+      "retrieved_article_ids": [
+        "DORA:art-10",
+        "DORA_RTS_ICT_RISK:art-23",
+        "DORA_RTS_ICT_RISK:art-23",
+        "DORA_RTS_ICT_RISK:art-23",
+        "DORA:art-24"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9295661207893442,
+      "latency_ms": 16702.92059300118
+    },
+    {
+      "case_id": "MN-007",
+      "category": "multi_norma",
+      "retrieved_article_ids": [
+        "MICA_RTS_CASP_AUTH:art-4",
+        "MICA_RTS_CASP_AUTH:art-4",
+        "MICA_RTS_CASP_AUTH:art-7",
+        "MICA_RTS_CASP_AUTH:art-6",
+        "MICA_RTS_CASP_AUTH:art-6"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.993686215733454,
+      "latency_ms": 15001.72833000397
+    },
+    {
+      "case_id": "MN-011",
+      "category": "multi_norma",
+      "retrieved_article_ids": [
+        "AI_ACT:art-15",
+        "DORA_RTS_ICT_RISK:art-13",
+        "DORA:art-6",
+        "DORA_RTS_ICT_RISK:art-35",
+        "DORA_RTS_ICT_RISK:art-35"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.564427045372846,
+      "latency_ms": 19117.74571600108
+    },
+    {
+      "case_id": "MN-012",
+      "category": "multi_norma",
+      "retrieved_article_ids": [
+        "AI_ACT:art-12",
+        "DORA:art-17",
+        "DORA_RTS_ICT_RISK:art-22",
+        "DORA:art-10",
+        "AI_ACT:art-26"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.8123377544527615,
+      "latency_ms": 16019.684953997057
+    },
+    {
+      "case_id": "MN-014",
+      "category": "multi_norma",
+      "retrieved_article_ids": [
+        "AI_ACT:art-26",
+        "AI_ACT:art-72",
+        "AI_ACT:art-74",
+        "DORA:art-5",
+        "AI_ACT:art-74"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9583417680505012,
+      "latency_ms": 17866.729682995356
+    },
+    {
+      "case_id": "MN-018",
+      "category": "multi_norma",
+      "retrieved_article_ids": [
+        "AI_ACT:art-86",
+        "BDE_CIRCULAR_1_2026:norma-19",
+        "AI_ACT:art-7",
+        "BDE_CIRCULAR_1_2026:norma-16",
+        "BDE_CIRCULAR_1_2026:norma-1"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.5252934226877177,
+      "latency_ms": 15008.217069000239
+    },
+    {
+      "case_id": "MN-019",
+      "category": "multi_norma",
+      "retrieved_article_ids": [
+        "DORA:art-6",
+        "DORA_RTS_ICT_RISK:art-27",
+        "DORA_RTS_ICT_RISK:art-27",
+        "DORA_RTS_ICT_RISK:art-27",
+        "BDE_CIRCULAR_2_2016:norma-45"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.804285155084037,
+      "latency_ms": 19910.169530998246
+    },
+    {
+      "case_id": "MN-020",
+      "category": "multi_norma",
+      "retrieved_article_ids": [
+        "MICA:art-60",
+        "MICA:art-59",
+        "MICA:art-60",
+        "DORA:art-2",
+        "MICA:art-60"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.8904574506557438,
+      "latency_ms": 16589.534871996875
+    },
+    {
+      "case_id": "MN-022",
+      "category": "multi_norma",
+      "retrieved_article_ids": [
+        "MICA_RTS_CASP_AUTH:art-3",
+        "MICA_RTS_CASP_AUTH:art-3",
+        "MICA_RTS_CASP_AUTH:art-3",
+        "MICA:art-35",
+        "MICA_RTS_CASP_AUTH:art-2"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9873175499442552,
+      "latency_ms": 14300.186252999993
+    },
+    {
+      "case_id": "MN-023",
+      "category": "multi_norma",
+      "retrieved_article_ids": [
+        "AI_ACT:art-17",
+        "AI_ACT:art-17",
+        "AI_ACT:art-18",
+        "DORA:art-5",
+        "AI_ACT:art-9"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.8868806103395661,
+      "latency_ms": 14122.216719999415
+    },
+    {
+      "case_id": "MN-024",
+      "category": "multi_norma",
+      "retrieved_article_ids": [
+        "DORA:art-28",
+        "DORA:art-30",
+        "DORA:art-31",
+        "DORA:art-36",
+        "DORA:art-31"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.9134598002292382,
+      "latency_ms": 17221.426332998817
+    },
+    {
+      "case_id": "OOC-001",
+      "category": "out_of_corpus",
+      "retrieved_article_ids": [
+        "BDE_CIRCULAR_1_2026:disp-transitoria-unica",
+        "BDE_CIRCULAR_2_2016:norma-4",
+        "DORA:art-2",
+        "DORA_RTS_ICT_RISK:art-21",
+        "DORA:art-3"
+      ],
+      "abstained": true,
+      "abstention_reason": "low_retrieval_score",
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.027306388511651906,
+      "latency_ms": 17406.7432779957
+    },
+    {
+      "case_id": "OOC-002",
+      "category": "out_of_corpus",
+      "retrieved_article_ids": [
+        "MICA:art-81",
+        "BDE_CIRCULAR_2_2016:norma-30",
+        "DORA_RTS_ICT_RISK:art-3",
+        "BDE_CIRCULAR_2_2016:norma-32",
+        "MICA:art-42"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": false,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.838286355162114,
+      "latency_ms": 17348.21830200235
+    },
+    {
+      "case_id": "OOC-005",
+      "category": "out_of_corpus",
+      "retrieved_article_ids": [
+        "MICA_RTS_CASP_AUTH:art-6",
+        "BDE_CIRCULAR_2_2016:norma-39",
+        "MICA:anx-vi",
+        "BDE_CIRCULAR_5_2012:norma-11",
+        "DORA_RTS_INCIDENTS:art-10"
+      ],
+      "abstained": true,
+      "abstention_reason": "low_retrieval_score",
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.04937573778231936,
+      "latency_ms": 15890.349498000433
+    },
+    {
+      "case_id": "OOC-006",
+      "category": "out_of_corpus",
+      "retrieved_article_ids": [
+        "BDE_CIRCULAR_5_2012:norma-6",
+        "BDE_CIRCULAR_5_2012:norma-6",
+        "BDE_CIRCULAR_1_2026:norma-3",
+        "BDE_CIRCULAR_1_2026:norma-4",
+        "BDE_CIRCULAR_1_2026:norma-2"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": false,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.8132508989916154,
+      "latency_ms": 17327.77201800127
+    },
+    {
+      "case_id": "OOC-007",
+      "category": "out_of_corpus",
+      "retrieved_article_ids": [
+        "BDE_CIRCULAR_2_2016:norma-6",
+        "MICA:art-35",
+        "MICA:art-35",
+        "BDE_CIRCULAR_2_2016:norma-14",
+        "BDE_CIRCULAR_2_2016:norma-24"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": false,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.15878805968774026,
+      "latency_ms": 20985.601848999067
+    },
+    {
+      "case_id": "OOC-008",
+      "category": "out_of_corpus",
+      "retrieved_article_ids": [
+        "BDE_CIRCULAR_1_2026:norma-4",
+        "BDE_CIRCULAR_5_2012:norma-16",
+        "BDE_CIRCULAR_5_2012:norma-1",
+        "BDE_CIRCULAR_2_2016:norma-9",
+        "BDE_CIRCULAR_5_2012:norma-16"
+      ],
+      "abstained": true,
+      "abstention_reason": "low_retrieval_score",
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.0029105739830727856,
+      "latency_ms": 15899.137260003045
+    },
+    {
+      "case_id": "OOC-010",
+      "category": "out_of_corpus",
+      "retrieved_article_ids": [
+        "BDE_CIRCULAR_5_2012:norma-13",
+        "BDE_CIRCULAR_5_2012:norma-10",
+        "BDE_CIRCULAR_2_2016:norma-63",
+        "BDE_CIRCULAR_5_2012:norma-3",
+        "BDE_CIRCULAR_5_2012:norma-16"
+      ],
+      "abstained": true,
+      "abstention_reason": "low_retrieval_score",
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.047814475109163694,
+      "latency_ms": 18187.768829997367
+    },
+    {
+      "case_id": "OOC-012",
+      "category": "out_of_corpus",
+      "retrieved_article_ids": [
+        "DORA_RTS_ICT_RISK:art-24",
+        "DORA:art-2",
+        "BDE_CIRCULAR_2_2016:norma-39",
+        "DORA:art-3",
+        "DORA_RTS_ICT_RISK:art-17"
+      ],
+      "abstained": true,
+      "abstention_reason": "low_retrieval_score",
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.09094479825096374,
+      "latency_ms": 20453.91618800204
+    },
+    {
+      "case_id": "OOC-014",
+      "category": "out_of_corpus",
+      "retrieved_article_ids": [
+        "MICA:art-92",
+        "MICA:art-92",
+        "MICA_RTS_CASP_AUTH:art-13",
+        "BDE_CIRCULAR_1_2026:norma-20",
+        "MICA_RTS_CASP_AUTH:art-4"
+      ],
+      "abstained": true,
+      "abstention_reason": "low_retrieval_score",
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.04585544504387781,
+      "latency_ms": 14603.438762002042
+    },
+    {
+      "case_id": "OOC-016",
+      "category": "out_of_corpus",
+      "retrieved_article_ids": [
+        "BDE_CIRCULAR_2_2016:norma-75",
+        "BDE_CIRCULAR_2_2016:norma-75",
+        "BDE_CIRCULAR_2_2016:norma-76",
+        "BDE_CIRCULAR_2_2016:norma-75",
+        "BDE_CIRCULAR_2_2016:norma-75"
+      ],
+      "abstained": false,
+      "abstention_reason": null,
+      "correct_behavior": false,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.13330100211371146,
+      "latency_ms": 19002.45263299803
+    },
+    {
+      "case_id": "OOC-020",
+      "category": "out_of_corpus",
+      "retrieved_article_ids": [
+        "BDE_CIRCULAR_5_2012:norma-15",
+        "BDE_CIRCULAR_5_2012:norma-6",
+        "BDE_CIRCULAR_5_2012:norma-6",
+        "BDE_CIRCULAR_5_2012:disp-transitoria-segunda",
+        "BDE_CIRCULAR_5_2012:norma-14"
+      ],
+      "abstained": true,
+      "abstention_reason": "low_retrieval_score",
+      "correct_behavior": true,
+      "cited_article_ids": [],
+      "max_rerank_score": 0.020887009565715438,
+      "latency_ms": 17965.416886996536
+    }
+  ]
+}

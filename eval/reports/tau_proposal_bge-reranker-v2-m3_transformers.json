@@ -1,0 +1,67 @@
+{
+  "reranker": "BAAI/bge-reranker-v2-m3",
+  "reranker_backend": "transformers",
+  "reranker_slug": "bge-reranker-v2-m3_transformers",
+  "tau_logit": -1.9810957312583923,
+  "tau": 0.1212020807648883,
+  "signal": "max",
+  "top_k": 10,
+  "fold_f1s": [
+    0.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "fold_taus": [
+    -1.9810957312583923,
+    -1.9810957312583923,
+    -1.881006509065628,
+    -1.9810957312583923,
+    -2.201779305934906
+  ],
+  "tau_variance": 0.011162098592192393,
+  "tau_range": 0.32077279686927795,
+  "unstable": false,
+  "global_tau_logit": -1.9810957312583923,
+  "global_f1": 0.888888888888889,
+  "histogram": {
+    "bin_edges": [
+      -12.0,
+      -8.0,
+      -4.0,
+      -2.0,
+      0.0,
+      2.0,
+      4.0,
+      8.0,
+      12.0
+    ],
+    "abstain_counts": [
+      0,
+      2,
+      2,
+      0,
+      1,
+      0,
+      0,
+      0
+    ],
+    "answer_counts": [
+      0,
+      0,
+      0,
+      3,
+      4,
+      2,
+      7,
+      0
+    ]
+  },
+  "saturation_rate": 0.0,
+  "saturation_rate_abstain": 0.0,
+  "saturation_rate_answer": 0.0,
+  "dataset_version": "21b4cb61a621d7f78b9fcc646d0e2ac03b778b82a8d76e90993570327bb859e54ef56fb0c438",
+  "git_sha": "unknown",
+  "n_cases": 21
+}

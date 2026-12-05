@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import math
 import time
+from pathlib import Path
 
+from finrag.contracts.legal import Norma
 from finrag.contracts.retrieval import (
     QueryFilters,
     RetrievalMode,
@@ -14,6 +16,7 @@ from finrag.contracts.retrieval import (
 )
 from finrag.retrieval.config import RetrievalSettings
 from finrag.retrieval.reranker import Reranker
+from finrag.retrieval.scope import DEFAULT_CATALOG_PATH, format_embedding_text, load_catalog_titles
 from finrag.retrieval.search import HybridSearcher, StageOneHit
 
 _EMPTY_FILTERS = QueryFilters()
@@ -48,10 +51,14 @@ class Retriever:
         searcher: HybridSearcher,
         reranker: Reranker | None,
         settings: RetrievalSettings,
+        *,
+        catalog_path: Path = DEFAULT_CATALOG_PATH,
     ) -> None:
         self._searcher = searcher
         self._reranker = reranker
         self._settings = settings
+        self._catalog_path = catalog_path
+        self._catalog_titles: dict[Norma, str] | None = None
 
     def retrieve(
         self,
@@ -139,7 +146,16 @@ class Retriever:
 
         assert self._reranker is not None
         assert effective_tau is not None
-        passages = [hit.chunk.embedding_text for hit in stage1.hits]
+        if self._settings.index_scope_variant and self._catalog_titles is None:
+            self._catalog_titles = load_catalog_titles(self._catalog_path)
+        passages = [
+            format_embedding_text(
+                hit.chunk,
+                scope_variant=self._settings.index_scope_variant,
+                catalog_titles=self._catalog_titles,
+            )
+            for hit in stage1.hits
+        ]
         t_rerank = time.perf_counter()
         scores = self._reranker.score(query_clean, passages)
         rerank_ms = (time.perf_counter() - t_rerank) * 1000.0

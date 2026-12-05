@@ -15,13 +15,18 @@ from pydantic import BaseModel, ConfigDict
 from qdrant_client import QdrantClient, models
 
 from finrag.contracts.legal import LegalChunk, UnitType
-from finrag.retrieval.embedder import Embedder
+from finrag.retrieval.embedder import EmbeddedText, Embedder
 from finrag.retrieval.embedding_cache import (
     corpus_embedding_key,
     load_embeddings,
+    load_text_embeddings,
     save_embeddings,
+    save_text_embeddings,
     subset_tag,
+    text_cache_key,
+    text_hash,
 )
+from finrag.retrieval.scope import DEFAULT_CATALOG_PATH, format_embedding_text, load_catalog_titles
 
 _UPSERT_BATCH = 64
 logger = logging.getLogger(__name__)
@@ -31,7 +36,8 @@ _COLLECTION_PREFIX = "finrag_chunks_"
 # nunca guiones bajos; subset son 6 caracteres hexadecimales.
 _COLLECTION_NAME_RE = re.compile(
     rf"^{re.escape(_COLLECTION_PREFIX)}(?P<sha>[0-9a-f]{{12}})_"
-    rf"(?P<slug>[a-z0-9.-]+)_(?P<subset>[0-9a-f]{{6}})_"
+    rf"(?P<slug>[a-z0-9.-]+)_(?P<subset>[0-9a-f]{{6}})"
+    r"(?P<variant>_scope)?_"
     r"(?P<ts>\d{8}T\d{12}Z)$"
 )
 _PAYLOAD_INDEX_FIELDS = ("norma", "doc_id", "article_id", "unit_type", "articulo")
@@ -77,13 +83,28 @@ def load_indexable_chunks(
     return chunks, excluidos
 
 
-def collection_prefix(chunks_sha256: str, embedding_model: str, subset: str) -> str:
-    """Prefijo de colección: ``finrag_chunks_{sha12}_{slug}_{subset}``."""
+def collection_prefix(
+    chunks_sha256: str,
+    embedding_model: str,
+    subset: str,
+    *,
+    scope_variant: bool = False,
+) -> str:
+    """Prefijo de colección: ``finrag_chunks_{sha12}_{slug}_{subset}[_scope]``."""
     raw_slug = embedding_model.rstrip("/").split("/")[-1].lower()
     slug = re.sub(r"[^a-z0-9.-]+", "-", raw_slug).strip("-")
     if not slug:
         raise ValueError(f"el nombre del modelo '{embedding_model}' no produce un slug válido")
-    return f"{_COLLECTION_PREFIX}{chunks_sha256[:12]}_{slug}_{subset}"
+    suffix = "_scope" if scope_variant else ""
+    return f"{_COLLECTION_PREFIX}{chunks_sha256[:12]}_{slug}_{subset}{suffix}"
+
+
+def is_scope_variant_collection(name: str) -> bool:
+    """Indica si el nombre de colección corresponde a la variante de ámbito (P1-10)."""
+    match = _COLLECTION_NAME_RE.match(name)
+    if match is not None:
+        return match.group("variant") == "_scope"
+    return "_scope_" in name
 
 
 def new_collection_name(prefix: str, now: datetime) -> str:
@@ -170,6 +191,64 @@ def _inactive_family_sorted(
     return [nombre for _, nombre in sorted(candidatas, reverse=True)]
 
 
+def _resolve_scope_variant_embeddings(
+    chunks: list[LegalChunk],
+    textos: list[str],
+    embedder: Embedder,
+    *,
+    base_cache_path: Path,
+    cache_dir: Path,
+) -> tuple[list[EmbeddedText], bool]:
+    """Reutiliza embeddings por hash de texto y solo calcula los textos modificados."""
+    by_hash: dict[str, EmbeddedText] = {}
+
+    chunk_ids = [c.chunk_id for c in chunks]
+    try:
+        base_embs = load_embeddings(base_cache_path, chunk_ids)
+        for chunk, emb in zip(chunks, base_embs, strict=True):
+            by_hash[text_hash(chunk.embedding_text)] = emb
+    except FileNotFoundError:
+        pass
+    except ValueError as exc:
+        logger.warning("Caché base inválida (%s): %s; se ignora", base_cache_path, exc)
+
+    t_key = text_cache_key(embedder.model_name, embedder.precision, embedder.doc_max_length)
+    text_cache_path = cache_dir / f"{t_key}.npz"
+    try:
+        by_hash.update(load_text_embeddings(text_cache_path))
+    except FileNotFoundError:
+        pass
+    except ValueError as exc:
+        logger.warning("Caché por texto inválida (%s): %s; se recalculará", text_cache_path, exc)
+
+    missing_hashes: list[str] = []
+    missing_texts: list[str] = []
+    seen_missing: set[str] = set()
+    for texto in textos:
+        h = text_hash(texto)
+        if h not in by_hash and h not in seen_missing:
+            seen_missing.add(h)
+            missing_hashes.append(h)
+            missing_texts.append(texto)
+
+    if missing_texts:
+        new_embs = embedder.encode_documents(missing_texts)
+        if len(new_embs) != len(missing_texts):
+            raise ValueError("el embedder devolvió un número de vectores distinto al de textos")
+        for h, emb in zip(missing_hashes, new_embs, strict=True):
+            by_hash[h] = emb
+        save_text_embeddings(text_cache_path, by_hash)
+
+    logger.info(
+        "Variante P1-10: %d textos totales, %d recalculados, %d reutilizados de caché",
+        len(textos),
+        len(missing_texts),
+        len(textos) - len(missing_texts),
+    )
+    resolved = [by_hash[text_hash(t)] for t in textos]
+    return resolved, len(missing_texts) == 0
+
+
 def build_index(
     client: QdrantClient,
     chunks_path: Path,
@@ -181,12 +260,16 @@ def build_index(
     keep_previous: int = 1,
     now: datetime | None = None,
     exclude_unit_types: frozenset[UnitType] = frozenset({UnitType.CONSIDERANDO}),
+    scope_variant: bool = False,
+    catalog_path: Path = DEFAULT_CATALOG_PATH,
 ) -> IndexReport:
     """Construye (o reutiliza) la colección versionada y mueve el alias atómicamente.
 
     Sigue los pasos 1-7 del plan: nunca escribe en una colección existente, solo
     mueve el alias tras comprobar el conteo, usa una única llamada
     ``update_collection_aliases`` y poda las colecciones antiguas.
+    Si ``scope_variant=True``, indexa en una colección nueva ``..._scope_...`` sin
+    mover el alias y reutilizando embeddings por texto.
     """
     inicio = time.perf_counter()
     if keep_previous < 0:
@@ -201,11 +284,18 @@ def build_index(
     contenido = chunks_path.read_bytes()  # paso 2: sha256 del fichero completo
     chunks_sha256 = hashlib.sha256(contenido).hexdigest()
     subset = subset_tag(exclude_unit_types)
-    prefix = collection_prefix(chunks_sha256, embedder.model_name, subset)
+    prefix = collection_prefix(
+        chunks_sha256, embedder.model_name, subset, scope_variant=scope_variant
+    )
 
     # paso 3: reutilización (sin force) si el alias ya apunta a una colección de este prefijo.
     activa = _alias_collection(client, alias)
-    if not force and activa is not None and _collection_prefix_of(activa) == prefix:
+    if (
+        not scope_variant
+        and not force
+        and activa is not None
+        and _collection_prefix_of(activa) == prefix
+    ):
         conteo = client.count(activa, exact=True).count
         if conteo == len(chunks):
             return IndexReport(
@@ -230,20 +320,34 @@ def build_index(
     )
     cache_path = cache_dir / f"{clave}.npz"
     embedded_from_cache = False
-    try:
-        embeddings = load_embeddings(cache_path, chunk_ids)
-        embedded_from_cache = True
-    except FileNotFoundError:
-        embeddings = None
-    except ValueError as exc:
-        logger.warning("Caché de embeddings inválida (%s): %s; se recalculará", cache_path, exc)
-        embeddings = None
+    if scope_variant:
+        catalog_titles = load_catalog_titles(catalog_path)
+        textos = [
+            format_embedding_text(c, scope_variant=True, catalog_titles=catalog_titles)
+            for c in chunks
+        ]
+        embeddings, embedded_from_cache = _resolve_scope_variant_embeddings(
+            chunks,
+            textos,
+            embedder,
+            base_cache_path=cache_path,
+            cache_dir=cache_dir,
+        )
+    else:
+        try:
+            embeddings = load_embeddings(cache_path, chunk_ids)
+            embedded_from_cache = True
+        except FileNotFoundError:
+            embeddings = None
+        except ValueError as exc:
+            logger.warning("Caché de embeddings inválida (%s): %s; se recalculará", cache_path, exc)
+            embeddings = None
 
-    if embeddings is None:
-        textos = [c.embedding_text for c in chunks]
-        embeddings = embedder.encode_documents(textos)
-        if len(embeddings) == len(chunks):
-            save_embeddings(cache_path, chunk_ids, embeddings)
+        if embeddings is None:
+            textos = [c.embedding_text for c in chunks]
+            embeddings = embedder.encode_documents(textos)
+            if len(embeddings) == len(chunks):
+                save_embeddings(cache_path, chunk_ids, embeddings)
 
     if len(embeddings) != len(chunks):
         raise ValueError("el embedder devolvió un número de vectores distinto al de chunks")
@@ -299,52 +403,53 @@ def build_index(
             )
         raise
 
-    # paso 6: cambio de alias en una sola llamada atómica.
-    if activa is not None:
-        operaciones: list[models.AliasOperations] = [
-            models.DeleteAliasOperation(delete_alias=models.DeleteAlias(alias_name=alias)),
-            models.CreateAliasOperation(
-                create_alias=models.CreateAlias(collection_name=collection, alias_name=alias)
-            ),
-        ]
-    else:
-        operaciones = [
-            models.CreateAliasOperation(
-                create_alias=models.CreateAlias(collection_name=collection, alias_name=alias)
-            )
-        ]
-    try:
-        client.update_collection_aliases(operaciones)
-    except BaseException:
-        # Si el alias ya apunta a la colección nueva (p. ej. timeout tras conmutar), no borrarla.
-        try:
-            actual = _alias_collection(client, alias)
-        except Exception as check_exc:
-            logger.warning(
-                "No se pudo comprobar el alias '%s' tras fallo de conmutación; "
-                "se conserva '%s': %s",
-                alias,
-                collection,
-                check_exc,
-            )
-            raise
-        if actual != collection:
-            try:
-                client.delete_collection(collection)
-            except Exception as cleanup_exc:
-                logger.warning(
-                    "No se pudo borrar la colección huérfana '%s' tras fallo de alias: %s",
-                    collection,
-                    cleanup_exc,
+    if not scope_variant:
+        # paso 6: cambio de alias en una sola llamada atómica.
+        if activa is not None:
+            operaciones: list[models.AliasOperations] = [
+                models.DeleteAliasOperation(delete_alias=models.DeleteAlias(alias_name=alias)),
+                models.CreateAliasOperation(
+                    create_alias=models.CreateAlias(collection_name=collection, alias_name=alias)
+                ),
+            ]
+        else:
+            operaciones = [
+                models.CreateAliasOperation(
+                    create_alias=models.CreateAlias(collection_name=collection, alias_name=alias)
                 )
-        raise
+            ]
+        try:
+            client.update_collection_aliases(operaciones)
+        except BaseException:
+            # Si el alias ya apunta a la colección nueva (p. ej. timeout), no borrarla.
+            try:
+                actual = _alias_collection(client, alias)
+            except Exception as check_exc:
+                logger.warning(
+                    "No se pudo comprobar el alias '%s' tras fallo de conmutación; "
+                    "se conserva '%s': %s",
+                    alias,
+                    collection,
+                    check_exc,
+                )
+                raise
+            if actual != collection:
+                try:
+                    client.delete_collection(collection)
+                except Exception as cleanup_exc:
+                    logger.warning(
+                        "No se pudo borrar la colección huérfana '%s' tras fallo de alias: %s",
+                        collection,
+                        cleanup_exc,
+                    )
+            raise
 
-    # paso 7: poda de la misma familia (slug + subset), independientemente del sha.
-    familia = _family_of(collection)
-    if familia is None:
-        raise RuntimeError(f"la colección recién creada '{collection}' no es versionada")
-    for nombre in _inactive_family_sorted(client, familia, collection)[keep_previous:]:
-        client.delete_collection(nombre)
+        # paso 7: poda de la misma familia (slug + subset), independientemente del sha.
+        familia = _family_of(collection)
+        if familia is None:
+            raise RuntimeError(f"la colección recién creada '{collection}' no es versionada")
+        for nombre in _inactive_family_sorted(client, familia, collection)[keep_previous:]:
+            client.delete_collection(nombre)
 
     return IndexReport(
         collection=collection,

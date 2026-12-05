@@ -1,0 +1,24 @@
+# Manifiesto del ablation de la Fase 4 (split test, 56 casos, golden_v1).
+# Genera eval/reports/ABLATION.md con `make ablation`. Solo informes FINAL de eval/reports/.
+filas:
+  - {nivel: A, fila: A1, etiqueta: "Dense solo (bge-m3)", run_id: test_dense_max_20261203T201347Z_687106, nota: "Sin gate τ: nunca se abstiene, por eso Abstention F1 = 0"}
+  - {nivel: A, fila: A2, etiqueta: "Híbrido dense+sparse RRF", run_id: test_hybrid_max_20261203T201440Z_920565, nota: "Sin gate τ: nunca se abstiene, por eso Abstention F1 = 0"}
+  - {nivel: A, fila: A3, etiqueta: "Híbrido + MiniLM fp32 (perfil rápido)", run_id: test_hybrid_rerank_max_20261203T201706Z_46c1f5, nota: "Repetición determinista: test_hybrid_rerank_max_20261203T201930Z_581940 (0 diferencias)"}
+  - {nivel: A, fila: A4, etiqueta: "Híbrido + bge-reranker-v2-m3 onnx-int8 (por defecto)", run_id: test_hybrid_rerank_max_20261203T203742Z_2922ed, nota: "Configuración servida"}
+  - {nivel: A, fila: A5, etiqueta: "Híbrido + bge-reranker-v2-m3 fp32 (techo)", run_id: test_hybrid_rerank_max_20261203T205425Z_69b30b, nota: "Referencia de calidad de ADR-004 §4"}
+  - {nivel: A, fila: A6, etiqueta: "A3 + ámbito RTS indexado (P1-10)", run_id: test_hybrid_rerank_max_20261203T205713Z_688398, nota: "Resultado negativo: no adoptado"}
+  - {nivel: B, fila: B1, etiqueta: "Dense solo", run_id: null, nota: "Pendiente de cuota diaria de Groq"}
+  - {nivel: B, fila: B2, etiqueta: "Híbrido RRF", run_id: null, nota: "Pendiente de cuota diaria de Groq"}
+  - {nivel: B, fila: B3, etiqueta: "Híbrido + MiniLM fp32", run_id: test_hybrid_rerank_max_20261203T221515Z_84690d, nota: "P50 dominado por la caché del LLM"}
+  - {nivel: B, fila: B4, etiqueta: "Híbrido + bge onnx-int8 (por defecto)", run_id: test_hybrid_rerank_max_20261204T065709Z_1614ae, nota: "Configuración servida"}
+  - {nivel: B, fila: B5, etiqueta: "Híbrido + bge fp32", run_id: null, nota: "Pendiente: condiciona la promoción de int8 (ADR-004)"}
+notas:
+  - "Split `test` de golden_v1 (56 casos); τ calibrado por reranker y backend solo en `calibration` (24 casos) y congelado en `eval/config/tau.json`. Ningún hiperparámetro se eligió mirando `test`."
+  - "Recuperación determinista desde T4.8a (desempate de RRF en Python por (-rrf_score, min_branch_rank, chunk_id); hilos de torch fijos): dos pasadas de A3 dan 0 diferencias."
+  - "Nivel A: recuperación y abstención de capa 1 (gate τ previo al LLM). Nivel B: extremo a extremo con el generador Groq `openai/gpt-oss-20b` (temperature 0, JSON schema estricto) y el juez RAGAS Claude Haiku 5.5."
+  - "El juez Claude Haiku 5.5 es una excepción solo de evaluación (< 1 $, autorizada por el usuario). El producto y su despliegue siguen a 0 €. Alternativa gratuita documentada: Groq `qwen/qwen3.8-27b`."
+  - "IC95 por bootstrap. Con unos 20 casos de abstención, 1 caso equivale aproximadamente a 3 pp de Abstention F1."
+  - "Latencias en un Mac Intel (CPU) dentro del contenedor `ml`; en el nivel B incluyen los aciertos de caché del LLM. La latencia de producción se mide en la Fase 5 (HF Spaces, 2 vCPU)."
+  - "Decisión (ADR-004, revisión de la Fase 4): bge-reranker-v2-m3 onnx-int8 por defecto (τ 0,1212). MiniLM cae −10 pp en Abstention F1 extremo a extremo y −16 pp en Citation Recall, por encima de los umbrales fijados antes de ver los números."
+  - "Los informes de antes de T4.8d no registran `git_sha` (el contenedor no tenía git). Commits de referencia: nivel A en b68dc97, B3 en be9dbc1 y B4 en 3a9c1d4."
+  - "El contrato EvalReport no registra el backend del reranker. A4/B4 (onnx-int8) y A5/B5 (fp32, transformers) se distinguen por la etiqueta y por el τ propio de cada backend en `eval/config/tau.json`. Candidato a añadir al contrato en la Fase 5."

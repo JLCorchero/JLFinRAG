@@ -52,8 +52,9 @@ Todo agente que trabaje en este repositorio **debe leer `AGENTS.md` y `MEMORY.md
 - **Mantiene actualizado `MEMORY.md`** al cerrar cada fase o sesión.
 - **Despacha automáticamente al Auditor vía Orca** al finalizar cada fase y resuelve sus hallazgos antes de avanzar.
 
-### B. Implementador Principal — **Gemini 4 Hydrogen (Antigravity CLI)**
-- Modelo por defecto `gemini-4-hydrogen-medium`. Solo sube a `high` si Opus 5.5 lo justifica en el ticket (p. ej. verificador de citas en la Fase 3 o pipeline de evaluación en la Fase 4).
+### B. Implementador Principal — **Gemini 4 Hydrogen (Antigravity CLI)** · hasta el cierre de la Fase 4
+- **Desde la Fase 5 lo sustituyen** el Implementador A (Haiku 5.5) y el Implementador B (GPT-6 Luna vía OpenCode), según el protocolo v2.1 (§6). Decisión del usuario del 2026-12-04, tras la pre-revisión de Neon.
+- Modelo fijo `gemini-4-hydrogen-medium` (decisión del usuario, 2026-12-02): **nunca `high`**. La dificultad se compensa con specs y criterios de aceptación más precisos, no con más esfuerzo del modelo.
 - Implementó las Fases 0 y 1 y es el implementador definitivo desde la Fase 2 (DeepSeek V4 Pro vía OpenCode se usó en T2.2–T2.4 hasta agotar su cuota).
 - Ejecuta los tickets técnicos principales (parsers legales, Qdrant híbrido, reranker, FastAPI, verificador de citas, frontend React/Tailwind/shadcn) respetando estrictamente los contratos Pydantic/OpenAPI y el stack definido en `MEMORY.md`.
 - Consulta Context7 para las APIs de librerías (Qdrant, FlagEmbedding, RAGAS, Phoenix…) antes de escribir código contra ellas.
@@ -61,11 +62,14 @@ Todo agente que trabaje en este repositorio **debe leer `AGENTS.md` y `MEMORY.md
 - No edita `MEMORY.md` directamente; reporta resultados, salidas de tests y diffs a **Opus 5.5**.
 
 ### C. Soporte / Repetitivas — **Haiku 5.5 (Claude Code)**
-- Ejecuta tareas mecánicas, repetitivas o de alto volumen bajo especificación cerrada de Opus 5.5 (scaffolding, fixtures de tests, formateo de documentación, validación de enlaces/metadatos, checklists, búsquedas de información con entregable).
-- Las exploraciones rápidas del repo durante una sesión las hace Opus 5.5 con sus propios subagentes (más barato que un worker de Orca).
+- Ejecuta tareas mecánicas, repetitivas o de alto volumen bajo especificación cerrada de Opus 5.5 (scaffolding, fixtures y factories de tests, tablas de entregables, formateo de documentación, validación de enlaces/metadatos, checklists, búsquedas de información con entregable y, en la Fase 5, scaffolding inicial de componentes React/shadcn).
+- **Cómo se lanza (decisión del usuario, 2026-12-02):**
+  - **Por defecto, subagente propio de Opus 5.5 con modelo Haiku** para tareas cortas y cerradas (fixtures, tablas de entregable, validación de enlaces/metadatos, formateo de docs): más barato, sin arranque en frío ni mensajería de Orca. Opus 5.5 revisa su resultado antes de integrarlo.
+  - **Worker de Orca** (`--agent claude --model claude-haiku-5-5`) solo para tareas largas, que tocan muchos ficheros o que el usuario quiere supervisar en una terminal (p. ej. el scaffolding de componentes React en la Fase 5).
+- Las exploraciones rápidas del repo durante una sesión las hace Opus 5.5 con sus propios subagentes.
 - No toma decisiones de arquitectura ni modifica contratos Pydantic/OpenAPI.
 
-### D. Revisor / Auditor Estricto — **Gemini 4 Neon (Antigravity CLI, `gemini-4-neon-high`)**
+### D. Revisor / Auditor Estricto — **Gemini 4 Neon (Antigravity CLI, `gemini-4-neon-medium`; nunca `high`, decisión del usuario 2026-12-02)**
 - Mentalidad de **Staff AI Engineer / Tech Lead de banca regulada**.
 - Audita cada fase bajo criterios de producción 2027: calidad de chunking legal, fugas de datos (*data leakage*), calibración de `τ`, resistencia a alucinaciones y *prompt injection*, rigor del dataset dorado, coste 0€, reproducibilidad e higiene de `MEMORY.md`.
 - **Regla de oro:** Nunca aprueba con un simple "todo bien"; siempre propone mejoras concretas y accionables a **Opus 5.5**.
@@ -75,6 +79,7 @@ Todo agente que trabaje en este repositorio **debe leer `AGENTS.md` y `MEMORY.md
   - **`P1` (Alto impacto 2027):** Mejoras fuertes de arquitectura, métricas, seguridad o UX.
   - **`P2` (Polish):** Refinamientos menores de estilo, DX o docs.
   - **Preguntas de desafío para Opus 5.5:** 2–3 preguntas técnicas sobre trade-offs.
+- **Verificación del TDD (desde la Fase 4, T4.5):** en la auditoría de cierre comprueba, ticket a ticket de implementación, que (1) existe la entrega de tests en rojo con su salida antes de la implementación; (2) esos tests no se modificaron después para que pasaran (o el cambio fue autorizado por Opus 5.5 y consta); y (3) cubren los criterios de aceptación de la spec, al menos un test por criterio. Si falta cualquiera de los tres, es un hallazgo `P1`.
 - **Etiqueta cada hallazgo** como `aplicable-directo` (dentro del diseño vigente: bugs, edge cases, tests, lint, refactors internos) o `escalar` (toca rutas protegidas, ver §3.1). Verifica las APIs con Context7.
 
 ---
@@ -82,7 +87,12 @@ Todo agente que trabaje en este repositorio **debe leer `AGENTS.md` y `MEMORY.md
 ## 3. Protocolo de Ejecución y Auditoría Automática (Orca)
 
 1. **Inicio de sesión / fase:** Leer `MEMORY.md` y verificar que no hay `P0` abiertos.
-2. **Desarrollo:** Opus 5.5 define tickets → Hydrogen (o Haiku, si es mecánico) ejecuta con tests y lint en verde → Opus 5.5 revisa e integra. Una rama por fase (`fase-N-...`) con los tickets en serie; sin worktree por ticket salvo que haya trabajo realmente paralelo.
+2. **Desarrollo (SDD + TDD desde la Fase 4, T4.5):** Opus 5.5 define tickets con criterios de aceptación (la spec) → Hydrogen (o Haiku, si es mecánico) entrega primero los **tests derivados de esos criterios, ejecutados y en rojo** (con su salida) y después la implementación que los pone en verde, con lint en verde → Opus 5.5 revisa primero los tests (spec ejecutable), luego el código, e integra. Una rama por fase (`fase-N-...`) con los tickets en serie; sin worktree por ticket salvo que haya trabajo realmente paralelo.
+   - **Evidencia en Git:** dos commits por ticket en la rama de fase: `test(T<N>): tests en rojo (Entrega 1)` con los tests y stubs tal como se aprobaron, y `feat(T<N>): …` con la implementación. Así Neon puede comprobar en el cierre, con `git diff`, que los tests no se relajaron.
+   - **Revisión de la Entrega 1 (Opus 5.5):** al menos un caso negativo o de borde por cada criterio crítico; se rechazan los mocks que sustituyen la lógica bajo prueba y los tests tautológicos. En módulos de invariantes críticos (calibración, métricas, verificador, seguridad de la API) se añaden tests de propiedades ligeros con semilla fija. Sin mutation testing obligatorio.
+   - **Tamaño de ticket:** unas 200–400 líneas de código de producción; si es mayor, se trocea.
+   - **Válvula de escape (sin `high`):** si un ticket falla dos rondas seguidas, se trocea y se endurecen sus criterios; si vuelve a fallar, Opus 5.5 lo consulta con el usuario.
+   - **Alcance en la Fase 5:** TDD estricto en FastAPI, contratos OpenAPI y lógica de estado y citas del frontend; la maquetación visual (React/Tailwind/shadcn) se cubre con tests de humo, `tsc --noEmit` y `npm run build`.
 3. **Cierre de fase:** Opus 5.5 redacta `docs/phases/FASE_X_ENTREGABLE.md` (decisiones, archivos tocados, comandos ejecutados, salidas de tests y métricas).
 4. **Auditoría con bucle directo Auditor → Implementador** (cadena de tareas de Orca con dependencias, no mensajes entre workers):
    1. **Neon audita** el entregable y el diff de la fase y escribe sus hallazgos en `docs/phases/audits/FASE_X_auditoria.md`, con el formato obligatorio (§2.D) y cada hallazgo etiquetado `aplicable-directo` o `escalar`.
@@ -111,6 +121,12 @@ Cualquier cambio en estas rutas se escala a Opus 5.5 y al usuario antes de aplic
 
 ---
 
+### 3.3 Protocolo vigente
+- **Fases 0–4:** §3 tal como está escrito.
+- **Desde la Fase 5:** el protocolo v2.1 de §6, que prevalece sobre §2.B, §2.C y los pasos 2–5 de §3 donde difieran. Las rutas protegidas (§3.1), la regla de avance (paso 6 de §3) y los invariantes (§1) no cambian.
+
+---
+
 ## 4. Roadmap de Fases y Definition of Done (DoD)
 
 - **Fase 0 — Arquitectura y Contratos:** Monorepo (`/backend`, `/frontend`, `/eval`, `/docs/adr`, `/docs/phases`), lista exacta de 10 documentos (CELEX/BOE), contratos Pydantic v2 y ADRs iniciales.
@@ -127,3 +143,81 @@ Cualquier cambio en estas rutas se escala a Opus 5.5 y al usuario antes de aplic
 - **Cero secretos en Git:** Usar `.env.example`; nunca commitear API keys ni tokens.
 - **Calidad mínima antes de auditoría:** `ruff check`, `ruff format --check`, `pytest` (backend) y `tsc --noEmit`, `npm run build` (frontend) en verde.
 - **Reproducibilidad:** Toda ingesta, indexación y evaluación debe poder reproducirse con comandos documentados y deterministas.
+
+---
+
+## 6. Protocolo de orquestación SDD + TDD en Orca (v2.1, vigente desde la Fase 5)
+
+Adoptado por el usuario el 2026-12-04, con los ajustes de la pre-revisión de Neon (`APROBADO CON CONDICIONES`, 0 P0). Las "Etapas" de este protocolo no son las "Fases" del roadmap (§4).
+
+### 6.1 Agentes y parámetros globales
+- **Esfuerzo:** todos los agentes trabajan en `medium`, incluido Opus 5.5. Nada sube a `high` sin una orden explícita del usuario; Neon nunca trabaja en `high`.
+- **Idioma:** español en docs, comentarios, commits e informes; inglés en los identificadores. Ninguna regla se apoya en tarifas no verificadas.
+- **Agentes:**
+  1. **Orquestador / Arquitecto: Claude Opus 5.5.** Es dueño de `SPEC.md`, los criterios de aceptación, la revisión de tests, el enrutamiento, el filtro YAGNI, el smoke real, **todos los commits y merges** y `MEMORY.md`.
+  2. **Implementador A (acotado): Claude Haiku 5.5.** Subagente propio por defecto; worker de Orca solo en tareas largas o que el usuario quiera ver.
+  3. **Implementador B (multi-módulo): GPT-6 Luna (OpenCode).** Worker de Orca en la rama de la fase. Su primer ticket es acotado (p. ej. `GET /api/health` + `GET /api/eval/summary`) y sirve para validar el ciclo de dos commits antes de darle el frontend.
+  4. **Documentador:** Luna, o Haiku si es corto, para docstrings y guías del CLI o la API cuando cambie la interfaz pública. El `README.md` de nivel Senior de la Fase 6 lo redacta Opus 5.5.
+  5. **Auditor estricto: Gemini 4 Neon** (`agy`, `medium`). Hace la auditoría cruzada `SPEC.md` ↔ tests ↔ código ↔ docs, con el formato de §2.D.
+- **Operativa de Orca:**
+  - Los workers no hacen commits ni merges y nunca tocan rutas protegidas (§3.1). Informan con `worker_done` (incluida la salida de tests) o con `ask`.
+  - No se envían follow-ups a un worker `agy` que esté ejecutando (`working`); hay que esperar a su `worker_done` o encadenar una tarea. Neon en la Terminal 2 (sesión interactiva) puede recibir un turno nuevo en cuanto está libre.
+
+### 6.2 Selección del implementador
+- **El criterio principal es la complejidad estructural, no los KB:**
+  - **Haiku 5.5:** 1–3 ficheros de un mismo módulo, lógica pura, algoritmos, refactor local, fixtures o documentación acotada.
+  - **GPT-6 Luna:** cambios en varios módulos o capas (p. ej. FastAPI + Phoenix, contrato OpenAPI + cliente React), integraciones o esquemas de datos complejos. También cuando el paquete de contexto supera ~200 KB.
+- **Cortafuegos de reintentos:** si un implementador falla dos rondas seguidas, se cambia una vez al alternativo (Haiku ↔ Luna) y se trocea o endurece el ticket. Si vuelve a fallar, Opus 5.5 asume el bloque o consulta al usuario.
+
+### 6.3 Consulta obligatoria al usuario
+Se detiene la ejecución y se pregunta al usuario antes de escribir código o tocar `SPEC.md` si hay:
+1. **Un cambio de spec no previsto:** requisitos funcionales, contratos públicos o reglas acordadas.
+2. **Una decisión crítica o irreversible:** seguridad, escritura fuera del repo, borrados, dependencias o servicios de pago, o infraestructura.
+3. **Ambigüedad:** dos interpretaciones arquitectónicas válidas con distinto impacto.
+
+Las mejoras internas que respetan el contrato de `SPEC.md` las aprueba Opus 5.5.
+
+### 6.4 Flujo
+- **Etapa 1: SDD y tests en rojo.**
+  1. Opus 5.5 actualiza `SPEC.md` y fija los criterios de aceptación de cada ticket (200–400 líneas de producción). La parte estable (`SPEC.md`, reglas) va al principio del prompt, para el *prompt caching*.
+  2. Si hay fuentes externas, los fixtures se derivan de una inspección en solo lectura del esquema real, sin datos privados.
+  3. **Entrega 1:** el implementador escribe al menos un test por criterio, con casos negativos y de borde, y stubs mínimos. Entrega la salida en rojo, con fallos por aserción y no por colección, y se detiene. Opus 5.5 solo escribe los tests él mismo si el ticket es crítico o tiene menos de 50 líneas.
+  4. Opus 5.5 revisa con los criterios del paso 2 de §3: rechaza tests tautológicos y mocks que sustituyan la lógica bajo prueba, y exige tests de propiedades con semilla en los módulos críticos. Si aprueba, commitea `test(T<N>): tests en rojo (Entrega 1)` con la salida en el cuerpo.
+- **Etapa 2: TDD en verde.**
+  1. **Entrega 2:** la implementación mínima que pone en verde `make check`.
+  2. **Canal de cambio de tests:** el implementador no puede tocar tests ni `SPEC.md` por su cuenta. Si cree que un test está mal, se detiene y pregunta (`ask`). Opus 5.5 lo documenta y commitea el test ajustado, en rojo, antes de seguir. Los cambios solo de formato de `ruff` se declaran en el commit `feat`.
+  3. **Condición de salida:** `make check` en verde, el smoke real del ticket ejecutado por Opus 5.5 en un entorno temporal y `git diff --stat` sin rutas protegidas. Después, commit `feat(T<N>): …`.
+- **Etapa 3: auditoría de Neon,** en `medium`, al cierre de cada fase. Recibe `SPEC.md`, los tests, el diff de la fase, el entregable y `review_round` (1 o 2).
+  - **Veredicto y 2–3 preguntas de desafío,** según el formato de §2.D.
+  - **Verificación TDD ticket a ticket:** commit en rojo previo, tests no relajados salvo cambios autorizados y al menos un test por criterio. Si falla, es un `P1`.
+  - **Dos ejes independientes** en cada hallazgo, con fichero:línea y el cambio exacto:
+    - **Severidad:** `P0`, `P1` o `P2`.
+    - **Enrutamiento:** `aplicable-directo` va al implementador solo si no toca rutas protegidas ni `SPEC.md` (puede añadir tests, nunca relajarlos). `escalar` va a Opus 5.5 siempre que toque una ruta protegida, cambie `SPEC.md` o sea una mejora opcional.
+  - **Tope:** 1 ronda (2 si hubo `P0`). Prohibido avanzar con `BLOQUEADO` o con cualquier `P0` abierto.
+- **Etapa 4: filtro anti-sobreingeniería (Opus 5.5, `medium`).**
+  1. **Filtro YAGNI** sobre los `P2` y las mejoras opcionales de la ronda 1: ¿reducen un riesgo real, una deuda grave o bugs futuros, sin abstracciones innecesarias y dentro del alcance?
+  2. Lo cosmético se descarta. Si una mejora aceptada cambia el contrato de `SPEC.md`, se consulta al usuario (§6.3). Si es interna, el orden es `SPEC.md`, después tests, después implementador.
+  3. **Scope lock en `review_round == 2`:** solo bugs o regresiones, ninguna mejora nueva.
+- **Etapa 5: documentación y cierre.**
+  1. **Documentador solo si cambió la interfaz pública** (la API o el CLI).
+  2. Opus 5.5 revisa `git diff --stat`, el diff y da su opinión técnica. Con el visto bueno del usuario, merge a `main`.
+  3. Se sobrescribe `MEMORY.md` (estado vivo, no un log) y se entrega un resumen ejecutivo breve.
+
+### 6.5 Adaptación a FinRAG
+- **Invariantes:** los de §1. **El producto y el despliegue cuestan 0 € siempre.** La única excepción autorizada es el juez RAGAS offline de la Fase 4 (Claude Haiku 5.5, < 1 $, solo evaluación, documentado en ADR) y no forma parte del producto.
+- **Rutas protegidas:** las de §3.1, además de `SPEC.md`.
+- **Comando de tests:** `make check` (`ruff check`, `ruff format --check` y `pytest`; en la Fase 5, además `tsc --noEmit` y `npm run build`).
+- **Smoke real:** el del ticket, rápido y determinista (p. ej. `make test-smoke`, o una petición real a la API en un contenedor temporal). Las ejecuciones largas con cuotas (evaluación de nivel B con Groq, 200.000 tokens/día) **quedan fuera del ciclo por ticket**: se ejecutan en segundo plano y se reanudan desde la caché.
+- **TDD en la Fase 5:** estricto en FastAPI, contratos OpenAPI y la lógica de estado y citas del frontend. La maquetación visual se cubre con humo, `tsc --noEmit` y `npm run build`.
+- **Skills del proyecto** (`.agents/skills/`, instaladas por el usuario el 2026-12-05):
+  - **Cuándo se usan:**
+    - `python-testing-patterns`: Entrega 1 (tests en rojo) y revisión de tests.
+    - `pydantic`: contratos y modelos de la API.
+    - `frontend-design`, `accessibility` (WCAG 2.2) y `seo`: frontend de la Fase 5.
+    - `pandas-data-analysis` y `machine-learning`: análisis de evaluación y calibración.
+  - **Cómo se transmiten:** Opus 5.5 las aplica en su revisión. Cada spec de ticket nombra las skills que el worker debe leer (`.agents/skills/<skill>/SKILL.md`) antes de la Entrega 1.
+  - **Siempre por debajo de AGENTS.md y de `SPEC.md`:**
+    - las convenciones del repo prevalecen sobre los ejemplos de la skill (p. ej. su estructura `test_unit/`, `test_integration/`);
+    - una skill nunca justifica añadir dependencias sin ADR.
+  - **`python-executor` queda excluida:** ejecuta código en un servicio externo (inference.sh), lo que choca con la privacidad del corpus y los datos y con el coste 0 €.
+- **`SPEC.md`:** índice vivo y ligero (≤ 120 líneas) en la raíz, que se crea al arrancar la Fase 5. Lista los invariantes vigentes, el contrato público de la API, los SLO y la configuración servida (reranker, τ), y apunta a `backend/src/finrag/contracts/`, `docs/adr/` y `docs/phases/FASE_X_PLAN_TICKETS.md`, sin duplicarlos.

@@ -134,3 +134,21 @@ capa. Comando único documentado en la Fase 4.
 - (−) El texto final, compuesto por afirmaciones concatenadas, es menos fluido que una redacción libre.
   Se acepta a cambio de la garantía de trazabilidad.
 - (−) Con 56 casos en test, los IC95 seguirán siendo amplios; se documenta como limitación.
+
+---
+
+## Revisión de la Fase 4 (2026-12-04): juez RAGAS y política de evaluación
+
+- **Estado:** Aceptado por el usuario (decisiones del 2026-12-02/03).
+- **Juez RAGAS:** Claude Haiku 5.5 (`EVAL_JUDGE_PROVIDER=anthropic`).
+  - Es una **excepción de coste solo para la evaluación offline:** < 1 $ del crédito que el usuario ya tenía, autorizada de forma explícita.
+  - **El producto y su despliegue siguen a 0 €:** el juez no forma parte del pipeline servido.
+  - **Motivo:** el juez gratuito Gemini Flash devolvía 503 de forma sostenida, y el juez Groq comparte con el generador el límite de 200.000 tokens/día.
+  - **Alternativa gratuita documentada y probada:** Groq `qwen/qwen3.8-27b`.
+- **Regla de independencia (enmienda de P1-4, contrato `EvalReport`):** el informe se rechaza solo si el juez coincide con el generador en proveedor **y** modelo. Con el generador en Groq `openai/gpt-oss-20b` y el juez en Anthropic, se cumple de sobra.
+- **Tope de salida del juez:** `EVAL_JUDGE_MAX_OUTPUT_TOKENS`, por defecto 8192 e independiente del tope del generador. Corrige las métricas de Faithfulness que se omitían por truncado (T4.7c). Si una métrica de RAGAS se omite, `ragas_skipped` la declara en el informe.
+- **Fallos de generación (T4.8b):**
+  - Un 400 `json_validate_failed` de Groq se trata como JSON inválido: reintento con corrección y, después, fallback.
+  - En la evaluación, los **fallos deterministas** del sistema se cuentan como fallo real y se declaran en `deterministic_generation_failures`. El informe puede ser FINAL.
+  - Los **errores transitorios** (cuota, 5xx) impiden que el informe sea FINAL.
+- **Cuota del generador:** Groq `gpt-oss-20b` (plan gratuito) permite 200.000 tokens/día y 8.000 por minuto. Con el razonamiento, cada caso consume unos 5–6k tokens, así que la evaluación del nivel B se reparte en varios días y se reanuda desde la caché.

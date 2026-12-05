@@ -101,9 +101,23 @@ def _error_kind_to_outcome(kind: ErrorKind) -> ProviderOutcome:
     """Convierte ``ErrorKind`` en ``ProviderOutcome``."""
     if kind is ErrorKind.TIMEOUT:
         return ProviderOutcome.TIMEOUT
+    if kind is ErrorKind.INVALID_JSON:
+        return ProviderOutcome.INVALID_JSON
     if kind is ErrorKind.NON_RETRYABLE:
         return ProviderOutcome.NON_RETRYABLE_ERROR
     return ProviderOutcome.RETRYABLE_ERROR
+
+
+def _extract_error_code(exc: openai.APIStatusError) -> str | None:
+    """Extrae ``error.code`` del cuerpo estructurado sin exponer texto libre ni secretos."""
+    body = getattr(exc, "body", None)
+    if not isinstance(body, Mapping):
+        return None
+    err = body.get("error")
+    if isinstance(err, Mapping) and isinstance(err.get("code"), str):
+        return str(err["code"])
+    code = body.get("code")
+    return str(code) if isinstance(code, str) else None
 
 
 def _build_correction_turn(exc: ValidationError) -> str:
@@ -175,7 +189,7 @@ class GeminiProvider:
         model: str,
         api_key: SecretStr | None,
         timeout_s: float = 10.0,
-        max_output_tokens: int = 2048,
+        max_output_tokens: int = 3072,
         schema_mode: SchemaMode = SchemaMode.JSON_SCHEMA_STRIPPED,
         http_client: httpx.Client | None = None,
     ) -> None:
@@ -317,7 +331,7 @@ class OpenAICompatibleProvider:
         base_url: str,
         api_key: SecretStr | None,
         timeout_s: float = 10.0,
-        max_output_tokens: int = 2048,
+        max_output_tokens: int = 3072,
         schema_mode: SchemaMode = SchemaMode.JSON_OBJECT,
         default_headers: Mapping[str, str] | None = None,
         extra_body: Mapping[str, Any] | None = None,
@@ -389,6 +403,12 @@ class OpenAICompatibleProvider:
         except openai.APIConnectionError as exc:
             raise ProviderError(ErrorKind.RETRYABLE, None, f"{self.name} connection error") from exc
         except openai.APIStatusError as exc:
+            if exc.status_code == 400 and _extract_error_code(exc) == "json_validate_failed":
+                raise ProviderError(
+                    ErrorKind.INVALID_JSON,
+                    400,
+                    f"{self.name} json_validate_failed (400)",
+                ) from exc
             kind = _map_http_status_to_kind(exc.status_code)
             raise ProviderError(
                 kind, exc.status_code, f"{self.name} API error (status={exc.status_code})"
@@ -537,6 +557,13 @@ class FallbackChain:
                             http_status=exc.status,
                         )
                     )
+                    if exc.kind is ErrorKind.INVALID_JSON and attempt_idx == 0:
+                        current_messages = _append_correction_to_last_user(
+                            messages,
+                            "json_validate_failed: devuelve únicamente JSON válido "
+                            "conforme al esquema.",
+                        )
+                        continue
                     break
 
                 attempt_model = reply.served_model or provider.model

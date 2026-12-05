@@ -227,8 +227,7 @@ def _order_passages_by_length(
     )["input_ids"]
     return sorted(
         range(len(passages)),
-        key=lambda idx: len(encoded_lengths[idx]),
-        reverse=True,
+        key=lambda idx: (-len(encoded_lengths[idx]), idx),
     )
 
 
@@ -606,7 +605,7 @@ class OnnxInt8Reranker(Reranker):
             "model_name, out_path, opset = sys.argv[1], sys.argv[2], int(sys.argv[3]); "
             "rev = sys.argv[4] or None; "
             "offline = sys.argv[5] == '1'; "
-            "hf_kw = {}; "
+            "hf_kw = {}\n"
             "if rev is not None: hf_kw['revision'] = rev\n"
             "if offline: hf_kw['local_files_only'] = True\n"
             "tok = AutoTokenizer.from_pretrained(model_name, **hf_kw); "

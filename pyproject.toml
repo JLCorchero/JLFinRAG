@@ -50,6 +50,10 @@ dev = [
     "pytest",
     "pytest-cov",
 ]
+eval = [
+    "ragas==0.4.4",
+    "instructor[anthropic,google-genai]",
+]
 
 [tool.ruff]
 line-length = 100
@@ -62,7 +66,7 @@ select = ["E", "F", "I", "B", "UP", "N", "SIM", "RUF"]
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
 addopts = '-q --strict-markers -m "not network and not models and not qdrant"'
-pythonpath = ["backend/src"]
+pythonpath = ["backend/src", "."]
 markers = [
     "corpus: tests que requieren data/processed/chunks.jsonl",
     "network: tests que requieren acceso a red (p. ej. descarga de tokenizer)",

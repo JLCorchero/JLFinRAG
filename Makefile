@@ -1,11 +1,11 @@
-.PHONY: install lint test check ingest ingest-download ingest-parse qdrant-up qdrant-down ml-build index index-cloud test-models test-smoke ask
+.PHONY: install lint test check ingest ingest-download ingest-parse qdrant-up qdrant-down ml-build index index-cloud index-variant test-models test-smoke ask eval ablation
 
 install:
 	uv sync --all-groups
 
 lint:
-	uv run ruff check .
-	uv run ruff format --check .
+	uv run ruff check . --extend-exclude .agents
+	uv run ruff format --check . --extend-exclude .agents
 
 test:
 	uv run pytest
@@ -38,13 +38,23 @@ index:
 index-cloud:
 	docker compose run --rm --no-deps ml uv run python -m finrag.retrieval index
 
+index-variant:
+	docker compose run --rm ml uv run python -m finrag.retrieval index --scope-variant
+
 test-models:
 	docker compose run --rm ml uv run pytest -m "models and not corpus" -o addopts="-q --strict-markers"
 
 test-smoke:
 	docker compose run --rm ml uv run pytest backend/tests/retrieval/test_smoke_real.py -m "models and corpus" -o addopts="-q --strict-markers -s"
 
-# Fase 3: consulta extremo a extremo en el contenedor ml (TAU=0.1 es provisional, NO calibrado).
-TAU ?= 0.1
+# Fase 3: consulta extremo a extremo en el contenedor ml (TAU=0.1212 calibrado en eval/config/tau.json para bge onnx-int8).
+TAU ?= 0.1212
 ask:
 	docker compose run --rm ml uv run python -m finrag.generation ask "$(Q)" --tau $(TAU)
+
+# Fase 4: evaluación y generación determinista de ABLATION.md.
+eval:
+	docker compose run --rm -e GIT_SHA=$$(git rev-parse --short HEAD) ml uv run python -m eval.run $(ARGS)
+
+ablation:
+	uv run python -m eval.ablation --manifest eval/config/ablation_manifest.yaml --out eval/reports/ABLATION.md

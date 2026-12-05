@@ -40,3 +40,6 @@ qdrant_storage/
 
 # Diario técnico personal (fichas de entrevista): solo local, nunca se sube
 docs/DIARIO_TECNICO.md
+
+# Informes intermedios de evaluación (D10): los finales van versionados en eval/reports/
+eval/reports/runs/
