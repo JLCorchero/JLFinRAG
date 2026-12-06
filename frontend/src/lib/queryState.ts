@@ -44,11 +44,53 @@ export type QueryEvent =
 
 export const initialQueryState: QueryState = { kind: "idle" }
 
-export function stageForElapsed(_elapsedMs: number): LoadingStage {
+export function stageForElapsed(elapsedMs: number): LoadingStage {
+  if (elapsedMs >= 30000) return "verifier"
+  if (elapsedMs >= 14000) return "llm"
+  if (elapsedMs >= 4000) return "rerank"
   return "retrieval"
 }
 
 export function queryStateReducer(state: QueryState, event: QueryEvent): QueryState {
-  void event
-  return state
+  switch (event.type) {
+    case "SUBMIT": {
+      if (!event.query.trim()) return state
+      const requestSeq = state.kind === "loading" ? state.requestSeq + 1 : 1
+      return {
+        kind: "loading",
+        requestSeq,
+        query: event.query,
+        startedAt: event.now,
+        stage: "retrieval",
+      }
+    }
+    case "TICK": {
+      if (state.kind !== "loading") return state
+      const elapsedMs = Math.max(0, event.now - state.startedAt)
+      const candidate = stageForElapsed(elapsedMs)
+      const order: LoadingStage[] = ["retrieval", "rerank", "llm", "verifier"]
+      const stage = order.indexOf(candidate) > order.indexOf(state.stage) ? candidate : state.stage
+      return stage === state.stage ? state : { ...state, stage }
+    }
+    case "SUCCESS": {
+      if (state.kind !== "loading" || event.requestSeq !== state.requestSeq) return state
+      if (event.response.status === "answered") {
+        return { kind: "answered", response: event.response }
+      }
+      const reason = event.response.abstention_reason
+      if (reason === undefined || reason === null) {
+        return {
+          kind: "error",
+          query: state.query,
+          error: { kind: "unexpected", status: 200 },
+        }
+      }
+      return { kind: "abstained", response: event.response, reason }
+    }
+    case "FAILURE":
+      if (state.kind !== "loading" || event.requestSeq !== state.requestSeq) return state
+      return { kind: "error", error: event.error, query: state.query }
+    case "RESET":
+      return initialQueryState
+  }
 }

@@ -101,4 +101,21 @@ describe("hook de consulta FinRAG", () => {
     expect(signal?.aborted).toBe(true)
     expect(vi.getTimerCount()).toBe(0)
   })
+
+  it("dos submit en el mismo tick no dejan la consulta atascada en loading", async () => {
+    const requests = [deferred<Response>(), deferred<Response>()]
+    let callIndex = 0
+    const fetchImpl = vi.fn<typeof fetch>(() => requests[callIndex++]!.promise)
+    const { result } = renderHook(() => useFinRAGQuery({ fetchImpl }))
+
+    act(() => {
+      result.current.submit("consulta A")
+      result.current.submit("consulta B")
+    })
+    await act(async () => {
+      requests[1]!.resolve(response(answered))
+      await requests[1]!.promise
+    })
+    expect(result.current.state).toMatchObject({ kind: "answered", response: answered })
+  })
 })
