@@ -1,0 +1,121 @@
+{
+  "request_id": "req-002",
+  "query": "¿Qué plazo fija DORA para notificar incidentes graves?",
+  "status": "abstained",
+  "answer": "No lo sé: no he encontrado respaldo suficiente en el corpus normativo para responder con garantías.",
+  "claims": [],
+  "citations": [],
+  "abstention_reason": "llm_declined",
+  "retrieval_trace": {
+    "query": "¿Qué plazo fija DORA para notificar incidentes graves?",
+    "mode": "hybrid_rerank",
+    "filters": {
+      "normas": [],
+      "articulo": null
+    },
+    "embedding_model": "BAAI/bge-m3",
+    "reranker_model": "BAAI/bge-reranker-v2-m3",
+    "top_k_candidates": 20,
+    "top_k_final": 5,
+    "candidates": [
+      {
+        "citation_id": "C1",
+        "chunk": {
+          "chunk_id": "32022R2554:art-19:0",
+          "doc_id": "32022R2554",
+          "norma": "DORA",
+          "short_label": "DORA",
+          "unit_type": "articulo",
+          "unit_id": "art-19",
+          "article_id": "DORA:art-19",
+          "titulo": "Título III",
+          "capitulo": "Capítulo III",
+          "seccion": null,
+          "articulo": "19",
+          "apartado": "4",
+          "heading": "Notificación de incidentes graves relacionados con las TIC",
+          "text": "Las entidades financieras notificarán los incidentes graves relacionados con las TIC.",
+          "sub_chunk_index": 0,
+          "sub_chunk_total": 1,
+          "token_count": 14,
+          "content_hash": "ccb3647f24a40c8274d61910fd04c6b26f64412b706d75a6e162120f5b704caa",
+          "fecha_vigencia": "2025-01-17",
+          "url_oficial": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj/spa",
+          "language": "es",
+          "citation_label": "DORA · Art. 19.4"
+        },
+        "dense_score": 0.85,
+        "dense_rank": 1,
+        "sparse_score": 0.72,
+        "sparse_rank": 1,
+        "rrf_score": 0.032,
+        "rrf_rank": 1,
+        "rerank_score": 0.91,
+        "final_rank": 1
+      }
+    ],
+    "final": [
+      {
+        "citation_id": "C1",
+        "chunk": {
+          "chunk_id": "32022R2554:art-19:0",
+          "doc_id": "32022R2554",
+          "norma": "DORA",
+          "short_label": "DORA",
+          "unit_type": "articulo",
+          "unit_id": "art-19",
+          "article_id": "DORA:art-19",
+          "titulo": "Título III",
+          "capitulo": "Capítulo III",
+          "seccion": null,
+          "articulo": "19",
+          "apartado": "4",
+          "heading": "Notificación de incidentes graves relacionados con las TIC",
+          "text": "Las entidades financieras notificarán los incidentes graves relacionados con las TIC.",
+          "sub_chunk_index": 0,
+          "sub_chunk_total": 1,
+          "token_count": 14,
+          "content_hash": "ccb3647f24a40c8274d61910fd04c6b26f64412b706d75a6e162120f5b704caa",
+          "fecha_vigencia": "2025-01-17",
+          "url_oficial": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj/spa",
+          "language": "es",
+          "citation_label": "DORA · Art. 19.4"
+        },
+        "dense_score": 0.85,
+        "dense_rank": 1,
+        "sparse_score": 0.72,
+        "sparse_rank": 1,
+        "rrf_score": 0.032,
+        "rrf_rank": 1,
+        "rerank_score": 0.91,
+        "final_rank": 1
+      }
+    ],
+    "tau": 0.5,
+    "max_rerank_score": 0.91,
+    "gate_passed": true,
+    "latencies": {
+      "embed_ms": 12.5,
+      "search_ms": 8.3,
+      "rerank_ms": 42.0
+    }
+  },
+  "verification": null,
+  "generation": {
+    "llm_ms": 110.0,
+    "verify_ms": null,
+    "attempts": [
+      {
+        "provider": "gemini",
+        "model": "gemini-3.8-flash",
+        "outcome": "ok",
+        "latency_ms": 110.0,
+        "http_status": 200
+      }
+    ],
+    "prompt_version": "v1"
+  },
+  "llm_provider": "google_ai_studio",
+  "llm_model": "gemini-3.8-flash",
+  "latency_ms": 65.0
+}
