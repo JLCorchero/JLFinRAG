@@ -9,6 +9,8 @@ import uuid
 from collections.abc import Mapping, Sequence
 from typing import Protocol, runtime_checkable
 
+from opentelemetry.trace import TracerProvider
+
 from finrag.contracts.api import QueryRequest
 from finrag.contracts.generation import (
     ABSTENTION_MESSAGE,
@@ -79,6 +81,7 @@ class FinRAGEngine:
         *,
         tau: float | None,
         prompt_version: str = PROMPT_VERSION,
+        tracer_provider: TracerProvider | None = None,
     ) -> None:
         """Inicializa el motor RAG.
 
@@ -98,6 +101,8 @@ class FinRAGEngine:
         self._chain = chain
         self._tau = tau
         self._prompt_version = prompt_version
+        # T5.3: el provider queda inyectable; los spans se añaden en la entrega 2.
+        self._tracer_provider = tracer_provider
 
     def _provider_error_response(
         self,

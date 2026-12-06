@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
+from opentelemetry.trace import TracerProvider
 from qdrant_client import QdrantClient
 
 from finrag.api.deps import ApiDeps
@@ -21,7 +22,11 @@ from finrag.retrieval.reranker import build_reranker
 from finrag.retrieval.search import HybridSearcher
 
 
-def build_production_deps(repo_root: Path) -> tuple[ApiDeps, Callable[[], None]]:
+def build_production_deps(
+    repo_root: Path,
+    *,
+    tracer_provider: TracerProvider | None = None,
+) -> tuple[ApiDeps, Callable[[], None]]:
     """Construye las dependencias reales y devuelve su función de cierre."""
     retrieval_settings = RetrievalSettings()
     generation_settings = GenerationSettings()
@@ -40,7 +45,9 @@ def build_production_deps(repo_root: Path) -> tuple[ApiDeps, Callable[[], None]]
         )
         reranker = build_reranker(retrieval_settings)
         searcher = HybridSearcher(client, embedder, retrieval_settings)
-        retriever = Retriever(searcher, reranker, retrieval_settings)
+        retriever = Retriever(
+            searcher, reranker, retrieval_settings, tracer_provider=tracer_provider
+        )
         cache_dir = generation_settings.llm_cache_dir or repo_root / "data/cache/llm"
         chain = build_provider_chain(generation_settings, cache=LLMCache(cache_dir))
         tau = load_served_tau(
@@ -48,7 +55,7 @@ def build_production_deps(repo_root: Path) -> tuple[ApiDeps, Callable[[], None]]
             retrieval_settings.reranker_model,
             retrieval_settings.reranker_backend,
         )
-        engine = FinRAGEngine(retriever, chain, tau=tau)
+        engine = FinRAGEngine(retriever, chain, tau=tau, tracer_provider=tracer_provider)
         deps = ApiDeps(
             health=QdrantHealthProbe(
                 client=client,

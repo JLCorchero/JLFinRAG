@@ -6,6 +6,8 @@ import math
 import time
 from pathlib import Path
 
+from opentelemetry.trace import TracerProvider
+
 from finrag.contracts.legal import Norma
 from finrag.contracts.retrieval import (
     QueryFilters,
@@ -53,11 +55,14 @@ class Retriever:
         settings: RetrievalSettings,
         *,
         catalog_path: Path = DEFAULT_CATALOG_PATH,
+        tracer_provider: TracerProvider | None = None,
     ) -> None:
         self._searcher = searcher
         self._reranker = reranker
         self._settings = settings
         self._catalog_path = catalog_path
+        # T5.3: el provider queda inyectable; los spans se añaden en la entrega 2.
+        self._tracer_provider = tracer_provider
         self._catalog_titles: dict[Norma, str] | None = None
 
     def retrieve(

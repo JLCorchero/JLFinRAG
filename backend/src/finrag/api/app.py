@@ -9,12 +9,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from opentelemetry.trace import TracerProvider
 from qdrant_client import QdrantClient  # noqa: F401  # Compatibilidad con la prueba de T5.1.
 
 from finrag import __version__
 from finrag.api.deps import ApiDeps
 from finrag.api.eval_summary import load_ablation_rows
 from finrag.api.factory import build_production_deps
+from finrag.api.telemetry import build_tracer_provider  # noqa: F401
 from finrag.contracts.api import HealthResponse, QueryRequest
 from finrag.contracts.eval import AblationRow
 from finrag.contracts.generation import FinRAGResponse
@@ -24,7 +26,11 @@ logger = logging.getLogger(__name__)
 _QUERY_SERVICE_UNAVAILABLE = "Servicio de recuperación no disponible temporalmente"
 
 
-def create_app(deps: ApiDeps | None = None) -> FastAPI:
+def create_app(
+    deps: ApiDeps | None = None,
+    *,
+    tracer_provider: TracerProvider | None = None,
+) -> FastAPI:
     """Crea la aplicación con dependencias inyectadas o configuración de producción."""
 
     @asynccontextmanager
