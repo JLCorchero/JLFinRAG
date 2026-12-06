@@ -163,7 +163,7 @@ def test_lifespan_usa_factoría_y_cierra_dependencias(monkeypatch, fake_deps: Ap
     calls: list[Path] = []
     closed: list[bool] = []
 
-    def build(repo_root: Path):
+    def build(repo_root: Path, *, tracer_provider=None):
         calls.append(repo_root)
         return fake_deps, lambda: closed.append(True)
 
