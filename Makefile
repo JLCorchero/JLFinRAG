@@ -1,4 +1,4 @@
-.PHONY: install lint test check ingest ingest-download ingest-parse qdrant-up qdrant-down ml-build index index-cloud index-variant test-models test-smoke ask eval ablation
+.PHONY: install lint test check ingest ingest-download ingest-parse qdrant-up qdrant-down ml-build index index-cloud index-variant test-models test-smoke ask eval ablation openapi
 
 install:
 	uv sync --all-groups
@@ -58,3 +58,6 @@ eval:
 
 ablation:
 	uv run python -m eval.ablation --manifest eval/config/ablation_manifest.yaml --out eval/reports/ABLATION.md
+
+openapi:
+	uv run python -m finrag.api.export_openapi

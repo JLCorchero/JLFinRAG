@@ -1,0 +1,543 @@
+{
+  "components": {
+    "schemas": {
+      "AblationRow": {
+        "additionalProperties": false,
+        "description": "Fila del ablation servida por ``GET /api/eval/summary`` (ADR-005 D2).\n\n``status == \"final\"`` si y solo si hay ``report``; una fila incompleta nunca publica n\u00fameros.",
+        "properties": {
+          "etiqueta": {
+            "minLength": 1,
+            "title": "Etiqueta",
+            "type": "string"
+          },
+          "fila": {
+            "minLength": 1,
+            "title": "Fila",
+            "type": "string"
+          },
+          "nivel": {
+            "enum": [
+              "A",
+              "B"
+            ],
+            "title": "Nivel",
+            "type": "string"
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvalReportSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "final",
+              "incompleta"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nivel",
+          "fila",
+          "etiqueta",
+          "status"
+        ],
+        "title": "AblationRow",
+        "type": "object"
+      },
+      "AbstentionMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "f1": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "F1",
+            "type": "number"
+          },
+          "precision": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Precision",
+            "type": "number"
+          },
+          "recall": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Recall",
+            "type": "number"
+          }
+        },
+        "required": [
+          "precision",
+          "recall",
+          "f1"
+        ],
+        "title": "AbstentionMetrics",
+        "type": "object"
+      },
+      "EvalReportSummary": {
+        "additionalProperties": false,
+        "description": "Resumen de una ejecuci\u00f3n del ablation, sin ``per_case`` (ADR-005 D2).\n\nEs lo que sirve ``GET /api/eval/summary``. ``EvalReport`` hereda de \u00e9l y a\u00f1ade ``per_case``.",
+        "properties": {
+          "abstention": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AbstentionMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confidence_intervals": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MetricCI"
+            },
+            "title": "Confidence Intervals",
+            "type": "object"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "dataset_version": {
+            "minLength": 1,
+            "title": "Dataset Version",
+            "type": "string"
+          },
+          "deterministic_generation_failures": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Deterministic Generation Failures",
+            "type": "array"
+          },
+          "embedding_model": {
+            "minLength": 1,
+            "title": "Embedding Model",
+            "type": "string"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenerationMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "generator_provider": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generator Provider"
+          },
+          "git_sha": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Git Sha"
+          },
+          "judge_llm_model": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Llm Model"
+          },
+          "judge_provider": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Provider"
+          },
+          "latency": {
+            "$ref": "#/components/schemas/LatencyMetrics"
+          },
+          "llm_model": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Llm Model"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/RetrievalMode"
+          },
+          "n_cases": {
+            "minimum": 1.0,
+            "title": "N Cases",
+            "type": "integer"
+          },
+          "reranker_backend": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reranker Backend"
+          },
+          "reranker_model": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reranker Model"
+          },
+          "retrieval": {
+            "$ref": "#/components/schemas/RetrievalMetrics"
+          },
+          "run_id": {
+            "minLength": 1,
+            "title": "Run Id",
+            "type": "string"
+          },
+          "split": {
+            "$ref": "#/components/schemas/EvalSplit"
+          },
+          "tau": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tau"
+          }
+        },
+        "required": [
+          "run_id",
+          "created_at",
+          "dataset_version",
+          "split",
+          "mode",
+          "embedding_model",
+          "n_cases",
+          "retrieval",
+          "latency"
+        ],
+        "title": "EvalReportSummary",
+        "type": "object"
+      },
+      "EvalSplit": {
+        "description": "tau se calibra SOLO en ``calibration``; las m\u00e9tricas se reportan en ``test``.",
+        "enum": [
+          "calibration",
+          "test"
+        ],
+        "title": "EvalSplit",
+        "type": "string"
+      },
+      "GenerationMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "answer_relevancy": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Relevancy"
+          },
+          "citation_precision": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Citation Precision",
+            "type": "number"
+          },
+          "citation_recall": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Citation Recall",
+            "type": "number"
+          },
+          "faithfulness": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Faithfulness"
+          }
+        },
+        "required": [
+          "citation_precision",
+          "citation_recall"
+        ],
+        "title": "GenerationMetrics",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "additionalProperties": false,
+        "description": "Estado de salud del servicio y dependencias para ``GET /api/health``.",
+        "properties": {
+          "collection_points": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collection Points"
+          },
+          "embedding_model": {
+            "minLength": 1,
+            "title": "Embedding Model",
+            "type": "string"
+          },
+          "llm_active_provider": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Llm Active Provider"
+          },
+          "llm_primary": {
+            "minLength": 1,
+            "title": "Llm Primary",
+            "type": "string"
+          },
+          "qdrant_ok": {
+            "title": "Qdrant Ok",
+            "type": "boolean"
+          },
+          "reranker_model": {
+            "minLength": 1,
+            "title": "Reranker Model",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "degraded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "version",
+          "qdrant_ok",
+          "embedding_model",
+          "reranker_model",
+          "llm_primary"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "LatencyMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "p50_ms": {
+            "minimum": 0.0,
+            "title": "P50 Ms",
+            "type": "number"
+          },
+          "p95_ms": {
+            "minimum": 0.0,
+            "title": "P95 Ms",
+            "type": "number"
+          }
+        },
+        "required": [
+          "p50_ms",
+          "p95_ms"
+        ],
+        "title": "LatencyMetrics",
+        "type": "object"
+      },
+      "MetricCI": {
+        "additionalProperties": false,
+        "description": "Intervalo de confianza bootstrap al 95 % (IC95) para una m\u00e9trica.",
+        "properties": {
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          }
+        },
+        "required": [
+          "low",
+          "high"
+        ],
+        "title": "MetricCI",
+        "type": "object"
+      },
+      "RetrievalMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "mrr": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Mrr",
+            "type": "number"
+          },
+          "ndcg_at_5": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Ndcg At 5",
+            "type": "number"
+          },
+          "recall_at_5": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Recall At 5",
+            "type": "number"
+          }
+        },
+        "required": [
+          "recall_at_5",
+          "mrr",
+          "ndcg_at_5"
+        ],
+        "title": "RetrievalMetrics",
+        "type": "object"
+      },
+      "RetrievalMode": {
+        "description": "Las tres configuraciones del Ablation Study (AGENTS.md \u00a71.5).",
+        "enum": [
+          "dense",
+          "hybrid",
+          "hybrid_rerank"
+        ],
+        "title": "RetrievalMode",
+        "type": "string"
+      }
+    }
+  },
+  "info": {
+    "title": "FinRAG API",
+    "version": "0.0.1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/eval/summary": {
+      "get": {
+        "operationId": "eval_summary_api_eval_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AblationRow"
+                  },
+                  "title": "Response Eval Summary Api Eval Summary Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Eval Summary"
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health"
+      }
+    }
+  }
+}
