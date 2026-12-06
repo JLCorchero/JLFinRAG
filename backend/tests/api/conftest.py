@@ -8,7 +8,9 @@ from typing import Any
 import pytest
 
 from finrag.api.deps import ApiDeps
-from finrag.contracts.api import HealthResponse
+from finrag.contracts.api import HealthResponse, QueryRequest
+from finrag.contracts.generation import FinRAGResponse
+from tests.contracts.factories import make_response
 
 
 class FakeHealthProbe:
@@ -18,6 +20,25 @@ class FakeHealthProbe:
         self.response = response
 
     def check(self) -> HealthResponse:
+        return self.response
+
+
+class FakeQueryEngine:
+    """Motor controlable que registra las peticiones y puede lanzar un error."""
+
+    def __init__(
+        self,
+        response: FinRAGResponse,
+        error: Exception | None = None,
+    ) -> None:
+        self.response = response
+        self.error = error
+        self.requests: list[QueryRequest] = []
+
+    def answer(self, request: QueryRequest) -> FinRAGResponse:
+        self.requests.append(request)
+        if self.error is not None:
+            raise self.error
         return self.response
 
 
@@ -50,11 +71,19 @@ def degraded_response() -> HealthResponse:
 
 
 @pytest.fixture
-def fake_deps(tmp_path: Path, healthy_response: HealthResponse) -> ApiDeps:
+def fake_engine() -> FakeQueryEngine:
+    return FakeQueryEngine(make_response())
+
+
+@pytest.fixture
+def fake_deps(
+    tmp_path: Path, healthy_response: HealthResponse, fake_engine: FakeQueryEngine
+) -> ApiDeps:
     return ApiDeps(
         health=FakeHealthProbe(healthy_response),
         manifest_path=tmp_path / "manifest.yaml",
         reports_dir=tmp_path / "reports",
+        engine=fake_engine,
     )
 
 
