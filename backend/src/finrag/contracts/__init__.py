@@ -2,11 +2,13 @@
 
 from finrag.contracts.api import HealthResponse, QueryRequest
 from finrag.contracts.eval import (
+    AblationRow,
     AbstentionMetrics,
     EvalCase,
     EvalCaseResult,
     EvalCategory,
     EvalReport,
+    EvalReportSummary,
     EvalSplit,
     ExpectedBehavior,
     GenerationMetrics,
@@ -40,6 +42,7 @@ from finrag.contracts.retrieval import (
 
 __all__ = [
     "ABSTENTION_MESSAGE",
+    "AblationRow",
     "AbstentionMetrics",
     "AbstentionReason",
     "AnswerStatus",
@@ -49,6 +52,7 @@ __all__ = [
     "EvalCaseResult",
     "EvalCategory",
     "EvalReport",
+    "EvalReportSummary",
     "EvalSplit",
     "ExpectedBehavior",
     "FinRAGResponse",
