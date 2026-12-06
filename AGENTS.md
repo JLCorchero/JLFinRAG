@@ -219,6 +219,7 @@ Las mejoras internas que respetan el contrato de `SPEC.md` las aprueba Opus 5.5.
   - **Cuándo se usan:**
     - `python-testing-patterns`: Entrega 1 (tests en rojo) y revisión de tests.
     - `pydantic`: contratos y modelos de la API.
+    - `fastapi` (oficial, la de referencia; instalada el 2026-12-06): API, inyección, OpenTelemetry nativo y servir el frontend con `app.frontend()`. `fastapi-python` y `fastapi-templates` solo como apoyo; si chocan con `fastapi`, ADR-005 o el diseño del ticket, prevalecen estos.
     - `frontend-design`, `accessibility` (WCAG 2.2) y `seo`: frontend de la Fase 5.
     - `pandas-data-analysis` y `machine-learning`: análisis de evaluación y calibración.
   - **Cómo se transmiten:** Opus 5.5 las aplica en su revisión. Cada spec de ticket nombra las skills que el worker debe leer (`.agents/skills/<skill>/SKILL.md`) antes de la Entrega 1.
