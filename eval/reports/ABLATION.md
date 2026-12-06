@@ -15,11 +15,11 @@
 
 | Fila | Etiqueta | run_id | Modo | Reranker / Backend | τ | Generador | Juez | git_sha | Recall@5 | Citation Prec. | Citation Rec. | Abstention F1 | Faithfulness | Answer Rel. | P50 (ms) | P95 (ms) | det_gen_failures | Nota |
 | :--- | :--- | :--- | :--- | :--- | :---: | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- | :--- |
-| `B1` | Dense solo | pendiente | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | Pendiente de cuota diaria de Groq |
+| `B1` | Dense solo | `test_dense_max_20261205T150030Z_24af7f` | `dense` | — | — | `groq:openai/gpt-oss-20b` | `anthropic:claude-haiku-5-5` | — | 0.8375 | 0.8717 | 0.7750 | 0.8205 | 0.9454 | 0.7536 | 3697.5 | 7357.4 | — | Sin reranker ni gate τ |
 | `B2` | Híbrido RRF | pendiente | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | Pendiente de cuota diaria de Groq |
 | `B3` | Híbrido + MiniLM fp32 | `test_hybrid_rerank_max_20261203T221515Z_84690d` | `hybrid_rerank` | `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | 0.2765 | `groq:openai/gpt-oss-20b` | `anthropic:claude-haiku-5-5` | — | 0.8750 | 0.8272 | 0.6625 | 0.7619 | 0.9551 | 0.7263 | 1876.9 | 3238.3 | — | P50 dominado por la caché del LLM |
 | `B4` | Híbrido + bge onnx-int8 (por defecto) | `test_hybrid_rerank_max_20261204T065709Z_1614ae` | `hybrid_rerank` | `BAAI/bge-reranker-v2-m3` | 0.1212 | `groq:openai/gpt-oss-20b` | `anthropic:claude-haiku-5-5` | — | 0.9250 | 0.8467 | 0.8250 | 0.8649 | 0.9068 | 0.7418 | 16617.1 | 26727.2 | — | Configuración servida |
-| `B5` | Híbrido + bge fp32 | pendiente | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | Pendiente: condiciona la promoción de int8 (ADR-004) |
+| `B5` | Híbrido + bge fp32 | `test_hybrid_rerank_max_20261205T135515Z_a9c427` | `hybrid_rerank` | `BAAI/bge-reranker-v2-m3` | 0.1212 | `groq:openai/gpt-oss-20b` | `anthropic:claude-haiku-5-5` | — | 0.9125 | 0.8398 | 0.8250 | 0.8889 | 0.8974 | 0.7315 | 29745.8 | 45301.3 | — | Citation Recall igual a int8: se confirma int8 (ADR-004) |
 
 ## Notas metodológicas
 
