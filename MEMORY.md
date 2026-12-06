@@ -26,7 +26,7 @@
   - P2-1 y P2-2 aplicados. P2-3 (`reranker_backend` en `EvalReport`) se aplaza a la Fase 5.
 - **Bloqueantes (`P0`) abiertos:** ninguno.
 - **Siguiente acción exacta:**
-  1. Completar B2 del nivel B (B5 y B1 ya integrados en `a6b33ba`; B5 iguala el Citation Recall de int8 → int8 confirmado). Va en segundo plano por el límite de Groq y se reanuda desde la caché. Después, rellenar el manifiesto, `make ablation`, commit de datos y llevarlo a `main`.
+  1. Nivel B COMPLETO (B1–B5) en main (b590e22).
   2. Arrancar la Fase 5:
      - crear `SPEC.md` (índice de punteros ≤ 100 líneas, sin valores mutables);
      - aplicar los complementos de AGENTS.md §6.5 (2026-12-06, propuesta de Neon): contract testing OpenAPI, spans de Phoenix verificados en memoria y `test_config_consistency.py` (este, primer ticket candidato);
