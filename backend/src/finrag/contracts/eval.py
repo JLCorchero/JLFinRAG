@@ -241,3 +241,15 @@ class EvalReport(BaseModel):
                         f"generador ({self.llm_model}) cuando comparten proveedor"
                     )
         return self
+
+
+class EvalReportSummary(BaseModel):
+    """Resumen de un ``EvalReport`` sin ``per_case`` (ADR-005 D2). Pendiente de T5.1a."""
+
+    model_config = ConfigDict(frozen=True, extra="allow")
+
+
+class AblationRow(BaseModel):
+    """Fila del ablation servida por ``GET /api/eval/summary`` (ADR-005 D2). Pendiente de T5.1a."""
+
+    model_config = ConfigDict(frozen=True, extra="allow")
