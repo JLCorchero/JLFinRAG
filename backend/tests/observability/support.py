@@ -65,7 +65,8 @@ class FakeReranker:
 
     def score(self, query: str, passages: Sequence[str]) -> list[float]:
         self.calls += 1
-        return [self.score_value] + [0.7] * (len(passages) - 1)
+        # El resto nunca supera al primero: con score bajo, el máximo queda bajo τ.
+        return [self.score_value] + [min(0.7, self.score_value)] * (len(passages) - 1)
 
 
 class FakeChain:

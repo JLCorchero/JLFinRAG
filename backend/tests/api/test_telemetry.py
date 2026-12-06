@@ -39,7 +39,16 @@ def test_ca10_post_query_encadena_http_y_finrag_answer(fake_deps: ApiDeps) -> No
         assert "finrag.answer" in by_name
         http_span = by_name["POST /api/query"]
         root = by_name["finrag.answer"]
-        assert root.parent is not None and root.parent.span_id == http_span.context.span_id
+        # FastAPI interpone spans propios (p. ej. fastapi.endpoint): basta con que
+        # finrag.answer sea descendiente del span HTTP.
+        by_id = {span.context.span_id: span for span in spans}
+        ancestor = root.parent
+        ancestor_ids = []
+        while ancestor is not None:
+            ancestor_ids.append(ancestor.span_id)
+            parent_span = by_id.get(ancestor.span_id)
+            ancestor = parent_span.parent if parent_span is not None else None
+        assert http_span.context.span_id in ancestor_ids
         assert root.context.trace_id == http_span.context.trace_id
     finally:
         provider.shutdown()
