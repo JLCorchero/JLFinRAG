@@ -21,6 +21,8 @@ dependencies = [
     "FlagEmbedding; sys_platform == 'linux'",
     "onnx; sys_platform == 'linux'",
     "onnxruntime; sys_platform == 'linux'",
+    "fastapi>=0.165.2",
+    "uvicorn>=0.55.0",
 ]
 
 [tool.uv]
