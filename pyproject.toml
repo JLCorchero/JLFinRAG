@@ -23,6 +23,8 @@ dependencies = [
     "onnxruntime; sys_platform == 'linux'",
     "fastapi>=0.165.2",
     "uvicorn>=0.55.0",
+    "opentelemetry-sdk>=1.46.1",
+    "arize-phoenix-otel>=0.17.3",
 ]
 
 [tool.uv]
