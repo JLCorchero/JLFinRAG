@@ -113,7 +113,7 @@ Cualquier cambio en estas rutas se escala a Opus 5.5 y al usuario antes de aplic
 - `pyproject.toml` y `uv.lock` (dependencias)
 - `AGENTS.md` y `MEMORY.md`
 - `eval/datasets/` y cualquier fichero de umbrales (`τ`) o de configuración de evaluación
-- **Desde la Fase 5:** los endpoints de FastAPI (`backend/src/finrag/api/` o equivalente), es decir, la API pública.
+- **Desde la Fase 5:** los endpoints de FastAPI (`backend/src/finrag/api/` o equivalente), es decir, la API pública, y el snapshot del esquema `docs/api/openapi.json`.
 
 ### 3.2 MCP
 - **Dev-time:** Context7 MCP (coste 0 €) en Antigravity, OpenCode y Claude Code para consultar documentación actual de librerías.
@@ -206,9 +206,15 @@ Las mejoras internas que respetan el contrato de `SPEC.md` las aprueba Opus 5.5.
 ### 6.5 Adaptación a FinRAG
 - **Invariantes:** los de §1. **El producto y el despliegue cuestan 0 € siempre.** La única excepción autorizada es el juez RAGAS offline de la Fase 4 (Claude Haiku 5.5, < 1 $, solo evaluación, documentado en ADR) y no forma parte del producto.
 - **Rutas protegidas:** las de §3.1, además de `SPEC.md`.
-- **Comando de tests:** `make check` (`ruff check`, `ruff format --check` y `pytest`; en la Fase 5, además `tsc --noEmit` y `npm run build`).
+- **Comando de tests:** `make check` (`ruff check`, `ruff format --check` y `pytest`; en la Fase 5, además `tsc --noEmit`, `npm run build` y la comprobación de contrato OpenAPI).
+- **Contract testing en el borde OpenAPI (Fase 5):** un test de pytest exporta `app.openapi()` sin levantar el servidor y lo compara con el snapshot `docs/api/openapi.json`; `make check` verifica que los tipos generados con `openapi-typescript` (`frontend/src/api/schema.d.ts`) no se desvían del esquema; los fixtures JSON del frontend se validan con `model_validate` contra los modelos Pydantic reales. `make openapi` regenera el snapshot y los tipos (cambiar el snapshot es cambiar la API pública: se escala).
 - **Smoke real:** el del ticket, rápido y determinista (p. ej. `make test-smoke`, o una petición real a la API en un contenedor temporal). Las ejecuciones largas con cuotas (evaluación de nivel B con Groq, 200.000 tokens/día) **quedan fuera del ciclo por ticket**: se ejecutan en segundo plano y se reanudan desde la caché.
+- **Control de regresiones sin LLM (0 €, sin cuotas):** separado de la evaluación de nivel B.
+  - En `make check` (milisegundos, sin modelos ni red): `backend/tests/eval/test_config_consistency.py` comprueba que `tau.json["default"]` coincide con el reranker por defecto del código, que todos los `run_id` no nulos de `ablation_manifest.yaml` existen como informes FINAL en `eval/reports/` y que `/api/eval/summary` marca las filas incompletas.
+  - En CI (Fase 6), solo si cambian `retrieval/`, `api/` o `eval/config/`: el smoke determinista de la capa 1 (sin LLM) con umbrales mínimos de no regresión.
 - **TDD en la Fase 5:** estricto en FastAPI, contratos OpenAPI y la lógica de estado y citas del frontend. La maquetación visual se cubre con humo, `tsc --noEmit` y `npm run build`.
+- **Observabilidad verificable (Fase 5):** en los tickets de API y observabilidad, los criterios de aceptación fijan los spans y atributos obligatorios de Phoenix (`stage.retrieval`, `stage.rerank`, `stage.gate`, `stage.llm`, `stage.verifier`, `abstention_reason`, `error_kind`), verificados en `make check` con un exportador OpenTelemetry en memoria (sin servicio externo).
+- **TDD en la Fase 6:** los tickets de infraestructura, CI y despliegue (Docker, GitHub Actions, HF Spaces) quedan exentos del ciclo estricto de dos commits, igual que la maquetación visual; se validan con su smoke real (build, job en verde, despliegue que responde).
 - **Skills del proyecto** (`.agents/skills/`, instaladas por el usuario el 2026-12-05):
   - **Cuándo se usan:**
     - `python-testing-patterns`: Entrega 1 (tests en rojo) y revisión de tests.
@@ -220,4 +226,4 @@ Las mejoras internas que respetan el contrato de `SPEC.md` las aprueba Opus 5.5.
     - las convenciones del repo prevalecen sobre los ejemplos de la skill (p. ej. su estructura `test_unit/`, `test_integration/`);
     - una skill nunca justifica añadir dependencias sin ADR.
   - **`python-executor` queda excluida:** ejecuta código en un servicio externo (inference.sh), lo que choca con la privacidad del corpus y los datos y con el coste 0 €.
-- **`SPEC.md`:** índice vivo y ligero (≤ 120 líneas) en la raíz, que se crea al arrancar la Fase 5. Lista los invariantes vigentes, el contrato público de la API, los SLO y la configuración servida (reranker, τ), y apunta a `backend/src/finrag/contracts/`, `docs/adr/` y `docs/phases/FASE_X_PLAN_TICKETS.md`, sin duplicarlos.
+- **`SPEC.md`:** índice de punteros, vivo y ligero (≤ 100 líneas) en la raíz, que se crea al arrancar la Fase 5. Lista los invariantes vigentes, las rutas de la API y los SLO, y apunta a `backend/src/finrag/contracts/`, `docs/adr/` y `docs/phases/FASE_X_PLAN_TICKETS.md`, sin duplicarlos. **Nunca copia valores mutables** (τ, modelos, métricas, esquemas): enlaza a su fuente (`eval/config/tau.json`, `ablation_manifest.yaml`, `contracts/`).

@@ -7,11 +7,11 @@ filas:
   - {nivel: A, fila: A4, etiqueta: "Híbrido + bge-reranker-v2-m3 onnx-int8 (por defecto)", run_id: test_hybrid_rerank_max_20261203T203742Z_2922ed, nota: "Configuración servida"}
   - {nivel: A, fila: A5, etiqueta: "Híbrido + bge-reranker-v2-m3 fp32 (techo)", run_id: test_hybrid_rerank_max_20261203T205425Z_69b30b, nota: "Referencia de calidad de ADR-004 §4"}
   - {nivel: A, fila: A6, etiqueta: "A3 + ámbito RTS indexado (P1-10)", run_id: test_hybrid_rerank_max_20261203T205713Z_688398, nota: "Resultado negativo: no adoptado"}
-  - {nivel: B, fila: B1, etiqueta: "Dense solo", run_id: null, nota: "Pendiente de cuota diaria de Groq"}
-  - {nivel: B, fila: B2, etiqueta: "Híbrido RRF", run_id: null, nota: "Pendiente de cuota diaria de Groq"}
+  - {nivel: B, fila: B1, etiqueta: "Dense solo", run_id: test_dense_max_20261205T150030Z_24af7f, nota: "Sin reranker ni gate τ"}
+  - {nivel: B, fila: B2, etiqueta: "Híbrido RRF", run_id: test_hybrid_max_20261206T202138Z_a7dfd4, nota: "Sin reranker ni gate τ"}
   - {nivel: B, fila: B3, etiqueta: "Híbrido + MiniLM fp32", run_id: test_hybrid_rerank_max_20261203T221515Z_84690d, nota: "P50 dominado por la caché del LLM"}
   - {nivel: B, fila: B4, etiqueta: "Híbrido + bge onnx-int8 (por defecto)", run_id: test_hybrid_rerank_max_20261204T065709Z_1614ae, nota: "Configuración servida"}
-  - {nivel: B, fila: B5, etiqueta: "Híbrido + bge fp32", run_id: null, nota: "Pendiente: condiciona la promoción de int8 (ADR-004)"}
+  - {nivel: B, fila: B5, etiqueta: "Híbrido + bge fp32", run_id: test_hybrid_rerank_max_20261205T135515Z_a9c427, nota: "Citation Recall igual a int8: se confirma int8 (ADR-004)"}
 notas:
   - "Split `test` de golden_v1 (56 casos); τ calibrado por reranker y backend solo en `calibration` (24 casos) y congelado en `eval/config/tau.json`. Ningún hiperparámetro se eligió mirando `test`."
   - "Recuperación determinista desde T4.8a (desempate de RRF en Python por (-rrf_score, min_branch_rank, chunk_id); hilos de torch fijos): dos pasadas de A3 dan 0 diferencias."
