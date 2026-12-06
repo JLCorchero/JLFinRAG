@@ -9,7 +9,13 @@ import uuid
 from collections.abc import Mapping, Sequence
 from typing import Protocol, runtime_checkable
 
-from opentelemetry.trace import TracerProvider
+from opentelemetry.trace import (
+    NoOpTracerProvider,
+    Span,
+    Status,
+    StatusCode,
+    TracerProvider,
+)
 
 from finrag.contracts.api import QueryRequest
 from finrag.contracts.generation import (
@@ -101,8 +107,8 @@ class FinRAGEngine:
         self._chain = chain
         self._tau = tau
         self._prompt_version = prompt_version
-        # T5.3: el provider queda inyectable; los spans se añaden en la entrega 2.
-        self._tracer_provider = tracer_provider
+        provider = tracer_provider if tracer_provider is not None else NoOpTracerProvider()
+        self._tracer = provider.get_tracer("finrag")
 
     def _provider_error_response(
         self,
@@ -138,8 +144,37 @@ class FinRAGEngine:
         """Ejecuta el pipeline completo para ``request`` y devuelve un ``FinRAGResponse``."""
         t_start = time.perf_counter()
         request_id = str(uuid.uuid4())
+        with self._tracer.start_as_current_span(
+            "finrag.answer",
+            record_exception=False,
+            set_status_on_exception=False,
+        ) as root_span:
+            root_span.set_attribute("finrag.request_id", request_id)
+            root_span.set_attribute("finrag.mode", request.mode.value)
+            root_span.set_attribute("error_kind", "none")
+            try:
+                response = self._answer_with_spans(request, request_id, t_start, root_span)
+            except Exception as exc:
+                root_span.set_status(Status(StatusCode.ERROR))
+                root_span.set_attribute("exception.type", type(exc).__name__)
+                raise
 
+            root_span.set_attribute("finrag.status", response.status.value)
+            reason = response.abstention_reason
+            root_span.set_attribute(
+                "abstention_reason", reason.value if reason is not None else "none"
+            )
+            return response
+
+    def _answer_with_spans(
+        self,
+        request: QueryRequest,
+        request_id: str,
+        t_start: float,
+        root_span: Span,
+    ) -> FinRAGResponse:
         effective_tau = self._tau if request.mode is RetrievalMode.HYBRID_RERANK else None
+        # Una excepción aquí se propaga: el span raíz solo conserva su tipo, nunca el mensaje.
         trace = self._retriever.retrieve(
             request.query,
             filters=request.filters,
@@ -147,7 +182,13 @@ class FinRAGEngine:
             tau=effective_tau,
         )
 
-        # Capa 1 (pre-LLM): no se construye prompt ni se invoca al proveedor.
+        with self._tracer.start_as_current_span("stage.gate") as gate_span:
+            gate_span.set_attribute("gate.passed", trace.gate_passed)
+            if trace.tau is not None:
+                gate_span.set_attribute("gate.tau", trace.tau)
+            if trace.max_rerank_score is not None:
+                gate_span.set_attribute("gate.max_rerank_score", trace.max_rerank_score)
+
         if not trace.gate_passed:
             return FinRAGResponse(
                 request_id=request_id,
@@ -167,8 +208,30 @@ class FinRAGEngine:
 
         t_llm = time.perf_counter()
         try:
-            messages = build_messages(trace.query, trace.final)
-            chain_result = self._chain.complete(messages)
+            with self._tracer.start_as_current_span(
+                "stage.llm",
+                record_exception=False,
+                set_status_on_exception=False,
+            ) as llm_span:
+                try:
+                    messages = build_messages(trace.query, trace.final)
+                    chain_result = self._chain.complete(messages)
+                except Exception:
+                    llm_span.set_attribute("llm.attempts", 0)
+                    llm_span.set_attribute("error_kind", "provider_error")
+                    root_span.set_attribute("error_kind", "provider_error")
+                    raise
+                attempts = list(chain_result.attempts)
+                llm_span.set_attribute("llm.attempts", len(attempts))
+                if chain_result.provider is not None:
+                    llm_span.set_attribute("llm.provider", chain_result.provider)
+                if chain_result.model is not None:
+                    llm_span.set_attribute("llm.model", chain_result.model)
+                if chain_result.parsed is None:
+                    llm_span.set_attribute("error_kind", "provider_error")
+                    root_span.set_attribute("error_kind", "provider_error")
+                else:
+                    llm_span.set_attribute("error_kind", "none")
         except Exception as exc:
             llm_ms = (time.perf_counter() - t_llm) * 1000.0
             logger.warning("Fallo inesperado en la cadena LLM (%s).", type(exc).__name__)
@@ -179,9 +242,8 @@ class FinRAGEngine:
                 attempts=[],
                 t_start=t_start,
             )
-        llm_ms = (time.perf_counter() - t_llm) * 1000.0
-        attempts = list(chain_result.attempts)
 
+        llm_ms = (time.perf_counter() - t_llm) * 1000.0
         if chain_result.parsed is None:
             return self._provider_error_response(
                 request_id=request_id,
@@ -215,7 +277,19 @@ class FinRAGEngine:
 
         t_verify = time.perf_counter()
         try:
-            outcome = verify(chain_result.parsed, trace)
+            with self._tracer.start_as_current_span(
+                "stage.verifier",
+                record_exception=False,
+                set_status_on_exception=False,
+            ) as verifier_span:
+                try:
+                    outcome = verify(chain_result.parsed, trace)
+                except Exception:
+                    verifier_span.set_attribute("error_kind", "verifier_error")
+                    root_span.set_attribute("error_kind", "verifier_error")
+                    raise
+                verifier_span.set_attribute("verifier.passed", outcome.result.passed)
+                verifier_span.set_attribute("error_kind", "none")
         except Exception as exc:
             logger.warning("Fallo inesperado en el verificador de citas (%s).", type(exc).__name__)
             return self._provider_error_response(

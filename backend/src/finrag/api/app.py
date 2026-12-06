@@ -16,7 +16,7 @@ from finrag import __version__
 from finrag.api.deps import ApiDeps
 from finrag.api.eval_summary import load_ablation_rows
 from finrag.api.factory import build_production_deps
-from finrag.api.telemetry import build_tracer_provider  # noqa: F401
+from finrag.api.telemetry import build_tracer_provider
 from finrag.contracts.api import HealthResponse, QueryRequest
 from finrag.contracts.eval import AblationRow
 from finrag.contracts.generation import FinRAGResponse
@@ -32,21 +32,44 @@ def create_app(
     tracer_provider: TracerProvider | None = None,
 ) -> FastAPI:
     """Crea la aplicación con dependencias inyectadas o configuración de producción."""
+    owns_provider = deps is None and tracer_provider is None
+    app_tracer_provider = build_tracer_provider() if owns_provider else tracer_provider
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        if deps is not None:
-            app.state.api_deps = deps
-        else:
-            app.state.api_deps, close = build_production_deps(REPO_ROOT)
+        close = None
+        try:
+            if deps is not None:
+                app.state.api_deps = deps
+            else:
+                app.state.api_deps, close = build_production_deps(
+                    REPO_ROOT,
+                    tracer_provider=app_tracer_provider,
+                )
+            yield
+        finally:
             try:
-                yield
+                if close is not None:
+                    close()
             finally:
-                close()
-            return
-        yield
+                if owns_provider and app_tracer_provider is not None:
+                    app_tracer_provider.shutdown()
 
-    app = FastAPI(title="FinRAG API", version=__version__, lifespan=lifespan)
+    if app_tracer_provider is not None:
+        telemetry = {
+            "tracer_provider": app_tracer_provider,
+            "metrics": False,
+            "logs": False,
+        }
+    else:
+        telemetry = {"tracing": False, "metrics": False, "logs": False}
+
+    app = FastAPI(
+        title="FinRAG API",
+        version=__version__,
+        lifespan=lifespan,
+        telemetry=telemetry,
+    )
     app.state.query_lock = threading.Lock()
 
     @app.get("/api/health", response_model=HealthResponse)

@@ -8,6 +8,12 @@ services:
     volumes:
       - ./qdrant_storage:/qdrant/storage
 
+  phoenix:
+    image: arizephoenix/phoenix:20.12.0
+    profiles: ["obs"]
+    ports:
+      - "6006:6006"
+
   ml:
     # Entorno Linux CPU para torch y FlagEmbedding (D10). Sin GPU.
     build:
@@ -23,6 +29,7 @@ services:
       QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
       # El .venv del host (macOS) no se usa dentro del contenedor.
       UV_PROJECT_ENVIRONMENT: /opt/venv
+      PHOENIX_COLLECTOR_ENDPOINT: ${PHOENIX_COLLECTOR_ENDPOINT:-}
     env_file:
       - path: .env
         required: false
