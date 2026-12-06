@@ -1,7 +1,8 @@
-.PHONY: install lint test check ingest ingest-download ingest-parse qdrant-up qdrant-down ml-build index index-cloud index-variant test-models test-smoke ask eval ablation openapi
+.PHONY: install lint test check frontend-check ingest ingest-download ingest-parse qdrant-up qdrant-down ml-build index index-cloud index-variant test-models test-smoke ask eval ablation openapi
 
 install:
 	uv sync --all-groups
+	npm --prefix frontend ci
 
 lint:
 	uv run ruff check . --extend-exclude .agents
@@ -10,7 +11,14 @@ lint:
 test:
 	uv run pytest
 
-check: lint test
+check: lint test frontend-check
+
+# Fase 5: frontend (Vite + React + TS). Falla si los tipos OpenAPI derivan del snapshot.
+frontend-check:
+	npm --prefix frontend run check:api
+	npm --prefix frontend run typecheck
+	npm --prefix frontend run test
+	npm --prefix frontend run build
 
 # Ingesta del corpus (ver backend/README.md, sección "Ingesta del corpus").
 ingest:
@@ -61,3 +69,4 @@ ablation:
 
 openapi:
 	uv run python -m finrag.api.export_openapi
+	npm --prefix frontend run gen:api
