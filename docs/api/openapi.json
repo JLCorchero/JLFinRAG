@@ -93,6 +93,94 @@
         "title": "AbstentionMetrics",
         "type": "object"
       },
+      "AbstentionReason": {
+        "enum": [
+          "low_retrieval_score",
+          "citation_verification_failed",
+          "llm_declined",
+          "provider_error"
+        ],
+        "title": "AbstentionReason",
+        "type": "string"
+      },
+      "AnswerStatus": {
+        "enum": [
+          "answered",
+          "abstained"
+        ],
+        "title": "AnswerStatus",
+        "type": "string"
+      },
+      "Citation": {
+        "additionalProperties": false,
+        "description": "Cita resuelta que se env\u00eda a la UI (Inspector de Evidencia).",
+        "properties": {
+          "chunk_id": {
+            "minLength": 1,
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "citation_id": {
+            "pattern": "^C[1-9][0-9]?$",
+            "title": "Citation Id",
+            "type": "string"
+          },
+          "label": {
+            "description": "p. ej. 'DORA \u00b7 Art. 19.4'",
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "text": {
+            "description": "Texto literal del fragmento.",
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "url_oficial": {
+            "format": "uri",
+            "maxLength": 2083,
+            "minLength": 1,
+            "title": "Url Oficial",
+            "type": "string"
+          }
+        },
+        "required": [
+          "citation_id",
+          "chunk_id",
+          "label",
+          "text",
+          "url_oficial"
+        ],
+        "title": "Citation",
+        "type": "object"
+      },
+      "Claim": {
+        "additionalProperties": false,
+        "description": "Afirmaci\u00f3n at\u00f3mica verificada; debe estar respaldada por >=1 fragmento recuperado.",
+        "properties": {
+          "citation_ids": {
+            "items": {
+              "pattern": "^C[1-9][0-9]?$",
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Citation Ids",
+            "type": "array"
+          },
+          "text": {
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "citation_ids"
+        ],
+        "title": "Claim",
+        "type": "object"
+      },
       "EvalReportSummary": {
         "additionalProperties": false,
         "description": "Resumen de una ejecuci\u00f3n del ablation, sin ``per_case`` (ADR-005 D2).\n\nEs lo que sirve ``GET /api/eval/summary``. ``EvalReport`` hereda de \u00e9l y a\u00f1ade ``per_case``.",
@@ -289,6 +377,118 @@
         "title": "EvalSplit",
         "type": "string"
       },
+      "FinRAGResponse": {
+        "additionalProperties": false,
+        "description": "Respuesta p\u00fablica de ``POST /api/query``.",
+        "properties": {
+          "abstention_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AbstentionReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "answer": {
+            "minLength": 1,
+            "title": "Answer",
+            "type": "string"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/Claim"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenerationTrace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None si nunca se llam\u00f3 al LLM (abstenci\u00f3n de capa 1)."
+          },
+          "latency_ms": {
+            "minimum": 0.0,
+            "title": "Latency Ms",
+            "type": "number"
+          },
+          "llm_model": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Llm Model"
+          },
+          "llm_provider": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Llm Provider"
+          },
+          "query": {
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
+          },
+          "request_id": {
+            "minLength": 1,
+            "title": "Request Id",
+            "type": "string"
+          },
+          "retrieval_trace": {
+            "$ref": "#/components/schemas/RetrievalTrace"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AnswerStatus"
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerificationResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None si nunca se llam\u00f3 al LLM (abstenci\u00f3n de capa 1)."
+          }
+        },
+        "required": [
+          "request_id",
+          "query",
+          "status",
+          "answer",
+          "retrieval_trace",
+          "latency_ms"
+        ],
+        "title": "FinRAGResponse",
+        "type": "object"
+      },
       "GenerationMetrics": {
         "additionalProperties": false,
         "properties": {
@@ -336,6 +536,60 @@
           "citation_recall"
         ],
         "title": "GenerationMetrics",
+        "type": "object"
+      },
+      "GenerationTrace": {
+        "additionalProperties": false,
+        "description": "Traza de generaci\u00f3n LLM y verificaci\u00f3n de citas (sin secretos ni texto libre).",
+        "properties": {
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderAttempt"
+            },
+            "title": "Attempts",
+            "type": "array"
+          },
+          "llm_ms": {
+            "minimum": 0.0,
+            "title": "Llm Ms",
+            "type": "number"
+          },
+          "prompt_version": {
+            "minLength": 1,
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "verify_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verify Ms"
+          }
+        },
+        "required": [
+          "llm_ms",
+          "prompt_version"
+        ],
+        "title": "GenerationTrace",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
         "type": "object"
       },
       "HealthResponse": {
@@ -431,6 +685,190 @@
         "title": "LatencyMetrics",
         "type": "object"
       },
+      "LegalChunk": {
+        "additionalProperties": false,
+        "description": "Fragmento recuperable ligado a una \u00fanica unidad estructural (nunca cruza art\u00edculos).\n\nEl campo ``text`` contiene siempre el texto literal oficial del fragmento (sin cabeceras\ninyectadas). Para indexaci\u00f3n sem\u00e1ntica debe usarse la propiedad ``embedding_text``.",
+        "properties": {
+          "apartado": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Apartado, p. ej. '4', '4.b' o rango '1-3' si un sub-chunk agrupa apartados.",
+            "title": "Apartado"
+          },
+          "article_id": {
+            "description": "Clave global del padre: '{norma}:{unit_id}'.",
+            "minLength": 1,
+            "title": "Article Id",
+            "type": "string"
+          },
+          "articulo": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "N\u00famero de art\u00edculo/norma, p. ej. '19'.",
+            "title": "Articulo"
+          },
+          "capitulo": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capitulo"
+          },
+          "chunk_id": {
+            "description": "Determinista: '{doc_id}:{unit_id}:{sub_index}'.",
+            "minLength": 1,
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "citation_label": {
+            "description": "Etiqueta que la UI muestra inline, p. ej. 'DORA \u00b7 Art. 19.4'.",
+            "readOnly": true,
+            "title": "Citation Label",
+            "type": "string"
+          },
+          "content_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "doc_id": {
+            "pattern": "^(?:(?:3\\d{4}[RLD]\\d{4})|(?:BOE-A-\\d{4}-\\d{1,6}))$",
+            "title": "Doc Id",
+            "type": "string"
+          },
+          "fecha_vigencia": {
+            "format": "date",
+            "title": "Fecha Vigencia",
+            "type": "string"
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "R\u00fabrica (t\u00edtulo) del art\u00edculo.",
+            "title": "Heading"
+          },
+          "language": {
+            "default": "es",
+            "pattern": "^[a-z]{2}$",
+            "title": "Language",
+            "type": "string"
+          },
+          "norma": {
+            "$ref": "#/components/schemas/Norma"
+          },
+          "seccion": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seccion"
+          },
+          "short_label": {
+            "minLength": 1,
+            "title": "Short Label",
+            "type": "string"
+          },
+          "sub_chunk_index": {
+            "minimum": 0.0,
+            "title": "Sub Chunk Index",
+            "type": "integer"
+          },
+          "sub_chunk_total": {
+            "minimum": 1.0,
+            "title": "Sub Chunk Total",
+            "type": "integer"
+          },
+          "text": {
+            "description": "Texto literal del fragmento legal (sin cabecera jer\u00e1rquica).",
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "titulo": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Titulo"
+          },
+          "token_count": {
+            "minimum": 1.0,
+            "title": "Token Count",
+            "type": "integer"
+          },
+          "unit_id": {
+            "description": "Clave de la unidad padre, p. ej. 'art-19', 'norma-5', 'cons-12'.",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Unit Id",
+            "type": "string"
+          },
+          "unit_type": {
+            "$ref": "#/components/schemas/UnitType"
+          },
+          "url_oficial": {
+            "format": "uri",
+            "maxLength": 2083,
+            "minLength": 1,
+            "title": "Url Oficial",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chunk_id",
+          "doc_id",
+          "norma",
+          "short_label",
+          "unit_type",
+          "unit_id",
+          "article_id",
+          "text",
+          "sub_chunk_index",
+          "sub_chunk_total",
+          "token_count",
+          "content_hash",
+          "fecha_vigencia",
+          "url_oficial",
+          "citation_label"
+        ],
+        "title": "LegalChunk",
+        "type": "object"
+      },
       "MetricCI": {
         "additionalProperties": false,
         "description": "Intervalo de confianza bootstrap al 95 % (IC95) para una m\u00e9trica.",
@@ -449,6 +887,132 @@
           "high"
         ],
         "title": "MetricCI",
+        "type": "object"
+      },
+      "Norma": {
+        "description": "C\u00f3digo corto de cada instrumento normativo del cat\u00e1logo.",
+        "enum": [
+          "AI_ACT",
+          "DORA",
+          "MICA",
+          "DORA_RTS_ICT_RISK",
+          "DORA_RTS_INCIDENTS",
+          "DORA_RTS_ICT_CONTRACTS",
+          "MICA_RTS_CASP_AUTH",
+          "BDE_CIRCULAR_2_2016",
+          "BDE_CIRCULAR_5_2012",
+          "BDE_CIRCULAR_1_2026"
+        ],
+        "title": "Norma",
+        "type": "string"
+      },
+      "ProviderAttempt": {
+        "additionalProperties": false,
+        "description": "Registro de un intento individual dentro de la cadena de proveedores LLM.",
+        "properties": {
+          "http_status": {
+            "anyOf": [
+              {
+                "maximum": 599.0,
+                "minimum": 100.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Http Status"
+          },
+          "latency_ms": {
+            "minimum": 0.0,
+            "title": "Latency Ms",
+            "type": "number"
+          },
+          "model": {
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/ProviderOutcome"
+          },
+          "provider": {
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "outcome",
+          "latency_ms"
+        ],
+        "title": "ProviderAttempt",
+        "type": "object"
+      },
+      "ProviderOutcome": {
+        "description": "Resultado estructurado de un intento contra un proveedor LLM (sin texto libre).",
+        "enum": [
+          "ok",
+          "cache_hit",
+          "invalid_json",
+          "retryable_error",
+          "non_retryable_error",
+          "timeout",
+          "skipped_no_key"
+        ],
+        "title": "ProviderOutcome",
+        "type": "string"
+      },
+      "QueryFilters": {
+        "additionalProperties": false,
+        "properties": {
+          "articulo": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Articulo"
+          },
+          "normas": {
+            "items": {
+              "$ref": "#/components/schemas/Norma"
+            },
+            "title": "Normas",
+            "type": "array"
+          }
+        },
+        "title": "QueryFilters",
+        "type": "object"
+      },
+      "QueryRequest": {
+        "additionalProperties": false,
+        "description": "Petici\u00f3n de consulta normativa para ``POST /api/query``.",
+        "properties": {
+          "filters": {
+            "$ref": "#/components/schemas/QueryFilters"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/RetrievalMode",
+            "default": "hybrid_rerank"
+          },
+          "query": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "QueryRequest",
         "type": "object"
       },
       "RetrievalMetrics": {
@@ -490,6 +1054,335 @@
         ],
         "title": "RetrievalMode",
         "type": "string"
+      },
+      "RetrievalTrace": {
+        "additionalProperties": false,
+        "description": "Todo lo necesario para explicar *por qu\u00e9* se usaron (o no) estos fragmentos.",
+        "properties": {
+          "candidates": {
+            "description": "Resultados de etapa 1 (RRF o denso).",
+            "items": {
+              "$ref": "#/components/schemas/RetrievedChunk"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "embedding_model": {
+            "minLength": 1,
+            "title": "Embedding Model",
+            "type": "string"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/QueryFilters"
+          },
+          "final": {
+            "description": "Fragmentos que se pasan al LLM.",
+            "items": {
+              "$ref": "#/components/schemas/RetrievedChunk"
+            },
+            "title": "Final",
+            "type": "array"
+          },
+          "gate_passed": {
+            "title": "Gate Passed",
+            "type": "boolean"
+          },
+          "latencies": {
+            "$ref": "#/components/schemas/StageLatencies"
+          },
+          "max_rerank_score": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Rerank Score"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/RetrievalMode"
+          },
+          "query": {
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
+          },
+          "reranker_model": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reranker Model"
+          },
+          "tau": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tau"
+          },
+          "top_k_candidates": {
+            "default": 20,
+            "minimum": 1.0,
+            "title": "Top K Candidates",
+            "type": "integer"
+          },
+          "top_k_final": {
+            "default": 5,
+            "minimum": 1.0,
+            "title": "Top K Final",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "query",
+          "mode",
+          "embedding_model",
+          "candidates",
+          "final",
+          "gate_passed",
+          "latencies"
+        ],
+        "title": "RetrievalTrace",
+        "type": "object"
+      },
+      "RetrievedChunk": {
+        "additionalProperties": false,
+        "description": "Fragmento devuelto por la recuperaci\u00f3n, con la puntuaci\u00f3n de cada etapa.",
+        "properties": {
+          "chunk": {
+            "$ref": "#/components/schemas/LegalChunk"
+          },
+          "citation_id": {
+            "description": "Id corto que ve el LLM, p. ej. 'C1'.",
+            "pattern": "^C[1-9][0-9]?$",
+            "title": "Citation Id",
+            "type": "string"
+          },
+          "dense_rank": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dense Rank"
+          },
+          "dense_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dense Score"
+          },
+          "final_rank": {
+            "minimum": 1.0,
+            "title": "Final Rank",
+            "type": "integer"
+          },
+          "rerank_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Normalizado con sigmoide [0,1].",
+            "title": "Rerank Score"
+          },
+          "rrf_rank": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rrf Rank"
+          },
+          "rrf_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rrf Score"
+          },
+          "sparse_rank": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sparse Rank"
+          },
+          "sparse_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sparse Score"
+          }
+        },
+        "required": [
+          "citation_id",
+          "chunk",
+          "final_rank"
+        ],
+        "title": "RetrievedChunk",
+        "type": "object"
+      },
+      "StageLatencies": {
+        "additionalProperties": false,
+        "properties": {
+          "embed_ms": {
+            "minimum": 0.0,
+            "title": "Embed Ms",
+            "type": "number"
+          },
+          "rerank_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rerank Ms"
+          },
+          "search_ms": {
+            "minimum": 0.0,
+            "title": "Search Ms",
+            "type": "number"
+          }
+        },
+        "required": [
+          "embed_ms",
+          "search_ms"
+        ],
+        "title": "StageLatencies",
+        "type": "object"
+      },
+      "UnitType": {
+        "description": "Tipo de unidad estructural. Las circulares del BdE usan \"Norma\" en vez de \"Art\u00edculo\".",
+        "enum": [
+          "articulo",
+          "norma",
+          "considerando",
+          "anexo",
+          "disposicion"
+        ],
+        "title": "UnitType",
+        "type": "string"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "VerificationResult": {
+        "additionalProperties": false,
+        "description": "Salida del verificador determinista post-LLM.",
+        "properties": {
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "unknown_citation_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unknown Citation Ids",
+            "type": "array"
+          },
+          "unsupported_claims": {
+            "description": "\u00cdndices de afirmaciones sin cita v\u00e1lida.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Unsupported Claims",
+            "type": "array"
+          }
+        },
+        "required": [
+          "passed"
+        ],
+        "title": "VerificationResult",
+        "type": "object"
       }
     }
   },
@@ -537,6 +1430,55 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/query": {
+      "post": {
+        "description": "Ejecuta una consulta normativa, serializada para proteger los modelos locales.",
+        "operationId": "query_api_query_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinRAGResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Servicio de recuperaci\u00f3n no disponible temporalmente"
+                }
+              }
+            },
+            "description": "Servicio de recuperaci\u00f3n no disponible temporalmente"
+          }
+        },
+        "summary": "Query"
       }
     }
   }
