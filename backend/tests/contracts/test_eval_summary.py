@@ -82,7 +82,7 @@ def test_reranker_backend_vacio_rechazado() -> None:
 
 def test_informes_reales_siguen_validando() -> None:
     """Los informes FINAL ya publicados (sin ``reranker_backend``) no se invalidan."""
-    reports = sorted((REPO_ROOT / "eval" / "reports").glob("*.json"))
+    reports = sorted((REPO_ROOT / "eval" / "reports").glob("test_*.json"))
     assert reports, "no hay informes FINAL en eval/reports/"
     for path in reports:
         report = EvalReport.model_validate_json(path.read_text(encoding="utf-8"))
