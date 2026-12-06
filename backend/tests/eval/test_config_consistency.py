@@ -109,10 +109,10 @@ def _setup_valid(tmp_path: Path) -> tuple[Path, Path, Path]:
 
 def test_ca1_default_ausente_en_rerankers_se_reporta(tmp_path: Path) -> None:
     """CA1 (negativo): ``default`` no existe en ``rerankers`` -> problema que nombra la clave."""
+    _, manifest_path, reports_dir = _setup_valid(tmp_path)
     tau_path = _write_tau(
         tmp_path, _tau_payload(default="clave-inexistente", include_default_entry=False)
     )
-    _, manifest_path, reports_dir = _setup_valid(tmp_path)
 
     problemas = _run_check(tau_path=tau_path, manifest_path=manifest_path, reports_dir=reports_dir)
 
@@ -122,8 +122,8 @@ def test_ca1_default_ausente_en_rerankers_se_reporta(tmp_path: Path) -> None:
 
 def test_ca1_default_con_backend_distinto_se_reporta(tmp_path: Path) -> None:
     """CA1 (negativo): la entrada default tiene otro ``reranker_backend`` que el servido."""
-    tau_path = _write_tau(tmp_path, _tau_payload(reranker_backend="transformers"))
     _, manifest_path, reports_dir = _setup_valid(tmp_path)
+    tau_path = _write_tau(tmp_path, _tau_payload(reranker_backend="transformers"))
 
     problemas = _run_check(tau_path=tau_path, manifest_path=manifest_path, reports_dir=reports_dir)
 
@@ -134,8 +134,8 @@ def test_ca1_default_con_backend_distinto_se_reporta(tmp_path: Path) -> None:
 
 def test_ca1_default_con_modelo_distinto_se_reporta(tmp_path: Path) -> None:
     """CA1 (negativo): la entrada default tiene otro ``reranker_model`` que el servido."""
-    tau_path = _write_tau(tmp_path, _tau_payload(reranker_model="BAAI/bge-reranker-base"))
     _, manifest_path, reports_dir = _setup_valid(tmp_path)
+    tau_path = _write_tau(tmp_path, _tau_payload(reranker_model="BAAI/bge-reranker-base"))
 
     problemas = _run_check(tau_path=tau_path, manifest_path=manifest_path, reports_dir=reports_dir)
 
