@@ -235,6 +235,18 @@ def build_groq_only_chain(
     )
 
 
+def build_generator_chain(
+    gen_settings: GenerationSettings,
+    *,
+    provider: str,
+    cache_dir: Path,
+    budget: CallBudget | None = None,
+    prompt_version: str = PROMPT_VERSION,
+) -> FallbackChain:
+    """Cadena de un proveedor (``groq`` o ``gemini``), sin fallback y con caché (D1, Fase 6)."""
+    raise NotImplementedError
+
+
 def _dedupe_preserve_order(items: Sequence[str]) -> list[str]:
     return list(dict.fromkeys(items))
 
