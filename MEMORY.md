@@ -36,7 +36,7 @@
 - **SDD + TDD desde T4.5:** dos commits por ticket (`test(T<N>)` en rojo tal como se aprobó → `feat(T<N>)`). Desde la Fase 5 rige el protocolo v2.1 (AGENTS.md §6): Etapas 1–5, filtro YAGNI y scope lock en la ronda 2.
 - **Esfuerzo:** todos los agentes en `medium`, nunca `high` salvo orden del usuario.
 - **Excepción de coste solo para la evaluación:** el juez RAGAS es Claude Haiku 5.5 (< 1 $). El producto sigue a 0 €. Ver la revisión de la Fase 4 en ADR-003.
-- **Auditoría con bucle directo** Neon → Hydrogen (AGENTS.md §3.4) bajo **rutas protegidas** (§3.1); Opus revisa `git diff --stat` y el diff final antes de commitear. Desde la Fase 5, añadir los endpoints FastAPI a las rutas protegidas.
+- **Auditoría** (AGENTS.md §6.4, Etapa 3): Neon audita; los `aplicable-directo` los aplica el implementador (Haiku o Luna) y los que tocan **rutas protegidas** (§3.1, incluidos `api/` y `docs/api/openapi.json`) los aplica Opus; Opus revisa `git diff --stat` y el diff final antes de commitear.
 - `docs/DIARIO_TECNICO.md` es **personal**: solo en local, en `.gitignore`, nunca se publica.
 
 ---
