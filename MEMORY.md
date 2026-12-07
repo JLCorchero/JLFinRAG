@@ -21,7 +21,7 @@
 - **Última auditoría:** Fase 6, `APROBADO CON CONDICIONES` (0 P0, 3 P1, 3 P2), en `docs/phases/audits/FASE_6_auditoria.md`. Todo aplicado; P1-3 (ADR-004) y P2-1 (`Retry-After` diario) escalados y aprobados por el usuario.
 - **Bloqueantes (`P0`) abiertos:** ninguno.
 - **Siguiente acción exacta:** el usuario lanza una auditoría de seguridad; después hace públicos el repo (`gh repo edit --visibility public`) y el Space. Pendiente: terminar el borrador de la web de portfolio.
-- **Carriles rápidos desde la última auditoría:** 0.
+- **Carriles rápidos desde la última auditoría:** 1 (puertos del compose a 127.0.0.1, auditoría de seguridad).
 - **Candidatos de alcance (no aprobados):** `finrag-mcp` (servidor MCP sobre el core). Requiere ADR y la aprobación del usuario.
 
 ---
