@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -131,6 +132,20 @@ def create_app(
                     detail=_QUERY_SERVICE_UNAVAILABLE,
                 ) from None
 
+    @app.api_route(
+        "/api/{path:path}",
+        methods=["GET", "HEAD"],
+        include_in_schema=False,
+    )
+    def unknown_api_path(path: str) -> JSONResponse:
+        """Impide que rutas API desconocidas reciban el fallback HTML del frontend."""
+        del path
+        return JSONResponse(status_code=404, content={"detail": "Not Found"})
+
+    resolved_frontend_dir = _resolve_frontend_dir(deps, frontend_dir)
+    if resolved_frontend_dir is not None:
+        app.frontend("/", directory=str(resolved_frontend_dir))
+
     return app
 
 
@@ -138,5 +153,18 @@ def _resolve_frontend_dir(
     deps: ApiDeps | None,
     frontend_dir: Path | None,
 ) -> Path | None:
-    """Resuelve el directorio del frontend; implementación pendiente de T6.3."""
-    return None
+    """Resuelve el build estático explícito o el configurado en producción."""
+    if frontend_dir is None:
+        if deps is not None:
+            return None
+        configured_dir = os.getenv("FINRAG_FRONTEND_DIR", "").strip()
+        if not configured_dir:
+            return None
+        candidate = Path(configured_dir)
+    else:
+        candidate = frontend_dir
+
+    if not candidate.is_dir() or not (candidate / "index.html").is_file():
+        logger.info("No se sirve frontend: falta index.html en %s", candidate)
+        return None
+    return candidate

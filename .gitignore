@@ -43,3 +43,7 @@ docs/DIARIO_TECNICO.md
 
 # Informes intermedios de evaluación (D10): los finales van versionados en eval/reports/
 eval/reports/runs/
+
+# Artefactos ONNX que el script de despliegue copia al contexto del Space (no se versionan).
+docker/models/onnx/*
+!docker/models/onnx/.gitkeep

@@ -4,8 +4,12 @@
 data
 qdrant_storage
 frontend/node_modules
+frontend/dist
 **/__pycache__
 .pytest_cache
 .ruff_cache
+.mypy_cache
+.coverage
+.tox
 .env
 .env.*
