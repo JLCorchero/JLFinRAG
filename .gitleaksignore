@@ -1,0 +1,5 @@
+# Falsos positivos revisados a mano en T6.7 (2026-12-08): nombres, fixtures y una clave falsa de test.
+d8b38b1393a888340e977dd34210d1212fc21727:backend/tests/eval/test_config_consistency.py:generic-api-key:26
+1b7cf23634203253db297beb7ac0b8253dc357b6:backend/tests/generation/test_engine.py:generic-api-key:408
+9dbe81731109fcbb49047d3bf0ab775c5f9dc1c7:backend/tests/generation/test_providers.py:generic-api-key:433
+581260dfc36c4fa54ec717af0db45faebe21927b:backend/tests/ingest/test_chunker.py:generic-api-key:87
