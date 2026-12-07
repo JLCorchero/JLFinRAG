@@ -70,6 +70,7 @@
 | T6.4 | GitHub Actions: `make check` en push/PR + build con `BAKE_MODELS=0` + ping semanal de Qdrant (D10) | A | infra | T6.3 | exento |
 | T6.5 | Despliegue: Qdrant Cloud (`make index-cloud`) + Space HF PRO + secretos + tope del LLM | Opus + usuario | infra | T6.3 | exento |
 | T6.6 | D3 en el Space → D1 → regrabación de la demo (T6.1) con la config final | Opus | eval | T6.5 | segundo plano |
+| T6.6a | `eval.run --generator {groq,gemini}` (D1 medía Groq desde la caché) | Opus | ~40 | T6.5 | rápido, TDD |
 | T6.7 | gitleaks + checklist de publicación + repo público (D4) | Opus + usuario | — | T6.6 | — |
 | T6.8 | `README.md` Senior + guía local y de despliegue | Opus (README) + A (guías) | docs | T6.6 | — |
 

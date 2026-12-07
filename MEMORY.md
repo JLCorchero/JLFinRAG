@@ -18,7 +18,11 @@
     - El ONNX va en el repo de modelo **público** `JLCorchero/bge-reranker-v2-m3-onnx-int8` (rev `c92dcde…`, decisión del usuario), porque el repo del Space admite 1 GB.
     - Smoke en el Space: build de 150 s, health ok, 11 filas sin incompletas y UI 200. Trampa abstenida (56 s, primera consulta) y DORA con cita (32 s). Un `X-Forwarded-For` falso no evita el 429.
     - Secretos de Qdrant en GitHub; el ping manual solo es posible tras el merge a `main`.
-    - Falta probar el tope del LLM de pago, que va con D1 en T6.6.
+  - T6.6 cerrado (2026-12-07):
+    - D3: p50 21,9 s y p95 24,9 s en el Space; se cumple el SLO y no se prueban variantes. Informe en `eval/reports/latency_space_bge-int8_k10_20261207.json`.
+    - D1: no se pudo medir, porque la capa gratuita de Gemini devolvió 429 en todas las llamadas. El usuario decidió **mantener Groq** (ADR-006 D1): la demo no usa LLM de pago y cuesta unos 10 €/mes (HF PRO).
+    - T6.6a: `eval.run --generator groq|gemini`.
+    - Demo no regrabada: nada que afecte a las respuestas cambió desde la grabación (68df37a).
   - Ojo: `QDRANT_URL` en `.env` hace que el `ml` local apunte a Cloud; para trabajar en local hay que comentarla o sobrescribirla.
 - **Rama / remoto:** `fase-6-ci-deploy` → `main` · `github.com/JLCorchero/JLFinRAG` (privado) · run de Orca `run_c0b2d86477dc`.
 - **Equipo (protocolo Core v2.3.1, AGENTS.md §6):** Opus 5.5 orquesta; Haiku 5.5 (Implementador A, subagente o worker Orca); GPT-6 Luna vía OpenCode `github-copilot/gpt-6-luna` (Implementador B); Neon audita. Todos en `medium`.
@@ -26,7 +30,7 @@
   - P1-1 (`safeExternalUrl`) y P1-2 (`<main>` común a las pestañas): aplicados.
   - P2-1 y P2-3 aplicados; P2-2 (miga de pan en el Inspector) descartado por YAGNI.
 - **Bloqueantes (`P0`) abiertos:** ninguno.
-- **Siguiente acción exacta:** T6.6 (D3: latencia con ≥ 20 consultas en el Space → D1 → regrabar la demo); después T6.7 (gitleaks, y el repo y el Space pasan a públicos) y T6.8.
+- **Siguiente acción exacta:** T6.7 (gitleaks sobre todo el historial; con 0 hallazgos reales, el usuario hace públicos el repo y el Space); después T6.8 (README Senior), auditoría de Neon, merge a `main` y probar a mano el ping de Qdrant.
 - **Carriles rápidos desde la última auditoría:** 0.
 - **Candidatos de alcance (no aprobados):** `finrag-mcp` (servidor MCP sobre el core). Requiere ADR y la aprobación del usuario.
 

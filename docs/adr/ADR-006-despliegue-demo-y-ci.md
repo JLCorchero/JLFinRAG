@@ -40,6 +40,12 @@ servida B4, cumple **todo**: Citation Recall ≥ 0,800, Citation Precision ≥ 0
 e2e ≥ 0,835 y menos `llm_declined` en casos contestables. Si no, se mantiene Groq y se documenta la limitación. Se
 ejecuta después de D3 para no repetir el nivel B.
 
+**Resultado (2026-12-07, decisión del usuario):** se mantiene **Groq** `openai/gpt-oss-20b` como generador de la demo.
+D1 no se pudo medir: la capa gratuita de Gemini (`gemini-3.8-flash`) devolvió 429 (cuota agotada) en todas las
+llamadas de la ejecución de nivel B, con el generador fijado a Gemini sin fallback (`eval.run --generator gemini`,
+T6.6a). Groq ya cumple el SLO de D3 y cuesta 0 €, así que la demo no necesita un LLM de pago: el gasto mensual queda
+en HF PRO. Si en el futuro se quiere evaluar Gemini, la vía es OpenRouter con créditos prepagados (tope duro de D8).
+
 ### D2 · Límite por IP y tope diario
 4 consultas/min por IP y 150/día en total (configurables). Se comprueba antes del lock de consultas, poda las IPs
 caducadas y toma la IP de `X-Forwarded-For` según una profundidad de proxies configurable. Respuesta 429 con
