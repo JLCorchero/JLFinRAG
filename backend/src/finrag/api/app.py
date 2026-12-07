@@ -35,6 +35,7 @@ def create_app(
     deps: ApiDeps | None = None,
     *,
     tracer_provider: TracerProvider | None = None,
+    frontend_dir: Path | None = None,
 ) -> FastAPI:
     """Crea la aplicación con dependencias inyectadas o configuración de producción."""
     owns_provider = deps is None and tracer_provider is None
@@ -131,3 +132,11 @@ def create_app(
                 ) from None
 
     return app
+
+
+def _resolve_frontend_dir(
+    deps: ApiDeps | None,
+    frontend_dir: Path | None,
+) -> Path | None:
+    """Resuelve el directorio del frontend; implementación pendiente de T6.3."""
+    return None
