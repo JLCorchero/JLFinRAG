@@ -1,4 +1,4 @@
-.PHONY: install lint test check frontend-check ingest ingest-download ingest-parse qdrant-up qdrant-down ml-build index index-cloud index-variant test-models test-smoke ask eval ablation openapi
+.PHONY: install lint test check frontend-check ingest ingest-download ingest-parse qdrant-up qdrant-down ml-build app-build app-up space-build deploy-space index index-cloud index-variant test-models test-smoke ask eval ablation openapi
 
 install:
 	uv sync --all-groups
@@ -39,6 +39,18 @@ qdrant-down:
 
 ml-build:
 	docker compose build ml
+
+app-build:
+	docker compose --profile app build app
+
+app-up:
+	docker compose --profile app up -d app
+
+space-build:
+	scripts/deploy_space.sh --build
+
+deploy-space:
+	scripts/deploy_space.sh $(SPACE)
 
 index:
 	docker compose run --rm ml uv run python -m finrag.retrieval index

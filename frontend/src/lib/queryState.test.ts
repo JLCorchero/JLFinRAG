@@ -98,6 +98,49 @@ describe("reducer de estado de consulta", () => {
     expect(queryStateReducer(failed, { type: "RESET" })).toEqual({ kind: "idle" })
   })
 
+  it("guarda el tiempo de reintento absoluto para un rate limit", () => {
+    const loading = queryStateReducer(initialQueryState, {
+      type: "SUBMIT",
+      query: "consulta limitada",
+      now: 1000,
+    })
+    const failed = queryStateReducer(loading, {
+      type: "FAILURE",
+      requestSeq: 1,
+      error: { kind: "rate_limited", retryAfterS: 7 },
+      now: 1234,
+    })
+
+    expect(failed).toEqual({
+      kind: "error",
+      error: { kind: "rate_limited", retryAfterS: 7 },
+      query: "consulta limitada",
+      retryAfterS: 7,
+      retryAt: 8234,
+    })
+  })
+
+  it("ignora un rate limit de una respuesta obsoleta", () => {
+    const first = queryStateReducer(initialQueryState, {
+      type: "SUBMIT",
+      query: "consulta A",
+      now: 1000,
+    })
+    const current = queryStateReducer(first, {
+      type: "SUBMIT",
+      query: "consulta B",
+      now: 2000,
+    })
+    const stale = queryStateReducer(current, {
+      type: "FAILURE",
+      requestSeq: 1,
+      error: { kind: "rate_limited", retryAfterS: 60 },
+      now: 3000,
+    })
+
+    expect(stale).toBe(current)
+  })
+
   it.each(["", "   ", "\n\t"])("ignora una consulta vacía (%j)", (query) => {
     expect(queryStateReducer(initialQueryState, { type: "SUBMIT", query, now: 10 })).toBe(
       initialQueryState,

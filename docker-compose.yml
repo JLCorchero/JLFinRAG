@@ -36,6 +36,30 @@ services:
     depends_on:
       - qdrant
 
+  app:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: docker/app.Dockerfile
+      args:
+        BAKE_MODELS: "0"
+    ports:
+      - "127.0.0.1:8000:7860"
+    volumes:
+      - app_hf_cache:/home/user/.cache/huggingface
+      - ./data/models/onnx:/models/onnx:ro
+    environment:
+      FINRAG_FRONTEND_DIR: /app/frontend/dist
+      HF_HOME: /home/user/.cache/huggingface
+      ONNX_CACHE_DIR: /models/onnx
+      QDRANT_URL: http://qdrant:6333
+    env_file:
+      - path: .env
+        required: false
+    depends_on:
+      - qdrant
+
 volumes:
   hf_cache: {}
   uv_cache: {}
+  app_hf_cache: {}

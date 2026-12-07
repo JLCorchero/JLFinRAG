@@ -1,0 +1,881 @@
+[
+  {
+    "nivel": "A",
+    "fila": "A1",
+    "etiqueta": "Dense solo (bge-m3)",
+    "nota": "Sin gate τ: nunca se abstiene, por eso Abstention F1 = 0",
+    "status": "final",
+    "report": {
+      "run_id": "test_dense_max_20261203T201347Z_687106",
+      "created_at": "2026-12-03T20:13:47.019097Z",
+      "git_sha": null,
+      "dataset_version": "21b4cb61a621d7f78b9fcc646d0e2ac03b778b82a8d76e90993570327bb859e54ef56fb0c438",
+      "split": "test",
+      "mode": "dense",
+      "tau": null,
+      "embedding_model": "BAAI/bge-m3",
+      "reranker_model": null,
+      "reranker_backend": null,
+      "llm_model": null,
+      "generator_provider": null,
+      "judge_provider": null,
+      "judge_llm_model": null,
+      "n_cases": 56,
+      "retrieval": {
+        "recall_at_5": 0.8375,
+        "mrr": 0.8175000000000001,
+        "ndcg_at_5": 0.7917985701098653
+      },
+      "generation": null,
+      "abstention": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "latency": {
+        "p50_ms": 526.3192100001106,
+        "p95_ms": 1578.1155709992163
+      },
+      "confidence_intervals": {
+        "recall_at_5": {
+          "low": 0.725,
+          "high": 0.925
+        },
+        "mrr": {
+          "low": 0.7024375,
+          "high": 0.9175000000000001
+        },
+        "ndcg_at_5": {
+          "low": 0.6795395074072775,
+          "high": 0.886723353106665
+        },
+        "citation_recall": {
+          "low": 0.0,
+          "high": 0.0
+        },
+        "citation_precision": {
+          "low": 0.0,
+          "high": 0.0
+        },
+        "abstention_f1": {
+          "low": 0.0,
+          "high": 0.0
+        },
+        "latency_p50_ms": {
+          "low": 507.8261950011438,
+          "high": 549.2963917131419
+        },
+        "latency_p95_ms": {
+          "low": 965.2922722489166,
+          "high": 3716.617103250883
+        }
+      },
+      "deterministic_generation_failures": []
+    }
+  },
+  {
+    "nivel": "A",
+    "fila": "A2",
+    "etiqueta": "Híbrido dense+sparse RRF",
+    "nota": "Sin gate τ: nunca se abstiene, por eso Abstention F1 = 0",
+    "status": "final",
+    "report": {
+      "run_id": "test_hybrid_max_20261203T201440Z_920565",
+      "created_at": "2026-12-03T20:14:40.154736Z",
+      "git_sha": null,
+      "dataset_version": "21b4cb61a621d7f78b9fcc646d0e2ac03b778b82a8d76e90993570327bb859e54ef56fb0c438",
+      "split": "test",
+      "mode": "hybrid",
+      "tau": null,
+      "embedding_model": "BAAI/bge-m3",
+      "reranker_model": null,
+      "reranker_backend": null,
+      "llm_model": null,
+      "generator_provider": null,
+      "judge_provider": null,
+      "judge_llm_model": null,
+      "n_cases": 56,
+      "retrieval": {
+        "recall_at_5": 0.875,
+        "mrr": 0.825,
+        "ndcg_at_5": 0.7976595564708758
+      },
+      "generation": null,
+      "abstention": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "latency": {
+        "p50_ms": 515.741868999612,
+        "p95_ms": 1972.440320498663
+      },
+      "confidence_intervals": {
+        "recall_at_5": {
+          "low": 0.8,
+          "high": 0.95
+        },
+        "mrr": {
+          "low": 0.7228645833333334,
+          "high": 0.9145833333333332
+        },
+        "ndcg_at_5": {
+          "low": 0.7104811840240225,
+          "high": 0.8769384785769908
+        },
+        "citation_recall": {
+          "low": 0.0,
+          "high": 0.0
+        },
+        "citation_precision": {
+          "low": 0.0,
+          "high": 0.0
+        },
+        "abstention_f1": {
+          "low": 0.0,
+          "high": 0.0
+        },
+        "latency_p50_ms": {
+          "low": 476.4579460006644,
+          "high": 534.2019720010285
+        },
+        "latency_p95_ms": {
+          "low": 735.0723614805249,
+          "high": 4378.437128749738
+        }
+      },
+      "deterministic_generation_failures": []
+    }
+  },
+  {
+    "nivel": "A",
+    "fila": "A3",
+    "etiqueta": "Híbrido + MiniLM fp32 (perfil rápido)",
+    "nota": "Repetición determinista: test_hybrid_rerank_max_20261203T201930Z_581940 (0 diferencias)",
+    "status": "final",
+    "report": {
+      "run_id": "test_hybrid_rerank_max_20261203T201706Z_46c1f5",
+      "created_at": "2026-12-03T20:17:06.345693Z",
+      "git_sha": null,
+      "dataset_version": "21b4cb61a621d7f78b9fcc646d0e2ac03b778b82a8d76e90993570327bb859e54ef56fb0c438",
+      "split": "test",
+      "mode": "hybrid_rerank",
+      "tau": 0.2764569952316234,
+      "embedding_model": "BAAI/bge-m3",
+      "reranker_model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+      "reranker_backend": null,
+      "llm_model": null,
+      "generator_provider": null,
+      "judge_provider": null,
+      "judge_llm_model": null,
+      "n_cases": 56,
+      "retrieval": {
+        "recall_at_5": 0.875,
+        "mrr": 0.8166666666666667,
+        "ndcg_at_5": 0.7963380775171428
+      },
+      "generation": null,
+      "abstention": {
+        "precision": 0.6666666666666666,
+        "recall": 0.875,
+        "f1": 0.7567567567567567
+      },
+      "latency": {
+        "p50_ms": 2030.0071929996193,
+        "p95_ms": 3374.8473342498073
+      },
+      "confidence_intervals": {
+        "recall_at_5": {
+          "low": 0.8,
+          "high": 0.9378124999999997
+        },
+        "mrr": {
+          "low": 0.7166666666666667,
+          "high": 0.9083333333333332
+        },
+        "ndcg_at_5": {
+          "low": 0.7070082203116165,
+          "high": 0.8765169987005561
+        },
+        "citation_recall": {
+          "low": 0.0,
+          "high": 0.0
+        },
+        "citation_precision": {
+          "low": 0.0,
+          "high": 0.0
+        },
+        "abstention_f1": {
+          "low": 0.5714285714285714,
+          "high": 0.896551724137931
+        },
+        "latency_p50_ms": {
+          "low": 1942.4910794987227,
+          "high": 2180.623727001148
+        },
+        "latency_p95_ms": {
+          "low": 2771.4279483711607,
+          "high": 6383.304897498419
+        }
+      },
+      "deterministic_generation_failures": []
+    }
+  },
+  {
+    "nivel": "A",
+    "fila": "A4",
+    "etiqueta": "Híbrido + bge-reranker-v2-m3 onnx-int8 (por defecto)",
+    "nota": "Configuración servida",
+    "status": "final",
+    "report": {
+      "run_id": "test_hybrid_rerank_max_20261203T203742Z_2922ed",
+      "created_at": "2026-12-03T20:37:42.318589Z",
+      "git_sha": null,
+      "dataset_version": "21b4cb61a621d7f78b9fcc646d0e2ac03b778b82a8d76e90993570327bb859e54ef56fb0c438",
+      "split": "test",
+      "mode": "hybrid_rerank",
+      "tau": 0.12124303213975837,
+      "embedding_model": "BAAI/bge-m3",
+      "reranker_model": "BAAI/bge-reranker-v2-m3",
+      "reranker_backend": null,
+      "llm_model": null,
+      "generator_provider": null,
+      "judge_provider": null,
+      "judge_llm_model": null,
+      "n_cases": 56,
+      "retrieval": {
+        "recall_at_5": 0.925,
+        "mrr": 0.9625,
+        "ndcg_at_5": 0.9021316353856946
+      },
+      "generation": null,
+      "abstention": {
+        "precision": 1.0,
+        "recall": 0.625,
+        "f1": 0.7692307692307693
+      },
+      "latency": {
+        "p50_ms": 18350.579403500888,
+        "p95_ms": 28336.952131751787
+      },
+      "confidence_intervals": {
+        "recall_at_5": {
+          "low": 0.8625,
+          "high": 0.975
+        },
+        "mrr": {
+          "low": 0.9246875000000003,
+          "high": 1.0
+        },
+        "ndcg_at_5": {
+          "low": 0.8509517913885776,
+          "high": 0.9495438928639703
+        },
+        "citation_recall": {
+          "low": 0.0,
+          "high": 0.0
+        },
+        "citation_precision": {
+          "low": 0.0,
+          "high": 0.0
+        },
+        "abstention_f1": {
+          "low": 0.5454545454545454,
+          "high": 0.9333333333333333
+        },
+        "latency_p50_ms": {
+          "low": 17270.890453499305,
+          "high": 19984.104030425442
+        },
+        "latency_p95_ms": {
+          "low": 25333.010492749054,
+          "high": 37068.53218325159
+        }
+      },
+      "deterministic_generation_failures": []
+    }
+  },
+  {
+    "nivel": "A",
+    "fila": "A5",
+    "etiqueta": "Híbrido + bge-reranker-v2-m3 fp32 (techo)",
+    "nota": "Referencia de calidad de ADR-004 §4",
+    "status": "final",
+    "report": {
+      "run_id": "test_hybrid_rerank_max_20261203T205425Z_69b30b",
+      "created_at": "2026-12-03T20:54:25.178405Z",
+      "git_sha": null,
+      "dataset_version": "21b4cb61a621d7f78b9fcc646d0e2ac03b778b82a8d76e90993570327bb859e54ef56fb0c438",
+      "split": "test",
+      "mode": "hybrid_rerank",
+      "tau": 0.1212020807648883,
+      "embedding_model": "BAAI/bge-m3",
+      "reranker_model": "BAAI/bge-reranker-v2-m3",
+      "reranker_backend": null,
+      "llm_model": null,
+      "generator_provider": null,
+      "judge_provider": null,
+      "judge_llm_model": null,
+      "n_cases": 56,
+      "retrieval": {
+        "recall_at_5": 0.9125,
+        "mrr": 0.9583333333333334,
+        "ndcg_at_5": 0.8942636687533888
+      },
+      "generation": null,
+      "abstention": {
+        "precision": 0.9090909090909091,
+        "recall": 0.625,
+        "f1": 0.7407407407407406
+      },
+      "latency": {
+        "p50_ms": 16892.73073700133,
+        "p95_ms": 20321.842841749458
+      },
+      "confidence_intervals": {
+        "recall_at_5": {
+          "low": 0.85,
+          "high": 0.9625
+        },
+        "mrr": {
+          "low": 0.9083333333333334,
+          "high": 1.0
+        },
+        "ndcg_at_5": {
+          "low": 0.8404468638808238,
+          "high": 0.9465668017078382
+        },
+        "citation_recall": {
+          "low": 0.0,
+          "high": 0.0
+        },
+        "citation_precision": {
+          "low": 0.0,
+          "high": 0.0
+        },
+        "abstention_f1": {
+          "low": 0.5,
+          "high": 0.9090909090909091
+        },
+        "latency_p50_ms": {
+          "low": 16284.208802997455,
+          "high": 17408.800146997237
+        },
+        "latency_p95_ms": {
+          "low": 19289.91713850246,
+          "high": 28643.80897574847
+        }
+      },
+      "deterministic_generation_failures": []
+    }
+  },
+  {
+    "nivel": "A",
+    "fila": "A6",
+    "etiqueta": "A3 + ámbito RTS indexado (P1-10)",
+    "nota": "Resultado negativo: no adoptado",
+    "status": "final",
+    "report": {
+      "run_id": "test_hybrid_rerank_max_20261203T205713Z_688398",
+      "created_at": "2026-12-03T20:57:13.277918Z",
+      "git_sha": null,
+      "dataset_version": "21b4cb61a621d7f78b9fcc646d0e2ac03b778b82a8d76e90993570327bb859e54ef56fb0c438",
+      "split": "test",
+      "mode": "hybrid_rerank",
+      "tau": 0.2764569952316234,
+      "embedding_model": "BAAI/bge-m3",
+      "reranker_model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+      "reranker_backend": null,
+      "llm_model": null,
+      "generator_provider": null,
+      "judge_provider": null,
+      "judge_llm_model": null,
+      "n_cases": 56,
+      "retrieval": {
+        "recall_at_5": 0.8625,
+        "mrr": 0.8375,
+        "ndcg_at_5": 0.8046521361353618
+      },
+      "generation": null,
+      "abstention": {
+        "precision": 0.6666666666666666,
+        "recall": 0.875,
+        "f1": 0.7567567567567567
+      },
+      "latency": {
+        "p50_ms": 2267.395357497662,
+        "p95_ms": 4641.619947750769
+      },
+      "confidence_intervals": {
+        "recall_at_5": {
+          "low": 0.775,
+          "high": 0.9375
+        },
+        "mrr": {
+          "low": 0.7375,
+          "high": 0.9209375
+        },
+        "ndcg_at_5": {
+          "low": 0.7159319983079412,
+          "high": 0.8901113046782092
+        },
+        "citation_recall": {
+          "low": 0.0,
+          "high": 0.0
+        },
+        "citation_precision": {
+          "low": 0.0,
+          "high": 0.0
+        },
+        "abstention_f1": {
+          "low": 0.5714285714285714,
+          "high": 0.896551724137931
+        },
+        "latency_p50_ms": {
+          "low": 1977.0201884985,
+          "high": 2540.783400501823
+        },
+        "latency_p95_ms": {
+          "low": 3533.9527760006604,
+          "high": 8617.006239251168
+        }
+      },
+      "deterministic_generation_failures": []
+    }
+  },
+  {
+    "nivel": "B",
+    "fila": "B1",
+    "etiqueta": "Dense solo",
+    "nota": "Sin reranker ni gate τ",
+    "status": "final",
+    "report": {
+      "run_id": "test_dense_max_20261205T150030Z_24af7f",
+      "created_at": "2026-12-05T15:00:30.356039Z",
+      "git_sha": null,
+      "dataset_version": "21b4cb61a621d7f78b9fcc646d0e2ac03b778b82a8d76e90993570327bb859e54ef56fb0c438",
+      "split": "test",
+      "mode": "dense",
+      "tau": null,
+      "embedding_model": "BAAI/bge-m3",
+      "reranker_model": null,
+      "reranker_backend": null,
+      "llm_model": "openai/gpt-oss-20b",
+      "generator_provider": "groq",
+      "judge_provider": "anthropic",
+      "judge_llm_model": "claude-haiku-5-5",
+      "n_cases": 56,
+      "retrieval": {
+        "recall_at_5": 0.8375,
+        "mrr": 0.8175000000000001,
+        "ndcg_at_5": 0.7917985701098653
+      },
+      "generation": {
+        "faithfulness": 0.9454381286989982,
+        "answer_relevancy": 0.7535740122349411,
+        "citation_precision": 0.8717171717171717,
+        "citation_recall": 0.775
+      },
+      "abstention": {
+        "precision": 0.6956521739130435,
+        "recall": 1.0,
+        "f1": 0.8205128205128205
+      },
+      "latency": {
+        "p50_ms": 3697.5086179991195,
+        "p95_ms": 7357.410617499227
+      },
+      "confidence_intervals": {
+        "recall_at_5": {
+          "low": 0.725,
+          "high": 0.925
+        },
+        "mrr": {
+          "low": 0.7024375,
+          "high": 0.9175000000000001
+        },
+        "ndcg_at_5": {
+          "low": 0.6795395074072775,
+          "high": 0.886723353106665
+        },
+        "citation_recall": {
+          "low": 0.65,
+          "high": 0.8875
+        },
+        "citation_precision": {
+          "low": 0.7818181818181817,
+          "high": 0.9515151515151514
+        },
+        "faithfulness": {
+          "low": 0.9111107582031495,
+          "high": 0.976754804776544
+        },
+        "answer_relevancy": {
+          "low": 0.7198640771068012,
+          "high": 0.7852021766203743
+        },
+        "abstention_f1": {
+          "low": 0.6666666666666666,
+          "high": 0.9230769230769231
+        },
+        "latency_p50_ms": {
+          "low": 2909.3286436123444,
+          "high": 5064.822616536319
+        },
+        "latency_p95_ms": {
+          "low": 6678.205004225515,
+          "high": 10420.478266750251
+        }
+      },
+      "deterministic_generation_failures": []
+    }
+  },
+  {
+    "nivel": "B",
+    "fila": "B2",
+    "etiqueta": "Híbrido RRF",
+    "nota": "Sin reranker ni gate τ",
+    "status": "final",
+    "report": {
+      "run_id": "test_hybrid_max_20261206T202138Z_a7dfd4",
+      "created_at": "2026-12-06T20:21:38.434433Z",
+      "git_sha": null,
+      "dataset_version": "21b4cb61a621d7f78b9fcc646d0e2ac03b778b82a8d76e90993570327bb859e54ef56fb0c438",
+      "split": "test",
+      "mode": "hybrid",
+      "tau": null,
+      "embedding_model": "BAAI/bge-m3",
+      "reranker_model": null,
+      "reranker_backend": null,
+      "llm_model": "openai/gpt-oss-20b",
+      "generator_provider": "groq",
+      "judge_provider": "anthropic",
+      "judge_llm_model": "claude-haiku-5-5",
+      "n_cases": 56,
+      "retrieval": {
+        "recall_at_5": 0.875,
+        "mrr": 0.825,
+        "ndcg_at_5": 0.7976595564708758
+      },
+      "generation": {
+        "faithfulness": 0.9205153642653643,
+        "answer_relevancy": 0.7528639240001089,
+        "citation_precision": 0.8865740740740741,
+        "citation_recall": 0.8
+      },
+      "abstention": {
+        "precision": 0.8,
+        "recall": 1.0,
+        "f1": 0.888888888888889
+      },
+      "latency": {
+        "p50_ms": 501.24670450009035,
+        "p95_ms": 2793.7602947499868
+      },
+      "confidence_intervals": {
+        "recall_at_5": {
+          "low": 0.8,
+          "high": 0.95
+        },
+        "mrr": {
+          "low": 0.7228645833333334,
+          "high": 0.9145833333333332
+        },
+        "ndcg_at_5": {
+          "low": 0.7104811840240225,
+          "high": 0.8769384785769908
+        },
+        "citation_recall": {
+          "low": 0.6875,
+          "high": 0.9
+        },
+        "citation_precision": {
+          "low": 0.8101851851851851,
+          "high": 0.9583333333333334
+        },
+        "faithfulness": {
+          "low": 0.8713458994708995,
+          "high": 0.9625
+        },
+        "answer_relevancy": {
+          "low": 0.7126087477898805,
+          "high": 0.7916540227702955
+        },
+        "abstention_f1": {
+          "low": 0.75,
+          "high": 0.972972972972973
+        },
+        "latency_p50_ms": {
+          "low": 465.4604570000629,
+          "high": 660.4503466623426
+        },
+        "latency_p95_ms": {
+          "low": 1197.0067167501668,
+          "high": 8719.231888500022
+        }
+      },
+      "deterministic_generation_failures": []
+    }
+  },
+  {
+    "nivel": "B",
+    "fila": "B3",
+    "etiqueta": "Híbrido + MiniLM fp32",
+    "nota": "P50 dominado por la caché del LLM",
+    "status": "final",
+    "report": {
+      "run_id": "test_hybrid_rerank_max_20261203T221515Z_84690d",
+      "created_at": "2026-12-03T22:15:15.478758Z",
+      "git_sha": null,
+      "dataset_version": "21b4cb61a621d7f78b9fcc646d0e2ac03b778b82a8d76e90993570327bb859e54ef56fb0c438",
+      "split": "test",
+      "mode": "hybrid_rerank",
+      "tau": 0.2764569952316234,
+      "embedding_model": "BAAI/bge-m3",
+      "reranker_model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+      "reranker_backend": null,
+      "llm_model": "openai/gpt-oss-20b",
+      "generator_provider": "groq",
+      "judge_provider": "anthropic",
+      "judge_llm_model": "claude-haiku-5-5",
+      "n_cases": 56,
+      "retrieval": {
+        "recall_at_5": 0.875,
+        "mrr": 0.8166666666666667,
+        "ndcg_at_5": 0.7963380775171428
+      },
+      "generation": {
+        "faithfulness": 0.9551078270388615,
+        "answer_relevancy": 0.7263042834555863,
+        "citation_precision": 0.8272222222222222,
+        "citation_recall": 0.6625
+      },
+      "abstention": {
+        "precision": 0.6153846153846154,
+        "recall": 1.0,
+        "f1": 0.761904761904762
+      },
+      "latency": {
+        "p50_ms": 1876.8588405000628,
+        "p95_ms": 3238.3421942504356
+      },
+      "confidence_intervals": {
+        "recall_at_5": {
+          "low": 0.8,
+          "high": 0.9378124999999997
+        },
+        "mrr": {
+          "low": 0.7166666666666667,
+          "high": 0.9083333333333332
+        },
+        "ndcg_at_5": {
+          "low": 0.7070082203116165,
+          "high": 0.8765169987005561
+        },
+        "citation_recall": {
+          "low": 0.525,
+          "high": 0.7875
+        },
+        "citation_precision": {
+          "low": 0.7127777777777777,
+          "high": 0.925
+        },
+        "faithfulness": {
+          "low": 0.9137360837438423,
+          "high": 0.9837660440613027
+        },
+        "answer_relevancy": {
+          "low": 0.6829325047816178,
+          "high": 0.7638888766825294
+        },
+        "abstention_f1": {
+          "low": 0.5882352941176471,
+          "high": 0.8936450167973123
+        },
+        "latency_p50_ms": {
+          "low": 1821.2334479976562,
+          "high": 2075.0927112983836
+        },
+        "latency_p95_ms": {
+          "low": 2978.9312999992035,
+          "high": 6691.505028999927
+        }
+      },
+      "deterministic_generation_failures": []
+    }
+  },
+  {
+    "nivel": "B",
+    "fila": "B4",
+    "etiqueta": "Híbrido + bge onnx-int8 (por defecto)",
+    "nota": "Configuración servida",
+    "status": "final",
+    "report": {
+      "run_id": "test_hybrid_rerank_max_20261204T065709Z_1614ae",
+      "created_at": "2026-12-04T06:57:09.092164Z",
+      "git_sha": null,
+      "dataset_version": "21b4cb61a621d7f78b9fcc646d0e2ac03b778b82a8d76e90993570327bb859e54ef56fb0c438",
+      "split": "test",
+      "mode": "hybrid_rerank",
+      "tau": 0.12124303213975837,
+      "embedding_model": "BAAI/bge-m3",
+      "reranker_model": "BAAI/bge-reranker-v2-m3",
+      "reranker_backend": null,
+      "llm_model": "openai/gpt-oss-20b",
+      "generator_provider": "groq",
+      "judge_provider": "anthropic",
+      "judge_llm_model": "claude-haiku-5-5",
+      "n_cases": 56,
+      "retrieval": {
+        "recall_at_5": 0.925,
+        "mrr": 0.9625,
+        "ndcg_at_5": 0.9021316353856946
+      },
+      "generation": {
+        "faithfulness": 0.9068263151206689,
+        "answer_relevancy": 0.7418120397622724,
+        "citation_precision": 0.8466666666666667,
+        "citation_recall": 0.825
+      },
+      "abstention": {
+        "precision": 0.7619047619047619,
+        "recall": 1.0,
+        "f1": 0.8648648648648648
+      },
+      "latency": {
+        "p50_ms": 16617.056787499903,
+        "p95_ms": 26727.240047750172
+      },
+      "confidence_intervals": {
+        "recall_at_5": {
+          "low": 0.8625,
+          "high": 0.975
+        },
+        "mrr": {
+          "low": 0.9246875000000003,
+          "high": 1.0
+        },
+        "ndcg_at_5": {
+          "low": 0.8509517913885776,
+          "high": 0.9495438928639703
+        },
+        "citation_recall": {
+          "low": 0.7125,
+          "high": 0.925
+        },
+        "citation_precision": {
+          "low": 0.7656904761904761,
+          "high": 0.920952380952381
+        },
+        "faithfulness": {
+          "low": 0.8283571389126363,
+          "high": 0.9683772164992481
+        },
+        "answer_relevancy": {
+          "low": 0.7048763579420083,
+          "high": 0.7791826663500774
+        },
+        "abstention_f1": {
+          "low": 0.7221666666666667,
+          "high": 0.9643165024630542
+        },
+        "latency_p50_ms": {
+          "low": 14710.166673012518,
+          "high": 18517.410599000184
+        },
+        "latency_p95_ms": {
+          "low": 23719.726971181302,
+          "high": 41476.879557499975
+        }
+      },
+      "deterministic_generation_failures": []
+    }
+  },
+  {
+    "nivel": "B",
+    "fila": "B5",
+    "etiqueta": "Híbrido + bge fp32",
+    "nota": "Citation Recall igual a int8: se confirma int8 (ADR-004)",
+    "status": "final",
+    "report": {
+      "run_id": "test_hybrid_rerank_max_20261205T135515Z_a9c427",
+      "created_at": "2026-12-05T13:55:15.436700Z",
+      "git_sha": null,
+      "dataset_version": "21b4cb61a621d7f78b9fcc646d0e2ac03b778b82a8d76e90993570327bb859e54ef56fb0c438",
+      "split": "test",
+      "mode": "hybrid_rerank",
+      "tau": 0.1212020807648883,
+      "embedding_model": "BAAI/bge-m3",
+      "reranker_model": "BAAI/bge-reranker-v2-m3",
+      "reranker_backend": null,
+      "llm_model": "openai/gpt-oss-20b",
+      "generator_provider": "groq",
+      "judge_provider": "anthropic",
+      "judge_llm_model": "claude-haiku-5-5",
+      "n_cases": 56,
+      "retrieval": {
+        "recall_at_5": 0.9125,
+        "mrr": 0.9583333333333334,
+        "ndcg_at_5": 0.8942636687533888
+      },
+      "generation": {
+        "faithfulness": 0.8974255475779866,
+        "answer_relevancy": 0.7314985679199458,
+        "citation_precision": 0.8398148148148148,
+        "citation_recall": 0.825
+      },
+      "abstention": {
+        "precision": 0.8,
+        "recall": 1.0,
+        "f1": 0.888888888888889
+      },
+      "latency": {
+        "p50_ms": 29745.79518000064,
+        "p95_ms": 45301.33783425026
+      },
+      "confidence_intervals": {
+        "recall_at_5": {
+          "low": 0.85,
+          "high": 0.9625
+        },
+        "mrr": {
+          "low": 0.9083333333333334,
+          "high": 1.0
+        },
+        "ndcg_at_5": {
+          "low": 0.8404468638808238,
+          "high": 0.9465668017078382
+        },
+        "citation_recall": {
+          "low": 0.7125,
+          "high": 0.925
+        },
+        "citation_precision": {
+          "low": 0.7490625000000001,
+          "high": 0.9212962962962963
+        },
+        "faithfulness": {
+          "low": 0.8378542392566783,
+          "high": 0.9518301115099895
+        },
+        "answer_relevancy": {
+          "low": 0.6875773647807293,
+          "high": 0.7717297747812968
+        },
+        "abstention_f1": {
+          "low": 0.7586206896551724,
+          "high": 0.975609756097561
+        },
+        "latency_p50_ms": {
+          "low": 27477.62258399962,
+          "high": 31470.714183011158
+        },
+        "latency_p95_ms": {
+          "low": 39150.02774690247,
+          "high": 65500.580290999096
+        }
+      },
+      "deterministic_generation_failures": []
+    }
+  }
+]

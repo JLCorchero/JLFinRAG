@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import logging
+import os
 import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from opentelemetry.trace import TracerProvider
 from qdrant_client import QdrantClient  # noqa: F401  # Compatibilidad con la prueba de T5.1.
 
@@ -16,20 +18,25 @@ from finrag import __version__
 from finrag.api.deps import ApiDeps
 from finrag.api.eval_summary import load_ablation_rows
 from finrag.api.factory import build_production_deps
+from finrag.api.rate_limit import client_ip
 from finrag.api.telemetry import build_tracer_provider
-from finrag.contracts.api import HealthResponse, QueryRequest
+from finrag.contracts.api import HealthResponse, QueryRequest, RateLimitedResponse
 from finrag.contracts.eval import AblationRow
 from finrag.contracts.generation import FinRAGResponse
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 logger = logging.getLogger(__name__)
 _QUERY_SERVICE_UNAVAILABLE = "Servicio de recuperación no disponible temporalmente"
+_RATE_LIMIT_DETAIL = (
+    "Has alcanzado el límite de consultas de la demo. Inténtalo de nuevo en unos segundos."
+)
 
 
 def create_app(
     deps: ApiDeps | None = None,
     *,
     tracer_provider: TracerProvider | None = None,
+    frontend_dir: Path | None = None,
 ) -> FastAPI:
     """Crea la aplicación con dependencias inyectadas o configuración de producción."""
     owns_provider = deps is None and tracer_provider is None
@@ -85,19 +92,38 @@ def create_app(
         "/api/query",
         response_model=FinRAGResponse,
         responses={
+            429: {
+                "model": RateLimitedResponse,
+                "description": "Se ha alcanzado el límite de consultas de la demo.",
+            },
             503: {
                 "description": "Servicio de recuperación no disponible temporalmente",
                 "content": {
                     "application/json": {"example": {"detail": _QUERY_SERVICE_UNAVAILABLE}}
                 },
-            }
+            },
         },
     )
-    def query(body: QueryRequest, request: Request) -> FinRAGResponse:
+    def query(body: QueryRequest, request: Request) -> FinRAGResponse | JSONResponse:
         """Ejecuta una consulta normativa, serializada para proteger los modelos locales."""
+        api_deps = request.app.state.api_deps
+        if api_deps.rate_limiter is not None:
+            decision = api_deps.rate_limiter.check(client_ip(request, api_deps.trusted_proxies))
+            if not decision.allowed:
+                logger.warning("Consulta rechazada por límite.")
+                limited_response = RateLimitedResponse(
+                    detail=_RATE_LIMIT_DETAIL,
+                    retry_after_s=decision.retry_after_s,
+                )
+                return JSONResponse(
+                    status_code=429,
+                    content=limited_response.model_dump(),
+                    headers={"Retry-After": str(decision.retry_after_s)},
+                )
+
         with request.app.state.query_lock:
             try:
-                return request.app.state.api_deps.engine.answer(body)
+                return api_deps.engine.answer(body)
             except Exception as exc:
                 # Solo el tipo de excepción: ni la consulta ni el mensaje (pueden llevar datos).
                 logger.error("Fallo del motor de consulta (%s).", type(exc).__name__)
@@ -106,4 +132,39 @@ def create_app(
                     detail=_QUERY_SERVICE_UNAVAILABLE,
                 ) from None
 
+    @app.api_route(
+        "/api/{path:path}",
+        methods=["GET", "HEAD"],
+        include_in_schema=False,
+    )
+    def unknown_api_path(path: str) -> JSONResponse:
+        """Impide que rutas API desconocidas reciban el fallback HTML del frontend."""
+        del path
+        return JSONResponse(status_code=404, content={"detail": "Not Found"})
+
+    resolved_frontend_dir = _resolve_frontend_dir(deps, frontend_dir)
+    if resolved_frontend_dir is not None:
+        app.frontend("/", directory=str(resolved_frontend_dir))
+
     return app
+
+
+def _resolve_frontend_dir(
+    deps: ApiDeps | None,
+    frontend_dir: Path | None,
+) -> Path | None:
+    """Resuelve el build estático explícito o el configurado en producción."""
+    if frontend_dir is None:
+        if deps is not None:
+            return None
+        configured_dir = os.getenv("FINRAG_FRONTEND_DIR", "").strip()
+        if not configured_dir:
+            return None
+        candidate = Path(configured_dir)
+    else:
+        candidate = frontend_dir
+
+    if not candidate.is_dir() or not (candidate / "index.html").is_file():
+        logger.info("No se sirve frontend: falta index.html en %s", candidate)
+        return None
+    return candidate

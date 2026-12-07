@@ -66,6 +66,7 @@ from finrag.generation.prompt import PROMPT_VERSION
 from finrag.generation.providers import (
     GROQ_BASE_URL,
     FallbackChain,
+    GeminiProvider,
     LLMProvider,
     OpenAICompatibleProvider,
     ProviderReply,
@@ -233,6 +234,44 @@ def build_groq_only_chain(
         cache=LLMCache(cache_dir),
         prompt_version=prompt_version,
     )
+
+
+def build_generator_chain(
+    gen_settings: GenerationSettings,
+    *,
+    provider: str,
+    cache_dir: Path,
+    budget: CallBudget | None = None,
+    prompt_version: str = PROMPT_VERSION,
+) -> FallbackChain:
+    """Cadena de un proveedor (``groq`` o ``gemini``), sin fallback y con caché (D1, Fase 6)."""
+    if provider == "groq":
+        return build_groq_only_chain(
+            gen_settings, cache_dir=cache_dir, budget=budget, prompt_version=prompt_version
+        )
+    if provider != "gemini":
+        raise ValueError(f"Generador no soportado: {provider!r} (groq o gemini).")
+    gemini_provider: LLMProvider = GeminiProvider(
+        model=gen_settings.llm_primary,
+        api_key=gen_settings.gemini_api_key,
+        timeout_s=gen_settings.llm_timeout_s,
+        max_output_tokens=gen_settings.llm_max_output_tokens,
+        schema_mode=gen_settings.gemini_schema_mode,
+    )
+    if budget is not None:
+        gemini_provider = BudgetedProvider(gemini_provider, budget)
+    return FallbackChain(
+        [gemini_provider],
+        cache=LLMCache(cache_dir),
+        prompt_version=prompt_version,
+    )
+
+
+def _generator_model(config: EvalRunConfig, gen_settings: GenerationSettings) -> str:
+    """Modelo del generador seleccionado, tal como se registra en el informe."""
+    if config.generator_provider == "gemini":
+        return gen_settings.llm_primary
+    return gen_settings.groq_model
 
 
 def _dedupe_preserve_order(items: Sequence[str]) -> list[str]:
@@ -747,8 +786,9 @@ def run_evaluation(
     active_engine = engine
     if not config.retrieval_only and active_engine is None:
         if active_chain is None:
-            active_chain = build_groq_only_chain(
+            active_chain = build_generator_chain(
                 active_gen_settings,
+                provider=config.generator_provider,
                 cache_dir=config.llm_cache_dir,
                 budget=budget,
             )
@@ -1000,7 +1040,7 @@ def run_evaluation(
         tau=tau,
         embedding_model=resolved_embedding_model,
         reranker_model=resolved_reranker_model,
-        llm_model=None if config.retrieval_only else active_gen_settings.groq_model,
+        llm_model=None if config.retrieval_only else _generator_model(config, active_gen_settings),
         generator_provider=None if config.retrieval_only else config.generator_provider,
         judge_provider=report_judge_provider,
         judge_llm_model=report_judge_model,
@@ -1156,6 +1196,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Nivel A: evalúa solo recuperación, capa 1 y latencia sin LLM ni RAGAS.",
     )
     parser.add_argument(
+        "--generator",
+        choices=["groq", "gemini"],
+        default="groq",
+        help="Generador LLM único, sin fallback: groq (defecto, Fase 4) o gemini (D1, Fase 6).",
+    )
+    parser.add_argument(
         "--judge",
         choices=[j.value for j in JudgeProvider],
         default=JudgeProvider.GEMINI.value,
@@ -1206,6 +1252,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         tau=args.tau,
         retrieval_only=args.retrieval_only,
         judge_provider=JudgeProvider(args.judge),
+        generator_provider=args.generator,
         no_judge=args.no_judge,
         max_llm_calls=args.max_llm_calls,
         min_interval_s=args.min_interval_s,

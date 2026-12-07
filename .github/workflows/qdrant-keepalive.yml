@@ -1,0 +1,48 @@
+name: Qdrant keepalive
+
+# Motivo (ADR-006, D10): Qdrant Cloud Free se suspende tras 1 semana sin uso. Este ping semanal
+# hace una consulta de recuento a la colección `finrag_chunks` para mantenerla activa. Si el
+# ping falla, la demo responde 503 hasta reactivar el cluster (protocolo en el ADR).
+# Nunca imprime la URL, la clave ni la respuesta completa.
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    name: ping de Qdrant Cloud
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Ping de recuento de puntos
+        env:
+          QDRANT_URL: ${{ secrets.QDRANT_URL }}
+          QDRANT_API_KEY: ${{ secrets.QDRANT_API_KEY }}
+        run: |
+          if [ -z "$QDRANT_URL" ] || [ -z "$QDRANT_API_KEY" ]; then
+            echo "::error::faltan los secretos QDRANT_URL/QDRANT_API_KEY"
+            exit 1
+          fi
+          body_file="$RUNNER_TEMP/qdrant_count.json"
+          # Errores de curl a /dev/null: podrían incluir la URL.
+          http_code=$(curl -sS -o "$body_file" -w "%{http_code}" \
+            -X POST "$QDRANT_URL/collections/finrag_chunks/points/count" \
+            -H "api-key: $QDRANT_API_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{"exact": true}' 2>/dev/null) || http_code="000"
+          if [ "$http_code" != "200" ]; then
+            echo "::error::Qdrant respondió con HTTP $http_code (se esperaba 200)"
+            exit 1
+          fi
+          count=$(jq -r '.result.count // empty' "$body_file" 2>/dev/null)
+          rm -f "$body_file"
+          if [ -z "$count" ] || [ "$count" = "0" ]; then
+            echo "::error::el recuento de puntos de finrag_chunks es 0 o no es válido"
+            exit 1
+          fi
+          echo "Qdrant activo: HTTP 200, $count puntos en finrag_chunks."

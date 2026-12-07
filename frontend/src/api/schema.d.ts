@@ -426,6 +426,16 @@ export interface components {
             /** Query */
             query: string;
         };
+        /**
+         * RateLimitedResponse
+         * @description Respuesta estructurada cuando se agota el límite de consultas.
+         */
+        RateLimitedResponse: {
+            /** Detail */
+            detail: string;
+            /** Retry After S */
+            retry_after_s: number;
+        };
         /** RetrievalMetrics */
         RetrievalMetrics: {
             /** Mrr */
@@ -634,6 +644,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Se ha alcanzado el límite de consultas de la demo. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateLimitedResponse"];
                 };
             };
             /** @description Servicio de recuperación no disponible temporalmente */

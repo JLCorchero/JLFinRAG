@@ -3,6 +3,7 @@ import type { AblationRow, FinRAGResponse, HealthResponse, QueryRequest } from "
 export type ApiError =
   | { kind: "validation"; detail: unknown }
   | { kind: "unavailable"; message: string }
+  | { kind: "rate_limited"; retryAfterS: number }
   | { kind: "network" }
   | { kind: "aborted" }
   | { kind: "unexpected"; status: number }
@@ -22,6 +23,29 @@ function isAbortError(error: unknown): boolean {
   )
 }
 
+function retryAfterFromPayload(payload: unknown): number | undefined {
+  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) return undefined
+  const record = payload as Record<string, unknown>
+  if (
+    Object.keys(record).length !== 2 ||
+    typeof record.detail !== "string" ||
+    record.detail.trim().length === 0 ||
+    typeof record.retry_after_s !== "number" ||
+    !Number.isSafeInteger(record.retry_after_s) ||
+    record.retry_after_s < 1
+  ) {
+    return undefined
+  }
+  return record.retry_after_s
+}
+
+function retryAfterFromHeader(response: Response): number | undefined {
+  const header = response.headers.get("Retry-After")
+  if (header === null || !/^\d+$/.test(header.trim())) return undefined
+  const seconds = Number(header)
+  return Number.isSafeInteger(seconds) && seconds >= 1 ? seconds : undefined
+}
+
 async function requestJson<T>(path: string, opts: RequestOptions): Promise<ApiResult<T>> {
   let response: Response
   try {
@@ -38,6 +62,18 @@ async function requestJson<T>(path: string, opts: RequestOptions): Promise<ApiRe
       ok: false,
       error: opts.signal?.aborted || isAbortError(error) ? { kind: "aborted" } : { kind: "network" },
     }
+  }
+
+  if (response.status === 429) {
+    let payload: unknown
+    try {
+      payload = await response.json()
+    } catch {
+      payload = undefined
+    }
+    const retryAfterS =
+      retryAfterFromPayload(payload) ?? retryAfterFromHeader(response) ?? 60
+    return { ok: false, error: { kind: "rate_limited", retryAfterS } }
   }
 
   if (response.status !== 200 && response.status !== 422 && response.status !== 503) {

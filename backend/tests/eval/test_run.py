@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -18,7 +19,9 @@ from eval.config import (
 from eval.ragas_adapter import JudgeScoreOutcome
 from eval.run import (
     FinalReportRejectedError,
+    build_generator_chain,
     build_groq_only_chain,
+    build_parser,
     compute_gate_signal,
     main,
     run_evaluation,
@@ -699,3 +702,86 @@ def test_load_tau_from_file_y_cli_main(tmp_path: Path) -> None:
     assert rc == 0
     assert len(list(out_dir.glob("*.json"))) == 1
     assert len(list(out_dir.glob("*.md"))) == 1
+
+
+# --- Fase 6, T6.6 (D1): generador seleccionable (groq | gemini), un proveedor y sin fallback ---
+
+
+def test_build_generator_chain_gemini_tiene_un_solo_proveedor_sin_fallback(tmp_path: Path) -> None:
+    """Con ``provider="gemini"`` la cadena solo contiene Gemini: un fallo no cae a Groq."""
+    settings = GenerationSettings(
+        gemini_api_key=SecretStr("k"), groq_api_key=SecretStr("g"), _env_file=None
+    )
+    chain = build_generator_chain(settings, provider="gemini", cache_dir=tmp_path)
+    assert [p.name for p in chain._providers] == ["gemini"]
+    assert chain._providers[0].model == settings.llm_primary
+
+
+def test_build_generator_chain_groq_conserva_el_comportamiento_de_la_fase_4(
+    tmp_path: Path,
+) -> None:
+    settings = GenerationSettings(groq_api_key=SecretStr("g"), _env_file=None)
+    chain = build_generator_chain(settings, provider="groq", cache_dir=tmp_path)
+    assert [p.name for p in chain._providers] == ["groq"]
+    assert chain._providers[0].model == settings.groq_model
+
+
+@pytest.mark.parametrize("provider", ["openrouter", "desconocido", ""])
+def test_build_generator_chain_rechaza_proveedores_no_soportados(
+    tmp_path: Path, provider: str
+) -> None:
+    settings = GenerationSettings(groq_api_key=SecretStr("g"), _env_file=None)
+    with pytest.raises(ValueError):
+        build_generator_chain(settings, provider=provider, cache_dir=tmp_path)
+
+
+def test_parser_generator_por_defecto_groq_acepta_gemini_y_rechaza_otros() -> None:
+    parser = build_parser()
+    base = ["--split", "test", "--mode", "hybrid_rerank"]
+    assert parser.parse_args(base).generator == "groq"
+    assert parser.parse_args([*base, "--generator", "gemini"]).generator == "gemini"
+    with pytest.raises(SystemExit):
+        parser.parse_args([*base, "--generator", "openrouter"])
+
+
+def test_main_propaga_generator_a_la_configuracion(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: list[EvalRunConfig] = []
+
+    def _fake_run(config: EvalRunConfig) -> SimpleNamespace:
+        captured.append(config)
+        return SimpleNamespace(markdown_table="", json_path=None, markdown_path=None)
+
+    monkeypatch.setattr("eval.run.run_evaluation", _fake_run)
+    assert main(["--split", "test", "--mode", "hybrid_rerank", "--generator", "gemini"]) == 0
+    assert captured[0].generator_provider == "gemini"
+
+
+def test_informe_con_generador_gemini_registra_proveedor_y_modelo(tmp_path: Path) -> None:
+    """El informe identifica el generador real: proveedor gemini y modelo ``llm_primary``."""
+    cases = _make_cases()
+    dset_path = tmp_path / "mini.jsonl"
+    dset_path.write_text("\n".join(c.model_dump_json() for c in cases) + "\n", encoding="utf-8")
+    settings = GenerationSettings(
+        gemini_api_key=SecretStr("k"), groq_api_key=SecretStr("g"), _env_file=None
+    )
+    result = run_evaluation(
+        EvalRunConfig(
+            dataset_path=dset_path,
+            split=EvalSplit.TEST,
+            mode=RetrievalMode.HYBRID_RERANK,
+            tau=0.5,
+            out_dir=tmp_path / "reports",
+            validate_distribution=False,
+            bootstrap_n=50,
+            generator_provider="gemini",
+            judge_provider=JudgeProvider.ANTHROPIC,
+        ),
+        cases=cases,
+        retriever=_default_fake_retriever(),
+        chain=_FakeChain(),
+        judge=_FakeJudge(),
+        gen_settings=settings,
+    )
+    assert result.report.generator_provider == "gemini"
+    assert result.report.llm_model == settings.llm_primary
+    assert result.report.llm_model != settings.groq_model

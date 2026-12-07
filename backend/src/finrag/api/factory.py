@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 
 from opentelemetry.trace import TracerProvider
@@ -10,6 +11,7 @@ from qdrant_client import QdrantClient
 
 from finrag.api.deps import ApiDeps
 from finrag.api.health import QdrantHealthProbe
+from finrag.api.rate_limit import RateLimiter, RateLimitSettings
 from finrag.api.served_config import load_served_tau
 from finrag.generation.cache import LLMCache
 from finrag.generation.config import GenerationSettings
@@ -30,6 +32,7 @@ def build_production_deps(
     """Construye las dependencias reales y devuelve su función de cierre."""
     retrieval_settings = RetrievalSettings()
     generation_settings = GenerationSettings()
+    rate_limit_settings = RateLimitSettings()
     client = QdrantClient(
         url=retrieval_settings.qdrant_url,
         api_key=retrieval_settings.qdrant_api_key,
@@ -66,6 +69,13 @@ def build_production_deps(
             manifest_path=repo_root / "eval/config/ablation_manifest.yaml",
             reports_dir=repo_root / "eval/reports",
             engine=engine,
+            rate_limiter=RateLimiter(
+                per_minute=rate_limit_settings.rate_limit_per_minute,
+                per_day=rate_limit_settings.rate_limit_per_day,
+                max_ips=rate_limit_settings.rate_limit_max_ips,
+                clock=lambda: datetime.now(UTC),
+            ),
+            trusted_proxies=rate_limit_settings.rate_limit_trusted_proxies,
         )
     except Exception:
         client.close()

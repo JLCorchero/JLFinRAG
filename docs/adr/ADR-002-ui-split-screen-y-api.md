@@ -38,6 +38,9 @@ retrieval frente a τ. Un revisor técnico debe poder auditar una respuesta en s
 | `GET /api/eval/summary` | — | `list[AblationRow]` desde el manifiesto del ablation (**sustituido por ADR-005 D2**) |
 
 ### Despliegue (coste 0 €)
+> **Sustituido por ADR-006 (2026-12-07):** los Spaces Docker de HF ya exigen plan de pago; la demo pública es
+> estática con respuestas grabadas y el sistema completo se ejecuta en local con `docker compose`.
+
 - Backend + frontend estático servidos desde **un único contenedor en Hugging Face Spaces (Docker)**:
   evita CORS y un segundo proveedor. Cloudflare Pages queda como alternativa si el Space es lento al
   servir estáticos.

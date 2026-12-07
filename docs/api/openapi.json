@@ -1015,6 +1015,28 @@
         "title": "QueryRequest",
         "type": "object"
       },
+      "RateLimitedResponse": {
+        "additionalProperties": false,
+        "description": "Respuesta estructurada cuando se agota el l\u00edmite de consultas.",
+        "properties": {
+          "detail": {
+            "minLength": 1,
+            "title": "Detail",
+            "type": "string"
+          },
+          "retry_after_s": {
+            "minimum": 1.0,
+            "title": "Retry After S",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "detail",
+          "retry_after_s"
+        ],
+        "title": "RateLimitedResponse",
+        "type": "object"
+      },
       "RetrievalMetrics": {
         "additionalProperties": false,
         "properties": {
@@ -1466,6 +1488,16 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedResponse"
+                }
+              }
+            },
+            "description": "Se ha alcanzado el l\u00edmite de consultas de la demo."
           },
           "503": {
             "content": {

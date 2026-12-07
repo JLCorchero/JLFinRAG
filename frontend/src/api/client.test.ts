@@ -3,11 +3,12 @@ import { describe, expect, it, vi } from "vitest"
 import { getEvalSummary, getHealth, queryFinRAG } from "@/api/client"
 import type { QueryRequest } from "@/api/types"
 
-function makeFetch(status: number, body: unknown) {
+function makeFetch(status: number, body: unknown, headers?: HeadersInit) {
   return vi.fn<typeof fetch>(async () => ({
     ok: status >= 200 && status < 300,
     status,
     json: async () => body,
+    headers: new Headers(headers),
   }) as Response)
 }
 
@@ -39,6 +40,35 @@ describe("cliente HTTP de FinRAG", () => {
     const result = await queryFinRAG(request, { fetchImpl: makeFetch(503, { detail: message }) })
 
     expect(result).toEqual({ ok: false, error: { kind: "unavailable", message } })
+  })
+
+  it("traduce 429 con cuerpo válido a rate_limited usando retry_after_s", async () => {
+    const result = await queryFinRAG(request, {
+      fetchImpl: makeFetch(429, {
+        detail: "Límite alcanzado",
+        retry_after_s: 12,
+      }),
+    })
+
+    expect(result).toEqual({ ok: false, error: { kind: "rate_limited", retryAfterS: 12 } })
+  })
+
+  it("usa Retry-After cuando el cuerpo de 429 no valida", async () => {
+    const result = await queryFinRAG(request, {
+      fetchImpl: makeFetch(429, { detail: "Límite alcanzado", retry_after_s: "inválido" }, {
+        "Retry-After": "7",
+      }),
+    })
+
+    expect(result).toEqual({ ok: false, error: { kind: "rate_limited", retryAfterS: 7 } })
+  })
+
+  it("usa 60 segundos como último recurso para un 429 inválido", async () => {
+    const result = await queryFinRAG(request, {
+      fetchImpl: makeFetch(429, { detail: "Límite alcanzado" }),
+    })
+
+    expect(result).toEqual({ ok: false, error: { kind: "rate_limited", retryAfterS: 60 } })
   })
 
   it("clasifica rechazos de fetch como error de red y nunca lanza", async () => {
