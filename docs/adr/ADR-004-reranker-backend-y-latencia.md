@@ -202,12 +202,15 @@
 - **Si B5 rompiera el margen frente a int8:** antes de renunciar a onnx-int8, se prueba la cuantización por canal (`per_channel=True`, medida en T3.1 con la misma latencia y −0,8 GB de RAM).
 
 ## Revisión de la Fase 6 (2026-12-07): medición y regla de latencia
-- **Hardware de referencia:** al no haber backend público (ADR-006), el SLO de la demo (p50 ≤ 25 s, p95 ≤ 35 s) se mide
-  en un runner de GitHub `ubuntu-latest` (2 vCPU, la misma clase que HF `cpu-basic`), con los 56 casos de `test`:
-  latencia de la capa 1 (recuperación + rerank + gate) en el runner y la del LLM tomada de los informes de nivel B sin
-  caché.
+- **Hardware de referencia:** el propio Space de la demo (HF `cpu-basic`, 2 vCPU; ADR-006 v3). El SLO es p50 ≤ 25 s y
+  p95 ≤ 35 s, medido con los 56 casos de `test` enviados en serie a `POST /api/query`
+  (`scripts/measure_space_latency.py`). La primera redacción preveía un runner de GitHub porque la v2 de ADR-006 no
+  tenía backend público.
 - **Regla prerregistrada** (antes de ver números): si no se cumple el SLO, se prueba top-k 10 → 5 y, si no basta,
   `max_length` 512 → 384. Cada variante recalibra τ solo en `calibration` y se filtra en nivel A sobre `test`: se acepta
   si Recall@5 ≥ 0,900 y Abstention F1 capa 1 ≥ 0,740. Entre las aceptadas, la más rápida que cumpla el SLO. **La
   ganadora ejecuta también nivel B** y su fila sustituye a la servida en `ablation_manifest.yaml`. Si ninguna se acepta,
   se sirve bge int8 tal cual y se documenta la latencia en la UI y el README.
+- **Resultado (T6.6, 2026-12-07):** p50 21,9 s y p95 24,9 s (capa 1: p50 20,8 s; LLM Groq: p50 1,2 s), dentro del SLO
+  (`eval/reports/latency_space_bge-int8_k10_20261207.json`). No se prueban variantes: se mantiene
+  `bge-reranker-v2-m3` onnx-int8 con top-k 10 y `max_length` 512.
