@@ -314,3 +314,14 @@ def test_openapi_documenta_429_con_el_modelo_rate_limited_response(
     assert response_429["content"]["application/json"]["schema"]["$ref"] == (
         "#/components/schemas/RateLimitedResponse"
     )
+
+
+def test_tope_diario_agotado_prevalece_sobre_el_limite_por_minuto() -> None:
+    """P2-1 (Fase 6): con ambos cupos agotados, Retry-After apunta a medianoche UTC, no a ≤ 60 s."""
+    clock = MutableClock(datetime(2026, 12, 7, 12, 0, 0, tzinfo=UTC))
+    limiter = make_limiter(clock, per_minute=2, per_day=2)
+
+    assert limiter.check("192.0.2.1").allowed is True
+    assert limiter.check("192.0.2.1").allowed is True
+    denied = limiter.check("192.0.2.1")
+    assert denied == RateDecision(allowed=False, retry_after_s=12 * 3600)

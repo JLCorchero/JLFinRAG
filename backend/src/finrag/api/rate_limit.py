@@ -63,14 +63,15 @@ class RateLimiter:
 
             cutoff = now - self._WINDOW
             self._prune(cutoff)
-            marks = self._requests.get(ip)
-            if marks is not None and len(marks) >= self.per_minute:
-                retry_after_s = max(1, ceil((marks[0] + self._WINDOW - now).total_seconds()))
-                return RateDecision(allowed=False, retry_after_s=retry_after_s)
-
+            # El tope diario va primero: si está agotado, el reintento útil es tras medianoche UTC.
             if self._daily_count >= self.per_day:
                 midnight = datetime.combine(today + timedelta(days=1), time.min, tzinfo=UTC)
                 retry_after_s = max(1, ceil((midnight - now).total_seconds()))
+                return RateDecision(allowed=False, retry_after_s=retry_after_s)
+
+            marks = self._requests.get(ip)
+            if marks is not None and len(marks) >= self.per_minute:
+                retry_after_s = max(1, ceil((marks[0] + self._WINDOW - now).total_seconds()))
                 return RateDecision(allowed=False, retry_after_s=retry_after_s)
 
             if marks is None:
