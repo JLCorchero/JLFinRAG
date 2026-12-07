@@ -9,22 +9,17 @@
 
 ## 1. Foto Actual (Snapshot)
 - **Última actualización:** 2026-12-07
-- **Fase activa:** Fase 5 **CERRADA en rama** (`fase-5-api-ui`, pendiente del merge a `main` con el visto bueno del usuario).
-  - API FastAPI (`/api/query`, `/api/health`, `/api/eval/summary`) con `create_app(deps, *, tracer_provider)` y snapshot `docs/api/openapi.json`.
-  - Spans por etapa (OpenTelemetry nativo + Phoenix local opcional, `--profile obs`).
-  - Frontend React 19 + Vite + TS + Tailwind 4 + shadcn: split-screen, Inspector con traza frente a τ y pestaña Métricas & Ablation.
-  - Contract testing OpenAPI ↔ `schema.d.ts` ↔ fixtures Pydantic en `make check`.
-  - Auditoría de cierre de Neon: `APROBADO CON CONDICIONES` (0 P0); P1 aplicados en 859bf3f.
-  - Siguiente: Fase 6 (CI, deploy 0 € en HF Spaces + Qdrant Cloud, README Case Study).
-- **Rama / remoto:** `fase-5-api-ui` → `main` · `github.com/JLCorchero/JLFinRAG` (privado) · run de Orca `run_c0b2d86477dc`.
-- **Equipo (protocolo v2.1, AGENTS.md §6):** Opus 5.5 orquesta; Haiku 5.5 (Implementador A, subagente o worker Orca); GPT-6 Luna vía OpenCode `github-copilot/gpt-6-luna` (Implementador B); Neon audita. Todos en `medium`.
+- **Fase activa:** **Fase 6 EN CURSO** (rama `fase-6-ci-deploy`). Fase 5 cerrada y fusionada en `main`.
+  - Plan pre-revisado por Neon: ronda 1 `BLOQUEADO` (los Spaces Docker de HF ya exigen plan de pago) → ronda 2 `APROBADO CON CONDICIONES` (0 P0).
+  - Decisiones del usuario (ADR-006): demo estática con respuestas grabadas (GitHub Pages) + ejecución local completa; LLM primario por regla prerregistrada (D1); sin rate limit (D2 retirado); latencia medida en runner de GitHub con regla (ADR-004 rev. Fase 6); repo público tras gitleaks.
+- **Rama / remoto:** `fase-6-ci-deploy` → `main` · `github.com/JLCorchero/JLFinRAG` (privado) · run de Orca `run_c0b2d86477dc`.
+- **Equipo (protocolo Core v2.3.1, AGENTS.md §6):** Opus 5.5 orquesta; Haiku 5.5 (Implementador A, subagente o worker Orca); GPT-6 Luna vía OpenCode `github-copilot/gpt-6-luna` (Implementador B); Neon audita. Todos en `medium`.
 - **Última auditoría:** Fase 5, `APROBADO CON CONDICIONES` (0 P0, 2 P1, 3 P2), en `docs/phases/audits/FASE_5_auditoria.md`.
   - P1-1 (`safeExternalUrl`) y P1-2 (`<main>` común a las pestañas): aplicados.
   - P2-1 y P2-3 aplicados; P2-2 (miga de pan en el Inspector) descartado por YAGNI.
 - **Bloqueantes (`P0`) abiertos:** ninguno.
-- **Siguiente acción exacta:**
-  1. Merge de `fase-5-api-ui` a `main` (con visto bueno del usuario).
-  2. Fase 6: plan de tickets con pre-revisión de Neon. Incluye: Dockerfile único (backend + `app.frontend()` con el build de Vite, no-root), GitHub Actions (`make check` + smoke de capa 1 sin LLM), deploy HF Spaces + Qdrant Cloud, medir el SLO (p50 ≤ 25 s / p95 ≤ 35 s) y ajustar latencia (D4: top-k / `max_length` con recalibración de τ), probar Gemini como primario frente a `llm_declined` de gpt-oss-20b, README Senior.
+- **Siguiente acción exacta:** T6.1 (grabador de la demo, Haiku) según `docs/phases/FASE_6_PLAN_TICKETS.md`; después T6.2–T6.7.
+- **Carriles rápidos desde la última auditoría:** 0.
 - **Candidatos de alcance (no aprobados):** `finrag-mcp` (servidor MCP sobre el core). Requiere ADR y la aprobación del usuario.
 
 ---
@@ -37,7 +32,7 @@
 - **Esfuerzo:** todos los agentes en `medium`, nunca `high` salvo orden del usuario.
 - **Excepción de coste solo para la evaluación:** el juez RAGAS es Claude Haiku 5.5 (< 1 $). El producto sigue a 0 €. Ver la revisión de la Fase 4 en ADR-003.
 - **Auditoría** (AGENTS.md §6.4, Etapa 3): Neon audita; los `aplicable-directo` los aplica el implementador (Haiku o Luna) y los que tocan **rutas protegidas** (§3.1, incluidos `api/` y `docs/api/openapi.json`) los aplica Opus; Opus revisa `git diff --stat` y el diff final antes de commitear.
-- `docs/DIARIO_TECNICO.md` es **personal**: solo en local, en `.gitignore`, nunca se publica.
+- `docs/DIARIO_TECNICO.md` ya no se usa (el diario vivo está en Obsidian); sigue en `.gitignore` y nunca se publica.
 
 ---
 
@@ -62,7 +57,7 @@
 | LLM | Groq (`openai/gpt-oss-20b`) → Gemini 3.8 Flash → OpenRouter (`ernie-5.5-flash-preview:free`); SDK `openai` + `google-genai` sin reintentos internos; timeout 10 s; caché en disco; traza `GenerationTrace` | `ADR-001` (rev. Fase 3) |
 | Frontend | Vite + React + TS + Tailwind + shadcn/ui; tipos generados desde OpenAPI; sin streaming en v1 | `ADR-002` |
 | API | `POST /api/query` (lock, 503 limpio), `GET /api/health`, `GET /api/eval/summary` → `list[AblationRow]`; τ servido desde `tau.json` | `ADR-002`, `ADR-005` |
-| Deploy | Un contenedor en HF Spaces (backend + estáticos) + Qdrant Cloud Free | `ADR-002` |
+| Deploy | Demo estática con respuestas grabadas (GitHub Pages) + sistema completo en local con `docker compose` | `ADR-006` |
 | Citas / Abstención | Gate τ pre-LLM + verificador post-LLM estructural (JSON, citas existentes = chunk recuperado, claims con cita, answer derivado). Sin θ léxico en v1 | `ADR-003` |
 | Evaluación | Recall@5, MRR, NDCG@5, RAGAS (juez Claude Haiku 5.5; alternativa gratuita Groq qwen), Citation P/R, Abstention F1, P50/P95, IC95 por bootstrap; `ABLATION.md` desde el manifiesto (`make ablation`) | `ADR-003` (rev. Fase 4) |
 | Observabilidad | OpenTelemetry nativo de FastAPI + Arize Phoenix local opcional; `tracer_provider` inyectable, nunca global; spans sin texto de usuario | `ADR-005` D3 |
@@ -77,15 +72,15 @@
 | Fase 2 | Indexación Qdrant Híbrida (RRF) + Reranker | `CERRADA` | `APROBADO CON CONDICIONES` (bucle directo aplicado) | `docs/phases/FASE_2_ENTREGABLE.md` |
 | Fase 3 | Generación + Citas Verificadas + Gate "No lo sé" | `CERRADA` | `APROBADO CON CONDICIONES` (bucle directo aplicado) | `docs/phases/FASE_3_ENTREGABLE.md` |
 | Fase 4 | Dataset Dorado (80) + Evaluación + Ablation Study | `CERRADA` (nivel B completo) | `APROBADO CON CONDICIONES` (P1 resueltos) | `docs/phases/FASE_4_ENTREGABLE.md` |
-| Fase 5 | API FastAPI + Observabilidad + UI React Split-Screen | `CERRADA` (merge pendiente) | `APROBADO CON CONDICIONES` (P1 aplicados) | `docs/phases/FASE_5_ENTREGABLE.md` |
-| Fase 6 | CI/CD + Deploy 0 € + README Case Study 2027 | `PENDIENTE` | `PENDIENTE` | — |
+| Fase 5 | API FastAPI + Observabilidad + UI React Split-Screen | `CERRADA` (en `main`) | `APROBADO CON CONDICIONES` (P1 aplicados) | `docs/phases/FASE_5_ENTREGABLE.md` |
+| Fase 6 | CI/CD + Demo 0 € + README Case Study 2027 | `EN CURSO` | Pre-revisión del plan: `APROBADO CON CONDICIONES` (ronda 2) | — |
 
 ---
 
 ## 6. Hallazgos Pendientes del Auditor (`P0` / `P1`)
 - **`P0`:** ninguno.
 - **Para la Fase 6:**
-  - Latencia: 24–120 s por consulta en el Mac Intel (CPU); medir en HF Spaces y bajar top-k / `max_length` recalibrando τ en `calibration` (D4).
+  - Latencia: 24–120 s por consulta en el Mac Intel (CPU); medir en runner de GitHub (2 vCPU) y aplicar la regla de ADR-004 (rev. Fase 6).
   - `gpt-oss-20b` se abstiene (`llm_declined`) en preguntas libres con buena recuperación; probar Gemini como primario y documentar Citation Recall / Abstention F1.
   - Gate de publicación: 0 filas `incompleta` en `/api/eval/summary` (hoy 0).
 - **Cerrados en la Fase 5:** `reranker_backend` en `EvalReportSummary`; `/api/eval/summary` desde el manifiesto; `verifier_error` frente a `provider_error` en spans; bundle sin `openapi.json` (323 → 284 kB).

@@ -39,7 +39,8 @@ Asistente RAG de cumplimiento normativo bancario con citas verificables y absten
 - Proveedores LLM y orden de fallback: `backend/src/finrag/generation/config.py`, ADR-001.
 
 ## 6. SLO
-- Demo (HF Spaces, CPU): p50 ≤ 25 s · p95 ≤ 35 s de extremo a extremo (ADR-004, revisión Fase 4).
+- Demo (CPU 2 vCPU; referencia: runner de GitHub): p50 ≤ 25 s · p95 ≤ 35 s de extremo a extremo (ADR-004, revisiones Fases 4 y 6).
+- Despliegue: demo estática con respuestas grabadas + sistema completo en local con `docker compose` (ADR-006).
 - La UI muestra el progreso por etapa mientras espera (ADR-002, consecuencias).
 
 ## 7. Observabilidad (Fase 5)
@@ -57,6 +58,6 @@ Asistente RAG de cumplimiento normativo bancario con citas verificables y absten
 ## 9. Punteros
 - Contratos: `backend/src/finrag/contracts/`
 - Decisiones: `docs/adr/`
-- Plan de la fase en curso: `docs/phases/FASE_5_PLAN_TICKETS.md`
+- Plan de la fase en curso: `docs/phases/FASE_6_PLAN_TICKETS.md`
 - Métricas: `eval/reports/ABLATION.md` (generado desde `eval/config/ablation_manifest.yaml`)
 - Estado vivo y hallazgos abiertos: `MEMORY.md`

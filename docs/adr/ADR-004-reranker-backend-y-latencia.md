@@ -200,3 +200,14 @@
 - **Regla:** cualquier cambio de top-k, `max_length` o backend obliga a recalibrar τ en `calibration` y a **volver a ejecutar `test` con la configuración que realmente se despliega**. El README nunca reporta métricas de una configuración distinta de la servida.
 - **Candidato v2 si HF Spaces supera los 25 s:** `Alibaba-NLP/gte-multilingual-reranker-base` (305 M, Apache-2.0, ~2× más rápido que bge).
 - **Si B5 rompiera el margen frente a int8:** antes de renunciar a onnx-int8, se prueba la cuantización por canal (`per_channel=True`, medida en T3.1 con la misma latencia y −0,8 GB de RAM).
+
+## Revisión de la Fase 6 (2026-12-07): medición y regla de latencia
+- **Hardware de referencia:** al no haber backend público (ADR-006), el SLO de la demo (p50 ≤ 25 s, p95 ≤ 35 s) se mide
+  en un runner de GitHub `ubuntu-latest` (2 vCPU, la misma clase que HF `cpu-basic`), con los 56 casos de `test`:
+  latencia de la capa 1 (recuperación + rerank + gate) en el runner y la del LLM tomada de los informes de nivel B sin
+  caché.
+- **Regla prerregistrada** (antes de ver números): si no se cumple el SLO, se prueba top-k 10 → 5 y, si no basta,
+  `max_length` 512 → 384. Cada variante recalibra τ solo en `calibration` y se filtra en nivel A sobre `test`: se acepta
+  si Recall@5 ≥ 0,900 y Abstention F1 capa 1 ≥ 0,740. Entre las aceptadas, la más rápida que cumpla el SLO. **La
+  ganadora ejecuta también nivel B** y su fila sustituye a la servida en `ablation_manifest.yaml`. Si ninguna se acepta,
+  se sirve bge int8 tal cual y se documenta la latencia en la UI y el README.

@@ -17,7 +17,7 @@ Todo agente que trabaje en este repositorio **debe leer `AGENTS.md` y `MEMORY.md
    - Reranker: **cross-encoder multilingüe local** (CPU/MPS) con interfaz intercambiable; por defecto el elegido por ablation entre `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` y `BAAI/bge-reranker-v2-m3` (**ADR-004**).
    - LLM Generador: **Google AI Studio (Gemini Flash Free)** + fallback **Groq** / **OpenRouter (`:free`)**, siempre con `temperature=0` y *Structured Outputs*.
    - Observabilidad: **Arize Phoenix** (local open-source) o **Langfuse Free**.
-   - Despliegue: Frontend en **Vercel / Cloudflare Pages Free** (o servido desde FastAPI) + Backend en **Hugging Face Spaces (Docker Free)** + **Qdrant Cloud Free**.
+   - Despliegue (ADR-006): **demo pública estática** (GitHub Pages o HF Static Space) con respuestas reales grabadas del sistema + **sistema completo en local** con `docker compose` (Qdrant + FastAPI sirviendo la UI). Sustituye al Space Docker de HF, que ya exige plan de pago (2026-12-07).
 2. **Ingesta y Chunking estructural por artículo:**
    - Preferencia por **HTML/XML oficial** de EUR-Lex y BOE/Banco de España (fallback a PDF solo si no existe HTML/XML).
    - Preservar jerarquía completa en metadatos: `norma`, `doc_id` (CELEX/BOE), `titulo`, `capitulo`, `seccion`, `articulo`, `apartado`, `fecha_vigencia`, `url_oficial`.
@@ -135,7 +135,7 @@ Cualquier cambio en estas rutas se escala a Opus 5.5 y al usuario antes de aplic
 - **Fase 3 — Generación, Citas y Gate "No lo sé":** Proveedor LLM intercambiable (Gemini Flash + fallback Groq), gate pre-LLM (`τ`), JSON estricto y verificador determinista post-LLM + tests de abstención y citas inventadas.
 - **Fase 4 — Dataset Dorado y Evaluación:** 60–80 casos curados + pipeline RAGAS/retrieval/abstención + Ablation Study completo con números reproducibles.
 - **Fase 5 — API, Observabilidad y UI React:** FastAPI (`/api/query`, `/api/health`, `/api/eval/summary`), trazas en Phoenix/Langfuse y frontend React + Tailwind + shadcn/ui con Split-Screen e Inspector de Evidencia.
-- **Fase 6 — CI/CD, Deploy 0€ y Case Study:** GitHub Actions (lint + tests + eval smoke), deploy gratuito funcional y `README.md` de nivel Senior con arquitectura, ablation study y limitaciones conocidas.
+- **Fase 6 — CI/CD, Deploy 0€ y Case Study:** GitHub Actions (`make check`), demo estática pública con respuestas grabadas + ejecución local completa (ADR-006) y `README.md` de nivel Senior con arquitectura, ablation study y limitaciones conocidas.
 
 ---
 
@@ -222,12 +222,12 @@ Las mejoras internas que respetan el contrato de `SPEC.md` las aprueba Opus 5.5.
 - **Smoke real:** el del ticket, rápido y determinista (p. ej. `make test-smoke`, o una petición real a la API en un contenedor temporal). Las ejecuciones largas con cuotas (evaluación de nivel B con Groq, 200.000 tokens/día) **quedan fuera del ciclo por ticket**: se ejecutan en segundo plano y se reanudan desde la caché.
 - **Control de regresiones sin LLM (0 €, sin cuotas):** separado de la evaluación de nivel B.
   - En `make check` (milisegundos, sin modelos ni red): `backend/tests/eval/test_config_consistency.py` comprueba que `tau.json["default"]` coincide con el reranker por defecto del código, que todos los `run_id` no nulos de `ablation_manifest.yaml` existen como informes FINAL en `eval/reports/` y que `/api/eval/summary` marca las filas incompletas.
-  - En CI (Fase 6), solo si cambian `retrieval/`, `api/` o `eval/config/`: el smoke determinista de la capa 1 (sin LLM) con umbrales mínimos de no regresión.
+  - En CI (Fase 6): `make check` en cada push y PR (incluye lo anterior). El smoke determinista de la capa 1 (sin LLM) necesita modelos e índice y queda fuera del CI automático (ADR-006): se ejecuta en local (`make test-smoke`) cuando cambian `retrieval/`, `api/` o `eval/config/`, y al medir la latencia.
 - **TDD en la Fase 5:** estricto en FastAPI, contratos OpenAPI y la lógica de estado y citas del frontend. La maquetación visual se cubre con humo, `tsc --noEmit` y `npm run build`.
   - **Lógica de estado del frontend:** los criterios incluyen casos de carrera y de mismo tick (doble envío, respuesta tardía tras `abort`).
   - **Checklist mínimo de la maquetación exenta** (en los tests de interacción que ya se escriben): enlaces externos solo `http`/`https`; cero `dangerouslySetInnerHTML`; `<main>` y skip-link operativos en todas las pestañas o vistas; no importar artefactos pesados del repo (p. ej. `openapi.json`) en el bundle.
 - **Observabilidad verificable (Fase 5):** en los tickets de API y observabilidad, los criterios de aceptación fijan los spans y atributos obligatorios de Phoenix (`stage.retrieval`, `stage.rerank`, `stage.gate`, `stage.llm`, `stage.verifier`, `abstention_reason`, `error_kind`), verificados en `make check` con un exportador OpenTelemetry en memoria (sin servicio externo).
-- **TDD en la Fase 6:** los tickets de infraestructura, CI y despliegue (Docker, GitHub Actions, HF Spaces) quedan exentos del ciclo estricto de dos commits, igual que la maquetación visual; se validan con su smoke real (build, job en verde, despliegue que responde).
+- **TDD en la Fase 6:** los tickets de infraestructura, CI y despliegue (Docker, GitHub Actions, GitHub Pages) quedan exentos del ciclo estricto de dos commits, igual que la maquetación visual; se validan con su smoke real (build, job en verde, despliegue que responde).
 - **Skills del proyecto** (`.agents/skills/`, instaladas por el usuario el 2026-12-05):
   - **Cuándo se usan:**
     - `python-testing-patterns`: Entrega 1 (tests en rojo) y revisión de tests.
