@@ -53,7 +53,9 @@
   `frontend/` sin `node_modules`, `docs/corpus/catalog.yaml`, `eval/config/` e informes FINAL del manifiesto), copia ese
   Dockerfile como `Dockerfile` raíz y un `README.md` del Space (`sdk: docker`, `app_port: 7860`,
   `startup_duration_timeout: 30m`), y lo sube con `huggingface_hub` o `git push`. Secretos solo en *Settings → Secrets*.
-  Sin CD automático en la v1.
+  Sin CD automático en la v1. **Ajuste en T6.5:** el repo de un Space admite 1 GB, así que el ONNX INT8 (1,3 GB) se
+  publica en el repo de modelo público `JLCorchero/bge-reranker-v2-m3-onnx-int8` (decisión del usuario) y el build lo
+  descarga fijando la revisión y verificando el sha256 calibrado.
 - **D10 · Qdrant Cloud activo:** workflow programado de GitHub Actions (semanal, gratis) que hace un `count` contra la
   colección con `QDRANT_URL`/`QDRANT_API_KEY` como secretos del repo, y protocolo documentado de reactivación (consola de
   Qdrant + `make index-cloud` si se hubiera borrado). Alternativa descartada por ahora: Qdrant embebido en el Space

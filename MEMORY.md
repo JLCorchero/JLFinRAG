@@ -12,14 +12,21 @@
 - **Fase activa:** **Fase 6 EN CURSO** (rama `fase-6-ci-deploy`). Fase 5 cerrada y fusionada en `main`.
   - Plan v3 (`docs/phases/FASE_6_PLAN_TICKETS.md`): el usuario subió el tope de la demo pública a ≤ 15 €/mes; elige **HF PRO** (Space Docker cpu-basic) + Qdrant Cloud Free (ping semanal) + LLM con créditos prepagados; local sigue a 0 €. Neon: `APROBADO CON CONDICIONES` (0 P0), hallazgos integrados.
   - Hecho: T6.0/T6.0b (plan, ADR-006 v3), T6.1 (grabador de la demo, respaldo), T6.2 (rate limit 4/min + 150/día, 429), T6.3 (frontend servido por FastAPI + `docker/app.Dockerfile`; la imagen copia el ONNX calibrado desde `docker/models/onnx/`, sha256 00b83a14…), T6.4 (CI `check.yml` + `qdrant-keepalive.yml`).
-  - Pendiente del usuario para T6.5: alta en HF PRO + token de escritura, clúster Qdrant Cloud Free (UE) y créditos prepagados en OpenRouter (privacidad sin entrenamiento); claves en `.env` (`HF_TOKEN`, `QDRANT_URL`, `QDRANT_API_KEY`, `OPENROUTER_API_KEY`), nunca en el chat.
+  - T6.5 casi cerrado (2026-12-07):
+    - Qdrant Cloud (eu-central-1) tiene 1.523 puntos con el alias `finrag_chunks`.
+    - Space **privado** `JLCorchero/finrag` (cpu-basic), desplegado con `make deploy-space SPACE=JLCorchero/finrag`. Secretos: Qdrant, Groq y OpenRouter; variable `PROVIDER_ORDER=groq,openrouter`; Gemini no está, porque su capa gratuita entrena con los datos.
+    - El ONNX va en el repo de modelo **público** `JLCorchero/bge-reranker-v2-m3-onnx-int8` (rev `c92dcde…`, decisión del usuario), porque el repo del Space admite 1 GB.
+    - Smoke en el Space: build de 150 s, health ok, 11 filas sin incompletas y UI 200. Trampa abstenida (56 s, primera consulta) y DORA con cita (32 s). Un `X-Forwarded-For` falso no evita el 429.
+    - Secretos de Qdrant en GitHub; el ping manual solo es posible tras el merge a `main`.
+    - Falta probar el tope del LLM de pago, que va con D1 en T6.6.
+  - Ojo: `QDRANT_URL` en `.env` hace que el `ml` local apunte a Cloud; para trabajar en local hay que comentarla o sobrescribirla.
 - **Rama / remoto:** `fase-6-ci-deploy` → `main` · `github.com/JLCorchero/JLFinRAG` (privado) · run de Orca `run_c0b2d86477dc`.
 - **Equipo (protocolo Core v2.3.1, AGENTS.md §6):** Opus 5.5 orquesta; Haiku 5.5 (Implementador A, subagente o worker Orca); GPT-6 Luna vía OpenCode `github-copilot/gpt-6-luna` (Implementador B); Neon audita. Todos en `medium`.
 - **Última auditoría:** Fase 5, `APROBADO CON CONDICIONES` (0 P0, 2 P1, 3 P2), en `docs/phases/audits/FASE_5_auditoria.md`.
   - P1-1 (`safeExternalUrl`) y P1-2 (`<main>` común a las pestañas): aplicados.
   - P2-1 y P2-3 aplicados; P2-2 (miga de pan en el Inspector) descartado por YAGNI.
 - **Bloqueantes (`P0`) abiertos:** ninguno.
-- **Siguiente acción exacta:** comprobar el primer run del CI (`gh run list --branch fase-6-ci-deploy`); cuando el usuario tenga las cuentas, T6.5 (script de despliegue D9 que copia el ONNX a `docker/models/onnx/`, `make index-cloud`, Space, secretos, tope del LLM); después T6.6 (D3 → D1 → regrabar demo), T6.7 y T6.8.
+- **Siguiente acción exacta:** T6.6 (D3: latencia con ≥ 20 consultas en el Space → D1 → regrabar la demo); después T6.7 (gitleaks, y el repo y el Space pasan a públicos) y T6.8.
 - **Carriles rápidos desde la última auditoría:** 0.
 - **Candidatos de alcance (no aprobados):** `finrag-mcp` (servidor MCP sobre el core). Requiere ADR y la aprobación del usuario.
 
