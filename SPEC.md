@@ -8,7 +8,7 @@ Asistente RAG de cumplimiento normativo bancario con citas verificables y absten
 ("No lo sé"). Visión, requisitos e invariantes completos: `AGENTS.md` §1.
 
 ## 2. Invariantes vigentes (resumen; la fuente es AGENTS.md §1)
-1. Producto y despliegue a **0 €**. Única excepción: el juez RAGAS offline (ADR-003), fuera del producto.
+1. Producto en local a **0 €**. Excepciones: demo pública ≤ 15 €/mes con tope duro (ADR-006) y juez RAGAS offline (ADR-003).
 2. Chunking estructural por artículo con jerarquía completa en metadatos (`contracts/legal.py`).
 3. Búsqueda híbrida dense + sparse + RRF y reranker local intercambiable (ADR-001, ADR-004).
 4. Abstención en doble capa: gate τ antes del LLM y verificador determinista de citas después (ADR-003).
@@ -39,8 +39,9 @@ Asistente RAG de cumplimiento normativo bancario con citas verificables y absten
 - Proveedores LLM y orden de fallback: `backend/src/finrag/generation/config.py`, ADR-001.
 
 ## 6. SLO
-- Demo (CPU 2 vCPU; referencia: runner de GitHub): p50 ≤ 25 s · p95 ≤ 35 s de extremo a extremo (ADR-004, revisiones Fases 4 y 6).
-- Despliegue: demo estática con respuestas grabadas + sistema completo en local con `docker compose` (ADR-006).
+- Demo (HF `cpu-basic`, 2 vCPU, medido en el propio Space): p50 ≤ 25 s · p95 ≤ 35 s de extremo a extremo (ADR-004, revisiones Fases 4 y 6).
+- Despliegue: demo pública en vivo en un Space Docker de HF PRO (≤ 15 €/mes con tope duro) + sistema completo en
+  local a 0 € con `docker compose` (ADR-006).
 - La UI muestra el progreso por etapa mientras espera (ADR-002, consecuencias).
 
 ## 7. Observabilidad (Fase 5)

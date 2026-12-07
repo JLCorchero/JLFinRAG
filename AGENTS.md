@@ -11,13 +11,13 @@ Todo agente que trabaje en este repositorio **debe leer `AGENTS.md` y `MEMORY.md
 **FinRAG** es un asistente de cumplimiento normativo bancario con trazabilidad verificable sobre **8–12 documentos oficiales** (Reglamento de IA UE 2024/1689, DORA UE 2022/2554, MiCA UE 2023/1114, RTS clave de DORA/MiCA y 2–3 Circulares del Banco de España).
 
 ### Invariantes obligatorios
-1. **Coste estrictamente 0€ (sin tarjeta de crédito):**
+1. **Coste estrictamente 0€ (sin tarjeta de crédito)** en el producto local; la demo pública tiene un tope de 15 €/mes (ver Despliegue):
    - Embeddings: `BAAI/bge-m3` (local, Dense + Sparse) o `Qwen3-Embedding-0.6B` + `FastEmbed BM25`.
    - Vector DB: **Qdrant** (Docker local + Qdrant Cloud Free Tier 1GB) con búsqueda híbrida nativa (**Dense + Sparse + RRF**).
    - Reranker: **cross-encoder multilingüe local** (CPU/MPS) con interfaz intercambiable; por defecto el elegido por ablation entre `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` y `BAAI/bge-reranker-v2-m3` (**ADR-004**).
    - LLM Generador: **Google AI Studio (Gemini Flash Free)** + fallback **Groq** / **OpenRouter (`:free`)**, siempre con `temperature=0` y *Structured Outputs*.
    - Observabilidad: **Arize Phoenix** (local open-source) o **Langfuse Free**.
-   - Despliegue (ADR-006): **demo pública estática** (GitHub Pages o HF Static Space) con respuestas reales grabadas del sistema + **sistema completo en local** con `docker compose` (Qdrant + FastAPI sirviendo la UI). Sustituye al Space Docker de HF, que ya exige plan de pago (2026-12-07).
+   - Despliegue (ADR-006): **sistema completo en local a 0 €** con `docker compose` (Qdrant + FastAPI sirviendo la UI) y proveedores gratuitos, que se mantiene como invariante de reproducibilidad. **Excepción de presupuesto para la demo pública** (decisión del usuario, 2026-12-07): **≤ 15 €/mes con IVA** con tope duro (Space Docker con HF PRO + Qdrant Cloud Free + LLM de pago con créditos limitados y sin entrenamiento con los datos).
 2. **Ingesta y Chunking estructural por artículo:**
    - Preferencia por **HTML/XML oficial** de EUR-Lex y BOE/Banco de España (fallback a PDF solo si no existe HTML/XML).
    - Preservar jerarquía completa en metadatos: `norma`, `doc_id` (CELEX/BOE), `titulo`, `capitulo`, `seccion`, `articulo`, `apartado`, `fecha_vigencia`, `url_oficial`.
@@ -135,7 +135,7 @@ Cualquier cambio en estas rutas se escala a Opus 5.5 y al usuario antes de aplic
 - **Fase 3 — Generación, Citas y Gate "No lo sé":** Proveedor LLM intercambiable (Gemini Flash + fallback Groq), gate pre-LLM (`τ`), JSON estricto y verificador determinista post-LLM + tests de abstención y citas inventadas.
 - **Fase 4 — Dataset Dorado y Evaluación:** 60–80 casos curados + pipeline RAGAS/retrieval/abstención + Ablation Study completo con números reproducibles.
 - **Fase 5 — API, Observabilidad y UI React:** FastAPI (`/api/query`, `/api/health`, `/api/eval/summary`), trazas en Phoenix/Langfuse y frontend React + Tailwind + shadcn/ui con Split-Screen e Inspector de Evidencia.
-- **Fase 6 — CI/CD, Deploy 0€ y Case Study:** GitHub Actions (`make check`), demo estática pública con respuestas grabadas + ejecución local completa (ADR-006) y `README.md` de nivel Senior con arquitectura, ablation study y limitaciones conocidas.
+- **Fase 6 — CI/CD, Deploy y Case Study:** GitHub Actions (`make check`), demo pública en vivo (HF PRO, ≤ 15 €/mes) + ejecución local completa a 0 € (ADR-006) y `README.md` de nivel Senior con arquitectura, ablation study y limitaciones conocidas.
 
 ---
 
@@ -215,7 +215,7 @@ Las mejoras internas que respetan el contrato de `SPEC.md` las aprueba Opus 5.5.
   3. Se sobrescribe y poda `MEMORY.md` (solo estado vivo actual y contador de carriles rápidos, no un log), se actualizan las notas de Obsidian (§6.6) y se entrega un resumen ejecutivo breve.
 
 ### 6.5 Adaptación a FinRAG
-- **Invariantes:** los de §1. **El producto y el despliegue cuestan 0 € siempre.** La única excepción autorizada es el juez RAGAS offline de la Fase 4 (Claude Haiku 5.5, < 1 $, solo evaluación, documentado en ADR) y no forma parte del producto.
+- **Invariantes:** los de §1. **El producto en local cuesta 0 € siempre.** Excepciones autorizadas: la demo pública (≤ 15 €/mes con tope duro, ADR-006) y el juez RAGAS offline de la Fase 4 (Claude Haiku 5.5, < 1 $, solo evaluación, documentado en ADR), que no forma parte del producto.
 - **Rutas protegidas:** las de §3.1, además de `SPEC.md` y de las dependencias del frontend (`frontend/package.json` y `frontend/package-lock.json`).
 - **Comando de tests:** `make check` (`ruff check`, `ruff format --check` y `pytest`; en la Fase 5, además `tsc --noEmit`, `npm run build` y la comprobación de contrato OpenAPI).
 - **Contract testing en el borde OpenAPI (Fase 5):** un test de pytest exporta `app.openapi()` sin levantar el servidor y lo compara con el snapshot `docs/api/openapi.json`; `make check` verifica que los tipos generados con `openapi-typescript` (`frontend/src/api/schema.d.ts`) no se desvían del esquema; los fixtures JSON del frontend se validan con `model_validate` contra los modelos Pydantic reales. `make openapi` regenera el snapshot y los tipos (cambiar el snapshot es cambiar la API pública: se escala).
@@ -227,7 +227,7 @@ Las mejoras internas que respetan el contrato de `SPEC.md` las aprueba Opus 5.5.
   - **Lógica de estado del frontend:** los criterios incluyen casos de carrera y de mismo tick (doble envío, respuesta tardía tras `abort`).
   - **Checklist mínimo de la maquetación exenta** (en los tests de interacción que ya se escriben): enlaces externos solo `http`/`https`; cero `dangerouslySetInnerHTML`; `<main>` y skip-link operativos en todas las pestañas o vistas; no importar artefactos pesados del repo (p. ej. `openapi.json`) en el bundle.
 - **Observabilidad verificable (Fase 5):** en los tickets de API y observabilidad, los criterios de aceptación fijan los spans y atributos obligatorios de Phoenix (`stage.retrieval`, `stage.rerank`, `stage.gate`, `stage.llm`, `stage.verifier`, `abstention_reason`, `error_kind`), verificados en `make check` con un exportador OpenTelemetry en memoria (sin servicio externo).
-- **TDD en la Fase 6:** los tickets de infraestructura, CI y despliegue (Docker, GitHub Actions, GitHub Pages) quedan exentos del ciclo estricto de dos commits, igual que la maquetación visual; se validan con su smoke real (build, job en verde, despliegue que responde).
+- **TDD en la Fase 6:** los tickets de infraestructura, CI y despliegue (Docker, GitHub Actions, HF Spaces) quedan exentos del ciclo estricto de dos commits, igual que la maquetación visual; se validan con su smoke real (build, job en verde, despliegue que responde).
 - **Skills del proyecto** (`.agents/skills/`, instaladas por el usuario el 2026-12-05):
   - **Cuándo se usan:**
     - `python-testing-patterns`: Entrega 1 (tests en rojo) y revisión de tests.
@@ -247,3 +247,4 @@ Excepción autorizada de escritura fuera del repo: solo Opus 5.5, nunca los work
 - `~/Documents/Obsidian/Diarios de Proyectos/FinRAG — Diario técnico.md` (sigue `Estructura Diarios.md`). Sustituye a `docs/DIARIO_TECNICO.md`, que ya no se usa.
 - `~/Documents/Obsidian/Stacks Proyectos/FinRAG — Stack y servicios.md` (sigue `Plantilla Stack y Servicios.md`).
 - Se actualizan al cerrar cada fase (Etapa 5), sin secretos ni datos personales.
+- **Solo lectura antes de proponer pagos o infraestructura:** `~/Documents/Obsidian/Stacks Proyectos/Pagos infraestructuras.md` (priorizar suscripciones `Activas` compartibles, a coste marginal 0 €; solo se actualiza cuando el usuario confirme un alta, un cambio o una baja).

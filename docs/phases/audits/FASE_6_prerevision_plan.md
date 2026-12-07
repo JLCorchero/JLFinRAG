@@ -111,3 +111,51 @@ Todos los hallazgos de la Ronda 1 quedan cerrados (`P0-1` resuelto con `D0`; `P1
 
 ### Pregunta de cierre para Opus 5.5
 1. **Rama/visibilidad de GitHub Pages en `T6.4` vs `T6.6`:** el plan ejecuta `T6.4` (workflow de Pages) antes de `T6.6` (hacer público el repo), y GitHub Pages en plan gratuito solo se activa cuando el repositorio ya es público. ¿Se deja el job de Pages condicional o listo para el primer disparo tras cambiar la visibilidad en `T6.6`, para que el PR de `T6.4` no falle al intentar desplegar sobre un repo aún privado?
+
+---
+
+## Plan v3 (`review_round 1` de la v3)
+
+- **Fecha:** 2026-12-07
+- **Alcance:** `docs/phases/FASE_6_PLAN_TICKETS.md` (v3), `docs/adr/ADR-006-despliegue-demo-estatica-y-ci.md` (rev. v3) y `git diff AGENTS.md` (`§1`, `§4`, `§6.5`).
+- **APIs verificadas con Context7:**
+  - **HF Spaces Docker** (`/huggingface/hub-docs`: `spaces-config-reference.md`, `spaces-sdks-docker.md`): `startup_duration_timeout` (defecto `30m`), secretos en runtime como env vars y en buildtime vía `--mount=type=secret`, variables públicas como `build-arg`, `Dockerfile` en la raíz del Space con `sdk: docker` y `app_port: 7860` en `README.md`.
+  - **Qdrant Cloud Free Tier** (`/websites/qdrant_tech`: `create-cluster`, `cloud-pricing-payments`, `serverless-semantic-search`): **no pide tarjeta de crédito** (1 nodo, 1 GB RAM), **pero suspende automáticamente el clúster tras 1 semana sin uso y lo borra permanentemente tras 4 semanas de inactividad** (no se despierta automáticamente al recibir tráfico).
+
+### Veredicto: **`APROBADO CON CONDICIONES`**
+
+La v3 es muy sólida y coherente: `AGENTS.md` (`§1`, `§4`, `§6.5`) y `ADR-006` v3 reflejan con transparencia la excepción de presupuesto para la demo pública (≤ 15 €/mes con IVA, tarifas verificadas) preservando la vía local a **0 €** como invariante de reproducibilidad; `D5–D9` incorporan todos los hallazgos previos (`BAKE_MODELS`, `--workers 1`, `HF_HOME` UID 1000, rate limit antes del lock con poda y profundidad de proxies configurable, tope duro prepagado sin alertas falsas); y los criterios de `T6.2–T6.8` son verificables y bien troceados.
+
+Quedan **0 `P0`**, **3 `P1`** (riesgo de suspensión/borrado de Qdrant Cloud Free, `HF_HUB_OFFLINE` en build dual local/HF y contenido real del subárbol de despliegue en HF) y **3 `P2`**.
+
+### `P0` (Bloqueantes)
+- **Ninguno.**
+
+### `P1` (Alto impacto 2027)
+
+#### `P1-V3-1` [`escalar`] — Qdrant Cloud Free se suspende tras 1 semana sin uso y se borra a las 4 semanas (sin auto-despertar)
+- **Ubicación:** `docs/phases/FASE_6_PLAN_TICKETS.md:19, 84, 94-98` y `docs/adr/ADR-006-despliegue-demo-estatica-y-ci.md:22-23, 67-71` *(ruta protegida `docs/adr/`)*.
+- **Problema:** Verificado en Context7 (`qdrant.tech`): aunque Qdrant Cloud Free **no exige tarjeta**, suspende el clúster tras **1 semana de inactividad** y lo elimina tras **4 semanas**. A diferencia del Space de HF (que se despierta solo cuando entra un visitante), un clúster de Qdrant Cloud suspendido **no se despierta con tráfico**: un reclutador que abra la demo tras una semana sin visitas recibirá `HTTP 503` en `POST /api/query` y `degraded` en `/api/health`.
+- **Cambio exacto:** documentar explícitamente este riesgo en `ADR-006` (`Consecuencias`) y en `FASE_6_PLAN_TICKETS.md:94-98` (`Riesgos`), y fijar la mitigación elegida en `T6.5`: o bien (a) mantener Qdrant Cloud Free con un protocolo documentado de reactivación / ping periódico antes de entrevistas, o bien (b) valorar almacenar el índice de los 1.688 chunks en Qdrant embebido/local dentro del Space (0 €, sin red externa ni suspensión).
+
+#### `P1-V3-2` [`aplicable-directo`] — `HF_HUB_OFFLINE=1` incondicional rompería el primer arranque local (`docker compose up` con `BAKE_MODELS=0`)
+- **Ubicación:** `docs/phases/FASE_6_PLAN_TICKETS.md:31-34, 79` (`D5`, `T6.3`).
+- **Problema:** `D5` indica que el mismo `docker/app.Dockerfile` sirve para el Space (`BAKE_MODELS=1`, modelos horneados) y para la ejecución local (`BAKE_MODELS=0`, modelos montados). Si el `Dockerfile` fija `ENV HF_HUB_OFFLINE=1` de forma incondicional, un usuario que clone el repo y ejecute `docker compose up` en local con el volumen `hf_cache` vacío fallará al no poder descargar los modelos la primera vez.
+- **Cambio exacto:** especificar en `FASE_6_PLAN_TICKETS.md:31-32` (`D5`) y `79` (`T6.3`) que el Dockerfile fija `ENV HF_HUB_OFFLINE=${BAKE_MODELS}` (así `BAKE_MODELS=1` en el Space corre estrictamente offline y `BAKE_MODELS=0` en local permite la primera descarga en `hf_cache`, sobreescribible luego por env).
+
+#### `P1-V3-3` [`aplicable-directo`] — `D9` subestima el contexto necesario en el repositorio del Space de HF (`Dockerfile` raíz + código/artefactos)
+- **Ubicación:** `docs/phases/FASE_6_PLAN_TICKETS.md:46-48, 84-86` (`D9`, `T6.5`).
+- **Problema:** `D9` dice *"un subárbol mínimo (Dockerfile + README con YAML `sdk: docker`, `app_port: 7860`)"*, pero HF Spaces construye la imagen desde el `Dockerfile` en la **raíz del Space**, que necesita todo el contexto de build (`pyproject.toml`, `uv.lock`, `backend/`, `frontend/`, `docs/corpus/catalog.yaml`, `eval/config/` e informes FINAL). Además, el `Dockerfile` del repo vive en `docker/app.Dockerfile`.
+- **Cambio exacto:** precisar en `D9` (`FASE_6_PLAN_TICKETS.md:46-48`) que el despliegue sube el contexto mínimo requerido por `docker/app.Dockerfile` colocando este como `Dockerfile` en la raíz del Space junto al `README.md` del Space (`sdk: docker`, `app_port: 7860`, `startup_duration_timeout: 30m`), preferiblemente con un script reproducible documentado (`huggingface_hub` o `git push` desde un directorio temporal ensamblado) para evitar desfases manuales.
+
+### `P2` (Polish)
+
+- **`P2-V3-1` [`aplicable-directo`]** (`docs/phases/FASE_6_PLAN_TICKETS.md:19, 84`): corregir `1.523 puntos` → **`1.688 puntos`** (coherente con `docs/corpus/STATS.md:11` y `MEMORY.md:46`).
+- **`P2-V3-2` [`escalar`]** (`docs/adr/ADR-006-despliegue-demo-estatica-y-ci.md`, `docs/phases/FASE_6_PLAN_TICKETS.md:21-22, 42-45`): (a) anotar la conexión entre `D1` y `D8` —si `D1` adopta Gemini y Google AI Studio no ofrece tope duro prepagado (solo alertas), en la demo se serviría vía **OpenRouter** con créditos prepagados y política sin entrenamiento (ya soportado en `providers.py`)—; y (b) renombrar `ADR-006-despliegue-demo-estatica-y-ci.md` a `ADR-006-despliegue-demo-y-ci.md` antes del merge a `main` para que el nombre refleje la decisión v3.
+- **`P2-V3-3` [`aplicable-directo`]** (`docs/phases/FASE_6_PLAN_TICKETS.md:87-89`, `T6.6`): si el rate limit se eleva temporalmente por env en el Space para medir las ≥ 20 consultas del SLO, añadir explícitamente al criterio de cierre de `T6.6` restaurarlo a `4/min` y `150/día` y verificar un `429` real tras restaurarlo.
+
+### Preguntas de desafío para Opus 5.5
+
+1. **Qdrant Cloud Free (suspensión a 1 semana / borrado a 4 semanas, `P1-V3-1`):** para un índice congelado de solo **1.688 chunks** (~25 MB), ¿merece la pena depender de Qdrant Cloud Free sabiendo que se suspende a los 7 días de inactividad y deja la demo en `503` si un reclutador entra tarde, o conviene mantener Qdrant Cloud para el portfolio pero añadir una mitigación concreta (o evaluar Qdrant local embebido/en contenedor dentro del Space)?
+2. **Arranque en frío en HF PRO tras 48 h dormido:** con `bge-m3` + `bge-reranker-v2-m3` onnx-int8 horneados (`BAKE_MODELS=1`), el `lifespan` de FastAPI cargará ambos modelos en 2 vCPU antes de servir tráfico (~30–60 s, muy por debajo del `startup_duration_timeout: 30m` de HF). ¿El healthcheck de HF Spaces en `cpu-basic` reintentará `/api/health` (o `/`) limpiamente durante esos 60 s sin marcar el Space en error, o conviene declarar `app_port: 7860` y verificar el tiempo exacto de *cold wake-up* en `T6.5`?
+3. **Verificación de `X-Forwarded-For` en `T6.5`:** en `T6.5:85` se comprueba el formato real de `X-Forwarded-For` en HF sin registrar IPs; ¿cómo lo harás de forma limpia sin dejar un endpoint de debug ni loguear IPs (p. ej. contando temporalmente el número de saltos o probando 5 peticiones seguidas desde tu navegador + 1 desde datos móviles para confirmar que dos IPs reales no comparten cupo)?

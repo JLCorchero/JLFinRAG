@@ -10,15 +10,15 @@
 ## 1. Foto Actual (Snapshot)
 - **Última actualización:** 2026-12-07
 - **Fase activa:** **Fase 6 EN CURSO** (rama `fase-6-ci-deploy`). Fase 5 cerrada y fusionada en `main`.
-  - Plan pre-revisado por Neon: ronda 1 `BLOQUEADO` (los Spaces Docker de HF ya exigen plan de pago) → ronda 2 `APROBADO CON CONDICIONES` (0 P0).
-  - Decisiones del usuario (ADR-006): demo estática con respuestas grabadas (GitHub Pages) + ejecución local completa; LLM primario por regla prerregistrada (D1); sin rate limit (D2 retirado); latencia medida en runner de GitHub con regla (ADR-004 rev. Fase 6); repo público tras gitleaks.
+  - Plan v3 (`docs/phases/FASE_6_PLAN_TICKETS.md`): el usuario subió el tope de la demo pública a ≤ 15 €/mes; elige **HF PRO** (Space Docker cpu-basic) + Qdrant Cloud Free (ping semanal) + LLM con créditos prepagados; local sigue a 0 €. Neon: `APROBADO CON CONDICIONES` (0 P0), hallazgos integrados.
+  - Hecho: T6.0 (plan/ADR) y T6.1 (grabador de la demo, respaldo). Siguiente: T6.2 rate limit (Luna).
 - **Rama / remoto:** `fase-6-ci-deploy` → `main` · `github.com/JLCorchero/JLFinRAG` (privado) · run de Orca `run_c0b2d86477dc`.
 - **Equipo (protocolo Core v2.3.1, AGENTS.md §6):** Opus 5.5 orquesta; Haiku 5.5 (Implementador A, subagente o worker Orca); GPT-6 Luna vía OpenCode `github-copilot/gpt-6-luna` (Implementador B); Neon audita. Todos en `medium`.
 - **Última auditoría:** Fase 5, `APROBADO CON CONDICIONES` (0 P0, 2 P1, 3 P2), en `docs/phases/audits/FASE_5_auditoria.md`.
   - P1-1 (`safeExternalUrl`) y P1-2 (`<main>` común a las pestañas): aplicados.
   - P2-1 y P2-3 aplicados; P2-2 (miga de pan en el Inspector) descartado por YAGNI.
 - **Bloqueantes (`P0`) abiertos:** ninguno.
-- **Siguiente acción exacta:** T6.1 (grabador de la demo, Haiku) según `docs/phases/FASE_6_PLAN_TICKETS.md`; después T6.2–T6.7.
+- **Siguiente acción exacta:** T6.2 (rate limit, Luna) según `docs/phases/FASE_6_PLAN_TICKETS.md`; después T6.3–T6.8.
 - **Carriles rápidos desde la última auditoría:** 0.
 - **Candidatos de alcance (no aprobados):** `finrag-mcp` (servidor MCP sobre el core). Requiere ADR y la aprobación del usuario.
 
@@ -37,7 +37,7 @@
 ---
 
 ## 3. Invariantes Activos
-- **Coste:** 0 € estricto (sin tarjeta de crédito).
+- **Coste:** producto local 0 € estricto; demo pública ≤ 15 €/mes con IVA y tope duro (ADR-006).
 - **Corpus:** 10 documentos oficiales (733 unidades → 1.688 chunks ≤ 400 tokens) en **español**, en versión consolidada vigente si existe (`docs/corpus/catalog.yaml`): AI Act, DORA, MiCA, RTS DORA 2024/1772, 1773 y 1774, RTS MiCA 2025/305 y Circulares BdE 2/2016, 5/2012 (transparencia, sustituye a la 4/2017) y 1/2026. Fuente UE: Cellar + SPARQL (EUR-Lex bloquea con WAF).
 - **Pipeline RAG:** chunking por artículo/Norma (≤ 400 tokens) → Qdrant híbrido (Dense + Sparse RRF, top-20) → reranker cross-encoder (por defecto `bge-reranker-v2-m3` onnx-int8, top-k 10 → top-5, ADR-004; perfil rápido MiniLM fp32) → gate τ + LLM free tier (Groq → Gemini → OpenRouter) (`temperature=0`, JSON estricto) → verificador determinista de citas.
 - **Evaluación:** 80 casos (32/20/16/12), split estratificado 24 `calibration` (τ solo con casos no adversariales) / 56 `test` (para reportar métricas, con IC95 bootstrap).
@@ -57,7 +57,7 @@
 | LLM | Groq (`openai/gpt-oss-20b`) → Gemini 3.8 Flash → OpenRouter (`ernie-5.5-flash-preview:free`); SDK `openai` + `google-genai` sin reintentos internos; timeout 10 s; caché en disco; traza `GenerationTrace` | `ADR-001` (rev. Fase 3) |
 | Frontend | Vite + React + TS + Tailwind + shadcn/ui; tipos generados desde OpenAPI; sin streaming en v1 | `ADR-002` |
 | API | `POST /api/query` (lock, 503 limpio), `GET /api/health`, `GET /api/eval/summary` → `list[AblationRow]`; τ servido desde `tau.json` | `ADR-002`, `ADR-005` |
-| Deploy | Demo estática con respuestas grabadas (GitHub Pages) + sistema completo en local con `docker compose` | `ADR-006` |
+| Deploy | Demo en vivo en Space Docker HF PRO (≤ 15 €/mes, tope duro) + Qdrant Cloud Free; local a 0 € con `docker compose` | `ADR-006` |
 | Citas / Abstención | Gate τ pre-LLM + verificador post-LLM estructural (JSON, citas existentes = chunk recuperado, claims con cita, answer derivado). Sin θ léxico en v1 | `ADR-003` |
 | Evaluación | Recall@5, MRR, NDCG@5, RAGAS (juez Claude Haiku 5.5; alternativa gratuita Groq qwen), Citation P/R, Abstention F1, P50/P95, IC95 por bootstrap; `ABLATION.md` desde el manifiesto (`make ablation`) | `ADR-003` (rev. Fase 4) |
 | Observabilidad | OpenTelemetry nativo de FastAPI + Arize Phoenix local opcional; `tracer_provider` inyectable, nunca global; spans sin texto de usuario | `ADR-005` D3 |
@@ -73,7 +73,7 @@
 | Fase 3 | Generación + Citas Verificadas + Gate "No lo sé" | `CERRADA` | `APROBADO CON CONDICIONES` (bucle directo aplicado) | `docs/phases/FASE_3_ENTREGABLE.md` |
 | Fase 4 | Dataset Dorado (80) + Evaluación + Ablation Study | `CERRADA` (nivel B completo) | `APROBADO CON CONDICIONES` (P1 resueltos) | `docs/phases/FASE_4_ENTREGABLE.md` |
 | Fase 5 | API FastAPI + Observabilidad + UI React Split-Screen | `CERRADA` (en `main`) | `APROBADO CON CONDICIONES` (P1 aplicados) | `docs/phases/FASE_5_ENTREGABLE.md` |
-| Fase 6 | CI/CD + Demo 0 € + README Case Study 2027 | `EN CURSO` | Pre-revisión del plan: `APROBADO CON CONDICIONES` (ronda 2) | — |
+| Fase 6 | CI/CD + Demo pública (HF PRO) + README Case Study 2027 | `EN CURSO` | Pre-revisión del plan v3: `APROBADO CON CONDICIONES` | — |
 
 ---
 
