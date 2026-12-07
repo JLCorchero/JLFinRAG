@@ -9,7 +9,20 @@ type EvidenceInspectorProps = {
   selectedChunkId: string | null
 }
 
+// Defensa en profundidad: solo se enlazan URLs http(s); cualquier otro esquema
+// (javascript:, data:, vbscript:...) devuelve null y no se renderiza como enlace.
+export function safeExternalUrl(raw: string): string | null {
+  try {
+    const url = new URL(raw)
+    return url.protocol === "https:" || url.protocol === "http:" ? raw : null
+  } catch {
+    return null
+  }
+}
+
 export function EvidenceInspector({ citation, response, selectedChunkId }: EvidenceInspectorProps) {
+  const officialHref = citation ? safeExternalUrl(citation.url_oficial) : null
+
   if (!response) {
     return (
       <div className="empty-inspector">
@@ -32,17 +45,21 @@ export function EvidenceInspector({ citation, response, selectedChunkId }: Evide
           <article aria-label="Cita seleccionada">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="citation-label">{citation.label}</span>
-              <a
-                className="official-link"
-                href={citation.url_oficial}
-                rel="noopener noreferrer"
-                target="_blank"
-              >
-                Ver en fuente oficial
-                <svg aria-hidden="true" className="size-3.5" fill="none" viewBox="0 0 16 16">
-                  <path d="M6 3h7v7m0-7L6 10m3-4H3v7h7v-3" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.4" />
-                </svg>
-              </a>
+              {officialHref ? (
+                <a
+                  className="official-link"
+                  href={officialHref}
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  Ver en fuente oficial
+                  <svg aria-hidden="true" className="size-3.5" fill="none" viewBox="0 0 16 16">
+                    <path d="M6 3h7v7m0-7L6 10m3-4H3v7h7v-3" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.4" />
+                  </svg>
+                </a>
+              ) : (
+                <span className="gate-note">Enlace oficial no disponible</span>
+              )}
             </div>
             <blockquote className="evidence-text mt-4">{citation.text}</blockquote>
           </article>

@@ -13,6 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 def test_openapi_snapshot(fake_deps: ApiDeps) -> None:
     schema = create_app(fake_deps).openapi()
+    assert "/api/query" in schema["paths"]
     assert "/api/health" in schema["paths"]
     assert "/api/eval/summary" in schema["paths"]
     snapshot_path = REPO_ROOT / "docs/api/openapi.json"

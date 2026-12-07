@@ -99,13 +99,8 @@ def create_app(
             try:
                 return request.app.state.api_deps.engine.answer(body)
             except Exception as exc:
-                request_id = getattr(request.state, "request_id", None)
-                logger.exception(
-                    "Fallo del motor de consulta (%s; request_id=%s)",
-                    type(exc).__name__,
-                    request_id,
-                    exc_info=False,
-                )
+                # Solo el tipo de excepción: ni la consulta ni el mensaje (pueden llevar datos).
+                logger.error("Fallo del motor de consulta (%s).", type(exc).__name__)
                 raise HTTPException(
                     status_code=503,
                     detail=_QUERY_SERVICE_UNAVAILABLE,

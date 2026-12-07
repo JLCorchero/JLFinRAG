@@ -1,23 +1,11 @@
-import openApiSchema from "../../../docs/api/openapi.json?raw"
-
 import type { components } from "@/api/schema"
 
 type Norma = components["schemas"]["Norma"]
 
-type OpenApiNormaSchema = {
-  components?: { schemas?: { Norma?: { enum?: Norma[] } } }
-}
-
-const schema = JSON.parse(openApiSchema) as OpenApiNormaSchema
-const enumValues = schema.components?.schemas?.Norma?.enum
-
-if (!enumValues) throw new Error("El esquema OpenAPI no define el enum Norma")
-
-export const NORMA_OPTIONS: readonly Norma[] = enumValues
-
 // Mismas etiquetas cortas que las citas (docs/corpus/catalog.yaml, short_label). El tipo
-// Record<Norma, string> hace que tsc falle si el enum gana una norma sin etiqueta.
-const NORMA_LABELS: Record<Norma, string> = {
+// Record<Norma, string> (con `satisfies`) hace que tsc falle si el enum del esquema cambia:
+// falta una etiqueta si gana una norma, o sobra una clave si la pierde.
+const NORMA_LABELS = {
   AI_ACT: "Reglamento IA",
   DORA: "DORA",
   MICA: "MiCA",
@@ -28,7 +16,11 @@ const NORMA_LABELS: Record<Norma, string> = {
   BDE_CIRCULAR_2_2016: "CBE 2/2016",
   BDE_CIRCULAR_5_2012: "CBE 5/2012",
   BDE_CIRCULAR_1_2026: "CBE 1/2026",
-}
+} satisfies Record<Norma, string>
+
+// Orden de presentación en los filtros. Las claves del mapa son el enum (sin importar el JSON de OpenAPI
+// en runtime, para no meter el esquema completo en el bundle).
+export const NORMA_OPTIONS = Object.keys(NORMA_LABELS) as Norma[]
 
 export function normaLabel(norma: Norma): string {
   return NORMA_LABELS[norma]

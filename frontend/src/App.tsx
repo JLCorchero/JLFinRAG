@@ -126,16 +126,14 @@ export default function App({ fetchImpl }: AppProps) {
         </div>
       </div>
 
+      <main id="contenido-principal">
       <div
         aria-labelledby="tab-consulta"
         hidden={tab !== "consulta"}
         id="panel-consulta"
         role="tabpanel"
       >
-      <main
-        className="mx-auto grid max-w-[90rem] grid-cols-1 items-start gap-5 px-4 py-5 sm:px-8 sm:py-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(24rem,0.92fr)]"
-        id="contenido-principal"
-      >
+      <div className="mx-auto grid max-w-[90rem] grid-cols-1 items-start gap-5 px-4 py-5 sm:px-8 sm:py-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(24rem,0.92fr)]">
         <section aria-labelledby="titulo-chat" className="panel min-w-0">
           <div className="panel-heading">
             <div>
@@ -180,7 +178,7 @@ export default function App({ fetchImpl }: AppProps) {
             selectedChunkId={selectedCitation?.chunk_id ?? null}
           />
         </section>
-      </main>
+      </div>
       </div>
 
       <div
@@ -204,6 +202,7 @@ export default function App({ fetchImpl }: AppProps) {
           </section>
         </div>
       </div>
+      </main>
 
       <footer className="mx-auto max-w-[90rem] px-5 pb-6 text-xs text-[#526561] sm:px-8">
         Respuestas basadas exclusivamente en el corpus normativo indexado.

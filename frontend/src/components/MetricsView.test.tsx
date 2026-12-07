@@ -184,4 +184,16 @@ describe("Pestaña Métricas & Ablation (T5.7)", () => {
     ).toBeTruthy()
     await waitFor(() => expect(screen.getByRole("heading", { name: "Chat normativo" })).toBeTruthy())
   })
+
+  it("P1-2: el landmark main y el skip-link siguen válidos al mostrar Métricas", async () => {
+    render(<App fetchImpl={routedFetch(evalRows)} />)
+    openMetrics()
+    await screen.findByRole("table", { name: "Nivel A" })
+
+    expect(screen.getByRole("main")).toBeTruthy()
+    const skip = screen.getByRole("link", { name: "Saltar al contenido" })
+    expect(skip.getAttribute("href")).toBe("#contenido-principal")
+    expect(document.getElementById("contenido-principal")?.tagName).toBe("MAIN")
+    expect(document.querySelector(skip.getAttribute("href")!)).toBe(screen.getByRole("main"))
+  })
 })

@@ -100,6 +100,16 @@ describe("UI del chat y del Inspector de Evidencia (T5.6)", () => {
     expect(document.activeElement).toBe(second)
   })
 
+  it("Seguridad: no enlaza una url_oficial con esquema no http(s) y muestra el aviso", async () => {
+    const unsafe = structuredClone(answered)
+    unsafe.citations![0]!.url_oficial = "javascript:alert(1)"
+    await submitQuery(fetchFor(unsafe))
+
+    expect(await screen.findByText("Enlace oficial no disponible")).toBeTruthy()
+    expect(document.querySelector('a[href="javascript:alert(1)"]')).toBeNull()
+    expect(screen.queryByRole("link", { name: "Ver en fuente oficial" })).toBeNull()
+  })
+
   it.each(abstentions)("CA3: la fixture %s muestra abstención, motivo y traza sin citas", async (fixture, reason) => {
     const response = readFixture<FinRAGResponse>(fixture)
     const fetchImpl = fetchFor(response)
