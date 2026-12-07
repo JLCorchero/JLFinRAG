@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
@@ -174,8 +174,11 @@ class MetricCI(BaseModel):
         return self
 
 
-class EvalReport(BaseModel):
-    """Una ejecución de una configuración del ablation sobre un split del dataset."""
+class EvalReportSummary(BaseModel):
+    """Resumen de una ejecución del ablation, sin ``per_case`` (ADR-005 D2).
+
+    Es lo que sirve ``GET /api/eval/summary``. ``EvalReport`` hereda de él y añade ``per_case``.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -188,6 +191,7 @@ class EvalReport(BaseModel):
     tau: float | None = Field(default=None, ge=0.0, le=1.0, allow_inf_nan=False)
     embedding_model: NonEmptyStr
     reranker_model: OptionalStr = None
+    reranker_backend: OptionalStr = None
     llm_model: OptionalStr = None
     generator_provider: OptionalStr = None
     judge_provider: OptionalStr = None
@@ -199,22 +203,22 @@ class EvalReport(BaseModel):
     latency: LatencyMetrics
     confidence_intervals: dict[str, MetricCI] = Field(default_factory=dict)
     deterministic_generation_failures: list[str] = Field(default_factory=list)
-    per_case: list[EvalCaseResult]
 
     @model_validator(mode="after")
-    def _check(self) -> Self:
-        if len(self.per_case) != self.n_cases:
-            raise ValueError("n_cases debe ser igual a len(per_case)")
-        case_ids = [item.case_id for item in self.per_case]
-        if len(case_ids) != len(set(case_ids)):
-            raise ValueError("los case_id en per_case deben ser únicos")
+    def _check_config(self) -> Self:
         if self.mode is RetrievalMode.HYBRID_RERANK:
             if self.tau is None:
                 raise ValueError("los informes hybrid_rerank deben registrar tau")
             if self.reranker_model is None:
                 raise ValueError("los informes hybrid_rerank deben registrar reranker_model")
-        elif self.tau is not None or self.reranker_model is not None:
-            raise ValueError("los informes dense e hybrid no admiten tau ni reranker_model")
+        elif (
+            self.tau is not None
+            or self.reranker_model is not None
+            or self.reranker_backend is not None
+        ):
+            raise ValueError(
+                "los informes dense e hybrid no admiten tau, reranker_model ni reranker_backend"
+            )
         if self.generation is not None and (
             self.generation.faithfulness is not None or self.generation.answer_relevancy is not None
         ):
@@ -240,4 +244,41 @@ class EvalReport(BaseModel):
                         f"el modelo juez ({self.judge_llm_model}) debe ser distinto del modelo "
                         f"generador ({self.llm_model}) cuando comparten proveedor"
                     )
+        return self
+
+
+class EvalReport(EvalReportSummary):
+    """Una ejecución de una configuración del ablation sobre un split del dataset."""
+
+    per_case: list[EvalCaseResult]
+
+    @model_validator(mode="after")
+    def _check_cases(self) -> Self:
+        if len(self.per_case) != self.n_cases:
+            raise ValueError("n_cases debe ser igual a len(per_case)")
+        case_ids = [item.case_id for item in self.per_case]
+        if len(case_ids) != len(set(case_ids)):
+            raise ValueError("los case_id en per_case deben ser únicos")
+        return self
+
+
+class AblationRow(BaseModel):
+    """Fila del ablation servida por ``GET /api/eval/summary`` (ADR-005 D2).
+
+    ``status == "final"`` si y solo si hay ``report``; una fila incompleta nunca publica números.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    nivel: Literal["A", "B"]
+    fila: NonEmptyStr
+    etiqueta: NonEmptyStr
+    nota: OptionalStr = None
+    status: Literal["final", "incompleta"]
+    report: EvalReportSummary | None = None
+
+    @model_validator(mode="after")
+    def _check_status(self) -> Self:
+        if (self.status == "final") != (self.report is not None):
+            raise ValueError("status='final' exige report y status='incompleta' exige report=None")
         return self

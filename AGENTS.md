@@ -182,7 +182,7 @@ Las mejoras internas que respetan el contrato de `SPEC.md` las aprueba Opus 5.5.
   1. Opus 5.5 actualiza `SPEC.md` y fija los criterios de aceptación de cada ticket (200–400 líneas de producción). La parte estable (`SPEC.md`, reglas) va al principio del prompt, para el *prompt caching*.
   2. Si hay fuentes externas, los fixtures se derivan de una inspección en solo lectura del esquema real, sin datos privados.
   3. **Entrega 1:** el implementador escribe al menos un test por criterio, con casos negativos y de borde, y stubs mínimos. Entrega la salida en rojo, con fallos por aserción y no por colección, y se detiene. Opus 5.5 solo escribe los tests él mismo si el ticket es crítico o tiene menos de 50 líneas.
-  4. Opus 5.5 revisa con los criterios del paso 2 de §3: rechaza tests tautológicos y mocks que sustituyan la lógica bajo prueba, y exige tests de propiedades con semilla en los módulos críticos. Si aprueba, commitea `test(T<N>): tests en rojo (Entrega 1)` con la salida en el cuerpo.
+  4. Opus 5.5 revisa con los criterios del paso 2 de §3: rechaza tests tautológicos y mocks que sustituyan la lógica bajo prueba, y exige tests de propiedades con semilla en los módulos críticos. **Filtro anti-falsos rojos** (auditoría de procesos de la Fase 5): ¿pasaría el test una implementación correcta?; el setup no pisa el caso negativo, no hay globs amplios y los datos de los fakes son coherentes con el criterio; si el test fija comportamiento interno de un framework o SDK, se verifica con Context7 o con la librería real. Si aprueba, commitea `test(T<N>): tests en rojo (Entrega 1)` con la salida en el cuerpo.
 - **Etapa 2: TDD en verde.**
   1. **Entrega 2:** la implementación mínima que pone en verde `make check`.
   2. **Canal de cambio de tests:** el implementador no puede tocar tests ni `SPEC.md` por su cuenta. Si cree que un test está mal, se detiene y pregunta (`ask`). Opus 5.5 lo documenta y commitea el test ajustado, en rojo, antes de seguir. Los cambios solo de formato de `ruff` se declaran en el commit `feat`.
@@ -213,12 +213,15 @@ Las mejoras internas que respetan el contrato de `SPEC.md` las aprueba Opus 5.5.
   - En `make check` (milisegundos, sin modelos ni red): `backend/tests/eval/test_config_consistency.py` comprueba que `tau.json["default"]` coincide con el reranker por defecto del código, que todos los `run_id` no nulos de `ablation_manifest.yaml` existen como informes FINAL en `eval/reports/` y que `/api/eval/summary` marca las filas incompletas.
   - En CI (Fase 6), solo si cambian `retrieval/`, `api/` o `eval/config/`: el smoke determinista de la capa 1 (sin LLM) con umbrales mínimos de no regresión.
 - **TDD en la Fase 5:** estricto en FastAPI, contratos OpenAPI y la lógica de estado y citas del frontend. La maquetación visual se cubre con humo, `tsc --noEmit` y `npm run build`.
+  - **Lógica de estado del frontend:** los criterios incluyen casos de carrera y de mismo tick (doble envío, respuesta tardía tras `abort`).
+  - **Checklist mínimo de la maquetación exenta** (en los tests de interacción que ya se escriben): enlaces externos solo `http`/`https`; cero `dangerouslySetInnerHTML`; `<main>` y skip-link operativos en todas las pestañas o vistas; no importar artefactos pesados del repo (p. ej. `openapi.json`) en el bundle.
 - **Observabilidad verificable (Fase 5):** en los tickets de API y observabilidad, los criterios de aceptación fijan los spans y atributos obligatorios de Phoenix (`stage.retrieval`, `stage.rerank`, `stage.gate`, `stage.llm`, `stage.verifier`, `abstention_reason`, `error_kind`), verificados en `make check` con un exportador OpenTelemetry en memoria (sin servicio externo).
 - **TDD en la Fase 6:** los tickets de infraestructura, CI y despliegue (Docker, GitHub Actions, HF Spaces) quedan exentos del ciclo estricto de dos commits, igual que la maquetación visual; se validan con su smoke real (build, job en verde, despliegue que responde).
 - **Skills del proyecto** (`.agents/skills/`, instaladas por el usuario el 2026-12-05):
   - **Cuándo se usan:**
     - `python-testing-patterns`: Entrega 1 (tests en rojo) y revisión de tests.
     - `pydantic`: contratos y modelos de la API.
+    - `fastapi` (oficial, la de referencia; instalada el 2026-12-06): API, inyección, OpenTelemetry nativo y servir el frontend con `app.frontend()`. `fastapi-python` y `fastapi-templates` solo como apoyo; si chocan con `fastapi`, ADR-005 o el diseño del ticket, prevalecen estos.
     - `frontend-design`, `accessibility` (WCAG 2.2) y `seo`: frontend de la Fase 5.
     - `pandas-data-analysis` y `machine-learning`: análisis de evaluación y calibración.
   - **Cómo se transmiten:** Opus 5.5 las aplica en su revisión. Cada spec de ticket nombra las skills que el worker debe leer (`.agents/skills/<skill>/SKILL.md`) antes de la Entrega 1.

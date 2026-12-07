@@ -8,32 +8,24 @@
 ---
 
 ## 1. Foto Actual (Snapshot)
-- **Última actualización:** 2026-12-05
-- **Fase activa:** Fase 4 **CERRADA en rama** (`fase-4-eval`, pendiente del merge a `main` con el visto bueno del usuario).
-  - Dataset dorado `golden_v1`: 80 casos, split 24 `calibration` / 56 `test`.
-  - Recuperación determinista (T4.8a).
-  - Ablation de nivel A completo; nivel B con B3 y B4 FINAL.
-  - Reranker por defecto `bge-reranker-v2-m3` onnx-int8 (τ 0,1212).
-  - Auditoría de cierre de Neon: `APROBADO CON CONDICIONES` (0 P0).
-  - Siguiente: Fase 5 con el protocolo v2.1 (AGENTS.md §6).
-- **Rama / remoto:** `fase-4-eval` → `main` · `github.com/JLCorchero/JLFinRAG` (privado) · run de Orca `run_c0b2d86477dc`.
-- **Equipo:**
-  - Hasta la Fase 4: Opus 5.5 orquesta, Hydrogen implementa, Haiku da soporte y Neon audita.
-  - Desde la Fase 5 (§6): Haiku 5.5 (Implementador A) y GPT-6 Luna vía OpenCode (Implementador B).
-  - Todos en `medium`.
-- **Última auditoría:** Fase 4, `APROBADO CON CONDICIONES` (0 P0, 2 P1, 3 P2), en `docs/phases/audits/FASE_4_auditoria.md`.
-  - P1-1 (τ verificado tras T4.8a + `default` de `tau.json`) y P1-2 (`MEMORY.md`): resueltos por Opus 5.5.
-  - P2-1 y P2-2 aplicados. P2-3 (`reranker_backend` en `EvalReport`) se aplaza a la Fase 5.
+- **Última actualización:** 2026-12-07
+- **Fase activa:** Fase 5 **CERRADA en rama** (`fase-5-api-ui`, pendiente del merge a `main` con el visto bueno del usuario).
+  - API FastAPI (`/api/query`, `/api/health`, `/api/eval/summary`) con `create_app(deps, *, tracer_provider)` y snapshot `docs/api/openapi.json`.
+  - Spans por etapa (OpenTelemetry nativo + Phoenix local opcional, `--profile obs`).
+  - Frontend React 19 + Vite + TS + Tailwind 4 + shadcn: split-screen, Inspector con traza frente a τ y pestaña Métricas & Ablation.
+  - Contract testing OpenAPI ↔ `schema.d.ts` ↔ fixtures Pydantic en `make check`.
+  - Auditoría de cierre de Neon: `APROBADO CON CONDICIONES` (0 P0); P1 aplicados en 859bf3f.
+  - Siguiente: Fase 6 (CI, deploy 0 € en HF Spaces + Qdrant Cloud, README Case Study).
+- **Rama / remoto:** `fase-5-api-ui` → `main` · `github.com/JLCorchero/JLFinRAG` (privado) · run de Orca `run_c0b2d86477dc`.
+- **Equipo (protocolo v2.1, AGENTS.md §6):** Opus 5.5 orquesta; Haiku 5.5 (Implementador A, subagente o worker Orca); GPT-6 Luna vía OpenCode `github-copilot/gpt-6-luna` (Implementador B); Neon audita. Todos en `medium`.
+- **Última auditoría:** Fase 5, `APROBADO CON CONDICIONES` (0 P0, 2 P1, 3 P2), en `docs/phases/audits/FASE_5_auditoria.md`.
+  - P1-1 (`safeExternalUrl`) y P1-2 (`<main>` común a las pestañas): aplicados.
+  - P2-1 y P2-3 aplicados; P2-2 (miga de pan en el Inspector) descartado por YAGNI.
 - **Bloqueantes (`P0`) abiertos:** ninguno.
 - **Siguiente acción exacta:**
-  1. Nivel B COMPLETO (B1–B5) en main (b590e22).
-  2. Arrancar la Fase 5:
-     - crear `SPEC.md` (índice de punteros ≤ 100 líneas, sin valores mutables);
-     - aplicar los complementos de AGENTS.md §6.5 (2026-12-06, propuesta de Neon): contract testing OpenAPI, spans de Phoenix verificados en memoria y `test_config_consistency.py` (este, primer ticket candidato);
-     - plan de tickets con pre-revisión de Neon;
-     - primer ticket acotado para Luna (`/api/health` + `/api/eval/summary`, que lee el manifiesto del ablation);
-     - nuevo SLO de la demo: p50 ≤ 25 s / p95 ≤ 35 s, a medir en HF Spaces.
-- **Candidatos de alcance (no aprobados):** `finrag-mcp` (servidor MCP sobre el core, Fase 5/6). Requiere ADR y la aprobación del usuario.
+  1. Merge de `fase-5-api-ui` a `main` (con visto bueno del usuario).
+  2. Fase 6: plan de tickets con pre-revisión de Neon. Incluye: Dockerfile único (backend + `app.frontend()` con el build de Vite, no-root), GitHub Actions (`make check` + smoke de capa 1 sin LLM), deploy HF Spaces + Qdrant Cloud, medir el SLO (p50 ≤ 25 s / p95 ≤ 35 s) y ajustar latencia (D4: top-k / `max_length` con recalibración de τ), probar Gemini como primario frente a `llm_declined` de gpt-oss-20b, README Senior.
+- **Candidatos de alcance (no aprobados):** `finrag-mcp` (servidor MCP sobre el core). Requiere ADR y la aprobación del usuario.
 
 ---
 
@@ -44,7 +36,7 @@
 - **SDD + TDD desde T4.5:** dos commits por ticket (`test(T<N>)` en rojo tal como se aprobó → `feat(T<N>)`). Desde la Fase 5 rige el protocolo v2.1 (AGENTS.md §6): Etapas 1–5, filtro YAGNI y scope lock en la ronda 2.
 - **Esfuerzo:** todos los agentes en `medium`, nunca `high` salvo orden del usuario.
 - **Excepción de coste solo para la evaluación:** el juez RAGAS es Claude Haiku 5.5 (< 1 $). El producto sigue a 0 €. Ver la revisión de la Fase 4 en ADR-003.
-- **Auditoría con bucle directo** Neon → Hydrogen (AGENTS.md §3.4) bajo **rutas protegidas** (§3.1); Opus revisa `git diff --stat` y el diff final antes de commitear. Desde la Fase 5, añadir los endpoints FastAPI a las rutas protegidas.
+- **Auditoría** (AGENTS.md §6.4, Etapa 3): Neon audita; los `aplicable-directo` los aplica el implementador (Haiku o Luna) y los que tocan **rutas protegidas** (§3.1, incluidos `api/` y `docs/api/openapi.json`) los aplica Opus; Opus revisa `git diff --stat` y el diff final antes de commitear.
 - `docs/DIARIO_TECNICO.md` es **personal**: solo en local, en `.gitignore`, nunca se publica.
 
 ---
@@ -69,11 +61,11 @@
 | Reranker | **`BAAI/bge-reranker-v2-m3` onnx-int8 por defecto** (lote 2, `max_length` 512, top-k 10, τ 0,1212, señal `max`); perfil rápido MiniLM fp32 (τ 0,2765); τ por reranker en `eval/config/tau.json`; SLO de la demo p50 ≤ 25 s / p95 ≤ 35 s; cambiar top-k, `max_length` o backend obliga a recalibrar y volver a ejecutar `test` | `ADR-004` (rev. Fase 4) |
 | LLM | Groq (`openai/gpt-oss-20b`) → Gemini 3.8 Flash → OpenRouter (`ernie-5.5-flash-preview:free`); SDK `openai` + `google-genai` sin reintentos internos; timeout 10 s; caché en disco; traza `GenerationTrace` | `ADR-001` (rev. Fase 3) |
 | Frontend | Vite + React + TS + Tailwind + shadcn/ui; tipos generados desde OpenAPI; sin streaming en v1 | `ADR-002` |
-| API | `POST /api/query`, `GET /api/health`, `GET /api/eval/summary` | `ADR-002` |
+| API | `POST /api/query` (lock, 503 limpio), `GET /api/health`, `GET /api/eval/summary` → `list[AblationRow]`; τ servido desde `tau.json` | `ADR-002`, `ADR-005` |
 | Deploy | Un contenedor en HF Spaces (backend + estáticos) + Qdrant Cloud Free | `ADR-002` |
 | Citas / Abstención | Gate τ pre-LLM + verificador post-LLM estructural (JSON, citas existentes = chunk recuperado, claims con cita, answer derivado). Sin θ léxico en v1 | `ADR-003` |
 | Evaluación | Recall@5, MRR, NDCG@5, RAGAS (juez Claude Haiku 5.5; alternativa gratuita Groq qwen), Citation P/R, Abstention F1, P50/P95, IC95 por bootstrap; `ABLATION.md` desde el manifiesto (`make ablation`) | `ADR-003` (rev. Fase 4) |
-| Observabilidad | Arize Phoenix (local) | `ADR-001` |
+| Observabilidad | OpenTelemetry nativo de FastAPI + Arize Phoenix local opcional; `tracer_provider` inyectable, nunca global; spans sin texto de usuario | `ADR-005` D3 |
 
 ---
 
@@ -84,25 +76,20 @@
 | Fase 1 | Corpus (10 docs) + Parser Legal + Chunking por Artículo | `CERRADA` | `APROBADO CON CONDICIONES` (integradas) | `docs/phases/FASE_1_ENTREGABLE.md` |
 | Fase 2 | Indexación Qdrant Híbrida (RRF) + Reranker | `CERRADA` | `APROBADO CON CONDICIONES` (bucle directo aplicado) | `docs/phases/FASE_2_ENTREGABLE.md` |
 | Fase 3 | Generación + Citas Verificadas + Gate "No lo sé" | `CERRADA` | `APROBADO CON CONDICIONES` (bucle directo aplicado) | `docs/phases/FASE_3_ENTREGABLE.md` |
-| Fase 4 | Dataset Dorado (80) + Evaluación + Ablation Study | `CERRADA` (B1/B2/B5 en curso) | `APROBADO CON CONDICIONES` (P1 resueltos) | `docs/phases/FASE_4_ENTREGABLE.md` |
-| Fase 5 | API FastAPI + Observabilidad + UI React Split-Screen | `PENDIENTE` | `PENDIENTE` | — |
+| Fase 4 | Dataset Dorado (80) + Evaluación + Ablation Study | `CERRADA` (nivel B completo) | `APROBADO CON CONDICIONES` (P1 resueltos) | `docs/phases/FASE_4_ENTREGABLE.md` |
+| Fase 5 | API FastAPI + Observabilidad + UI React Split-Screen | `CERRADA` (merge pendiente) | `APROBADO CON CONDICIONES` (P1 aplicados) | `docs/phases/FASE_5_ENTREGABLE.md` |
 | Fase 6 | CI/CD + Deploy 0 € + README Case Study 2027 | `PENDIENTE` | `PENDIENTE` | — |
 
 ---
 
 ## 6. Hallazgos Pendientes del Auditor (`P0` / `P1`)
 - **`P0`:** ninguno.
-- **Abiertos para la Fase 5:**
-  - `reranker_backend` en `EvalReport` (P2-3 de la Fase 4; ruta protegida).
-  - `/api/eval/summary` debe leer `eval/config/ablation_manifest.yaml`, no escanear `eval/reports/`.
-  - No publicar `/api/eval/summary` ni el README con filas `pendiente`.
-  - Distinguir en Phoenix los fallos internos del verificador frente a `provider_error`.
-  - Bajar la latencia de bge INT8 sin tocar `test`: top-k menor y `max_length` 512 elegidos con `calibration`, y UX por etapas.
-- **Cerrados en la Fase 4:**
-  - P1-10: variante de ámbito del RTS, no adoptada por resultado negativo.
-  - P1-11: τ en logits por reranker.
-  - No determinismo de la recuperación.
-- **Backlog:** Dockerfile no-root (Fase 6), detección temprana de `chunk_id` duplicados.
+- **Para la Fase 6:**
+  - Latencia: 24–120 s por consulta en el Mac Intel (CPU); medir en HF Spaces y bajar top-k / `max_length` recalibrando τ en `calibration` (D4).
+  - `gpt-oss-20b` se abstiene (`llm_declined`) en preguntas libres con buena recuperación; probar Gemini como primario y documentar Citation Recall / Abstention F1.
+  - Gate de publicación: 0 filas `incompleta` en `/api/eval/summary` (hoy 0).
+- **Cerrados en la Fase 5:** `reranker_backend` en `EvalReportSummary`; `/api/eval/summary` desde el manifiesto; `verifier_error` frente a `provider_error` en spans; bundle sin `openapi.json` (323 → 284 kB).
+- **Backlog:** Dockerfile no-root (Fase 6), detección temprana de `chunk_id` duplicados, miga de pan en el Inspector (P2-2 F5).
 - **Deuda conocida:**
   - DORA está indexado en su versión original (Cellar no sirve el consolidado).
   - Hay 9 fórmulas en imagen del BOE que no se pueden citar.
@@ -111,20 +98,22 @@
 ---
 
 ## 7. Métricas del Sistema (Ablation Study, `test` 56 casos; detalle en `eval/reports/ABLATION.md`)
-| Configuración | Recall@5 | MRR | AbstF1 capa 1 | Citation Rec. (B) | AbstF1 e2e (B) | Faithfulness (B) | P50 recuperación |
+| Configuración | Recall@5 | MRR | AbstF1 capa 1 | Citation Rec. (B) | AbstF1 e2e (B) | Faithfulness (B) | P50 e2e (B) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Dense solo | 0,838 | 0,818 | — | pend. | pend. | pend. | 0,5 s |
-| Híbrido RRF | 0,875 | 0,825 | — | pend. | pend. | pend. | 0,5 s |
-| + MiniLM fp32 (τ 0,2765) | 0,875 | 0,817 | 0,757 | 0,663 | 0,762 | 0,955 | 2,0 s |
-| **+ bge onnx-int8 (τ 0,1212, por defecto)** | **0,925** | **0,963** | **0,769** | **0,825** | **0,865** | 0,907 | 18,4 s |
-| + bge fp32 (techo) | 0,913 | 0,958 | 0,741 | pend. (B5) | pend. | pend. | 16,9 s |
+| Dense solo | 0,838 | 0,818 | — | 0,775 | 0,821 | 0,945 | 3,7 s* |
+| Híbrido RRF | 0,875 | 0,825 | — | 0,800 | 0,889 | 0,921 | 0,5 s* |
+| + MiniLM fp32 (τ 0,2765) | 0,875 | 0,817 | 0,757 | 0,663 | 0,762 | 0,955 | 1,9 s* |
+| **+ bge onnx-int8 (τ 0,1212, servida)** | **0,925** | **0,963** | **0,769** | **0,825** | **0,865** | 0,907 | 16,6 s |
+| + bge fp32 (techo) | 0,913 | 0,958 | 0,741 | 0,825 | 0,889 | 0,897 | 29,7 s |
+
+\* Latencias dominadas por la caché del LLM.
 
 ---
 
 ## 8. Comandos Rápidos de Verificación
 ```bash
-make install        # uv sync --all-groups
-make check          # ruff + format + pytest sin red, pesos ni servidor (626 passed, 13 deselected)
+make install        # uv sync --all-groups + npm ci (frontend)
+make check          # ruff + format + pytest (717 passed) + frontend-check (deriva OpenAPI, tsc, vitest 63, build)
 uv run pytest -m corpus -o addopts="-q --strict-markers"   # integridad del corpus real (12)
 uv run pytest --cov=finrag.contracts --cov-report=term-missing
 make ingest         # descarga + parseo + chunking → data/processed/chunks.jsonl (sha256 3388ebdb…)
@@ -140,7 +129,11 @@ docker compose run --rm ml uv run python -m finrag.retrieval search "<consulta>"
 make ask Q="¿Qué exige DORA sobre copias de seguridad?"   # TAU ?= 0.1212 (bge onnx-int8)
 docker compose run --rm ml uv run pytest backend/tests/generation/test_e2e_real.py -m "network and models and corpus and qdrant" -o addopts="-q --strict-markers -s"
 git tag bench-<id> && git push origin bench-<id>       # benchmark del reranker en GitHub Actions (bench-minilm-* = solo MiniLM)
-# Frontend (Fase 5):  cd frontend && npm run build
+# Fase 5: API + UI
+make openapi        # regenera docs/api/openapi.json y frontend/src/api/schema.d.ts (cambio de API pública: se escala)
+docker compose run --rm -p 8000:8000 ml uv run uvicorn --factory finrag.api.app:create_app --host 0.0.0.0 --port 8000
+npm --prefix frontend run dev                          # http://localhost:5173, proxy /api → :8000
+docker compose --profile obs up -d phoenix             # Phoenix en :6006 (PHOENIX_COLLECTOR_ENDPOINT=http://phoenix:6006/v1/traces en ml)
 # Evaluación (Fase 4): docker compose run --rm -e GIT_SHA=$(git rev-parse --short HEAD) ml uv run python -m eval.run --split test --mode hybrid_rerank --gate-signal max --top-k-candidates 10 --judge anthropic --min-interval-s 60 --tau-file eval/config/tau.json
 make ablation       # regenera eval/reports/ABLATION.md desde eval/config/ablation_manifest.yaml
 # Calibración de τ (solo calibration): docker compose run --rm ml uv run python -m eval.calibrate --reranker-model <m> --reranker-backend <b>

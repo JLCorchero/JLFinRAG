@@ -6,6 +6,8 @@ import math
 import time
 from pathlib import Path
 
+from opentelemetry.trace import NoOpTracerProvider, TracerProvider
+
 from finrag.contracts.legal import Norma
 from finrag.contracts.retrieval import (
     QueryFilters,
@@ -53,11 +55,14 @@ class Retriever:
         settings: RetrievalSettings,
         *,
         catalog_path: Path = DEFAULT_CATALOG_PATH,
+        tracer_provider: TracerProvider | None = None,
     ) -> None:
         self._searcher = searcher
         self._reranker = reranker
         self._settings = settings
         self._catalog_path = catalog_path
+        provider = tracer_provider if tracer_provider is not None else NoOpTracerProvider()
+        self._tracer = provider.get_tracer("finrag")
         self._catalog_titles: dict[Norma, str] | None = None
 
     def retrieve(
@@ -84,7 +89,14 @@ class Retriever:
             if not math.isfinite(effective_tau) or not (0.0 <= effective_tau <= 1.0):
                 raise ValueError("El umbral tau debe estar en el rango [0, 1]")
 
-        stage1 = self._searcher.search(query_clean, filters, mode)
+        with self._tracer.start_as_current_span(
+            "stage.retrieval",
+            record_exception=False,
+            set_status_on_exception=False,
+        ) as span:
+            span.set_attribute("retrieval.mode", mode.value)
+            stage1 = self._searcher.search(query_clean, filters, mode)
+            span.set_attribute("retrieval.candidates", len(stage1.hits))
 
         if not stage1.hits:
             rerank_ms = 0.0 if mode is RetrievalMode.HYBRID_RERANK else None
@@ -156,9 +168,17 @@ class Retriever:
             )
             for hit in stage1.hits
         ]
-        t_rerank = time.perf_counter()
-        scores = self._reranker.score(query_clean, passages)
-        rerank_ms = (time.perf_counter() - t_rerank) * 1000.0
+        top_n = min(len(stage1.hits), self._settings.top_k_final)
+        with self._tracer.start_as_current_span(
+            "stage.rerank",
+            record_exception=False,
+            set_status_on_exception=False,
+        ) as span:
+            span.set_attribute("rerank.model", self._reranker.model_name)
+            span.set_attribute("rerank.top_n", top_n)
+            t_rerank = time.perf_counter()
+            scores = self._reranker.score(query_clean, passages)
+            rerank_ms = (time.perf_counter() - t_rerank) * 1000.0
 
         ranked = sorted(
             zip(stage1.hits, scores, strict=True),
