@@ -8,29 +8,19 @@
 ---
 
 ## 1. Foto Actual (Snapshot)
-- **Última actualización:** 2026-12-07
-- **Fase activa:** **Fase 6 EN CURSO** (rama `fase-6-ci-deploy`). Fase 5 cerrada y fusionada en `main`.
-  - Plan v3 (`docs/phases/FASE_6_PLAN_TICKETS.md`): el usuario subió el tope de la demo pública a ≤ 15 €/mes; elige **HF PRO** (Space Docker cpu-basic) + Qdrant Cloud Free (ping semanal) + LLM con créditos prepagados; local sigue a 0 €. Neon: `APROBADO CON CONDICIONES` (0 P0), hallazgos integrados.
-  - Hecho: T6.0/T6.0b (plan, ADR-006 v3), T6.1 (grabador de la demo, respaldo), T6.2 (rate limit 4/min + 150/día, 429), T6.3 (frontend servido por FastAPI + `docker/app.Dockerfile`; la imagen copia el ONNX calibrado desde `docker/models/onnx/`, sha256 00b83a14…), T6.4 (CI `check.yml` + `qdrant-keepalive.yml`).
-  - T6.5 casi cerrado (2026-12-07):
-    - Qdrant Cloud (eu-central-1) tiene 1.523 puntos con el alias `finrag_chunks`.
-    - Space **privado** `JLCorchero/finrag` (cpu-basic), desplegado con `make deploy-space SPACE=JLCorchero/finrag`. Secretos: Qdrant, Groq y OpenRouter; variable `PROVIDER_ORDER=groq,openrouter`; Gemini no está, porque su capa gratuita entrena con los datos.
-    - El ONNX va en el repo de modelo **público** `JLCorchero/bge-reranker-v2-m3-onnx-int8` (rev `c92dcde…`, decisión del usuario), porque el repo del Space admite 1 GB.
-    - Smoke en el Space: build de 150 s, health ok, 11 filas sin incompletas y UI 200. Trampa abstenida (56 s, primera consulta) y DORA con cita (32 s). Un `X-Forwarded-For` falso no evita el 429.
-    - Secretos de Qdrant en GitHub; el ping manual solo es posible tras el merge a `main`.
-  - T6.6 cerrado (2026-12-07):
-    - D3: p50 21,9 s y p95 24,9 s en el Space; se cumple el SLO y no se prueban variantes. Informe en `eval/reports/latency_space_bge-int8_k10_20261207.json`.
-    - D1: no se pudo medir, porque la capa gratuita de Gemini devolvió 429 en todas las llamadas. El usuario decidió **mantener Groq** (ADR-006 D1): la demo no usa LLM de pago y cuesta unos 10 €/mes (HF PRO).
-    - T6.6a: `eval.run --generator groq|gemini`.
-    - Demo no regrabada: nada que afecte a las respuestas cambió desde la grabación (68df37a).
-  - Ojo: `QDRANT_URL` en `.env` hace que el `ml` local apunte a Cloud; para trabajar en local hay que comentarla o sobrescribirla.
-- **Rama / remoto:** `fase-6-ci-deploy` → `main` · `github.com/JLCorchero/JLFinRAG` (privado) · run de Orca `run_c0b2d86477dc`.
+- **Última actualización:** 2026-12-08
+- **Fase activa:** **Fase 6 CERRADA y fusionada en `main`** (merge `036f883`). Proyecto completo (Fases 0–6).
+  - Demo: Space **privado** `JLCorchero/finrag` (HF PRO, cpu-basic). Qdrant Cloud Free (eu-central-1) con 1.523 puntos. LLM Groq gratuito (`PROVIDER_ORDER=groq,openrouter`). Gasto real unos 10 €/mes (HF PRO).
+    - Se redespliega con `make deploy-space SPACE=JLCorchero/finrag` (árbol limpio).
+    - El ONNX está en el repo de modelo público `JLCorchero/bge-reranker-v2-m3-onnx-int8` (rev `c92dcde…`).
+  - D3: p50 21,9 s y p95 24,9 s en el Space, dentro del SLO. D1: Gemini no medible (429 en su capa gratuita); se mantiene Groq por decisión del usuario.
+  - CI: `check.yml` en push/PR; `qdrant-keepalive.yml` semanal, probado a mano desde `main`. gitleaks: 0 hallazgos reales. Licencia MIT. README Senior + `docs/DESPLIEGUE.md`.
+  - Ojo: `QDRANT_URL` en `.env` hace que el `ml` local apunte a Cloud; para trabajar en local hay que comentarla.
+- **Rama / remoto:** `main` · `github.com/JLCorchero/JLFinRAG` (**privado** hasta la auditoría de seguridad del usuario).
 - **Equipo (protocolo Core v2.3.1, AGENTS.md §6):** Opus 5.5 orquesta; Haiku 5.5 (Implementador A, subagente o worker Orca); GPT-6 Luna vía OpenCode `github-copilot/gpt-6-luna` (Implementador B); Neon audita. Todos en `medium`.
-- **Última auditoría:** Fase 5, `APROBADO CON CONDICIONES` (0 P0, 2 P1, 3 P2), en `docs/phases/audits/FASE_5_auditoria.md`.
-  - P1-1 (`safeExternalUrl`) y P1-2 (`<main>` común a las pestañas): aplicados.
-  - P2-1 y P2-3 aplicados; P2-2 (miga de pan en el Inspector) descartado por YAGNI.
+- **Última auditoría:** Fase 6, `APROBADO CON CONDICIONES` (0 P0, 3 P1, 3 P2), en `docs/phases/audits/FASE_6_auditoria.md`. Todo aplicado; P1-3 (ADR-004) y P2-1 (`Retry-After` diario) escalados y aprobados por el usuario.
 - **Bloqueantes (`P0`) abiertos:** ninguno.
-- **Siguiente acción exacta:** T6.7 (gitleaks sobre todo el historial; con 0 hallazgos reales, el usuario hace públicos el repo y el Space); después T6.8 (README Senior), auditoría de Neon, merge a `main` y probar a mano el ping de Qdrant.
+- **Siguiente acción exacta:** el usuario lanza una auditoría de seguridad; después hace públicos el repo (`gh repo edit --visibility public`) y el Space. Pendiente: terminar el borrador de la web de portfolio.
 - **Carriles rápidos desde la última auditoría:** 0.
 - **Candidatos de alcance (no aprobados):** `finrag-mcp` (servidor MCP sobre el core). Requiere ADR y la aprobación del usuario.
 
@@ -85,18 +75,15 @@
 | Fase 3 | Generación + Citas Verificadas + Gate "No lo sé" | `CERRADA` | `APROBADO CON CONDICIONES` (bucle directo aplicado) | `docs/phases/FASE_3_ENTREGABLE.md` |
 | Fase 4 | Dataset Dorado (80) + Evaluación + Ablation Study | `CERRADA` (nivel B completo) | `APROBADO CON CONDICIONES` (P1 resueltos) | `docs/phases/FASE_4_ENTREGABLE.md` |
 | Fase 5 | API FastAPI + Observabilidad + UI React Split-Screen | `CERRADA` (en `main`) | `APROBADO CON CONDICIONES` (P1 aplicados) | `docs/phases/FASE_5_ENTREGABLE.md` |
-| Fase 6 | CI/CD + Demo pública (HF PRO) + README Case Study 2027 | `EN CURSO` | Pre-revisión del plan v3: `APROBADO CON CONDICIONES` | — |
+| Fase 6 | CI/CD + Demo pública (HF PRO) + README Case Study 2027 | `CERRADA` (en `main`) | `APROBADO CON CONDICIONES` (todo aplicado) | `docs/phases/FASE_6_ENTREGABLE.md` |
 
 ---
 
 ## 6. Hallazgos Pendientes del Auditor (`P0` / `P1`)
 - **`P0`:** ninguno.
-- **Para la Fase 6:**
-  - Latencia: 24–120 s por consulta en el Mac Intel (CPU); medir en runner de GitHub (2 vCPU) y aplicar la regla de ADR-004 (rev. Fase 6).
-  - `gpt-oss-20b` se abstiene (`llm_declined`) en preguntas libres con buena recuperación; probar Gemini como primario y documentar Citation Recall / Abstention F1.
-  - Gate de publicación: 0 filas `incompleta` en `/api/eval/summary` (hoy 0).
+- **Abiertos:** ninguno. Mejora opcional: evaluar Gemini vía OpenRouter con créditos (ADR-006 D1).
 - **Cerrados en la Fase 5:** `reranker_backend` en `EvalReportSummary`; `/api/eval/summary` desde el manifiesto; `verifier_error` frente a `provider_error` en spans; bundle sin `openapi.json` (323 → 284 kB).
-- **Backlog:** Dockerfile no-root (Fase 6), detección temprana de `chunk_id` duplicados, miga de pan en el Inspector (P2-2 F5).
+- **Backlog:** detección temprana de `chunk_id` duplicados, miga de pan en el Inspector (P2-2 F5).
 - **Deuda conocida:**
   - DORA está indexado en su versión original (Cellar no sirve el consolidado).
   - Hay 9 fórmulas en imagen del BOE que no se pueden citar.
