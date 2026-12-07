@@ -84,7 +84,8 @@ Lectura honesta: el reranker bge es lo que más mejora la recuperación (+5 pp d
 híbrido) y es el único que mantiene el Citation Recall. Con unos 20 casos de abstención, 1 caso mueve ~3 pp de
 Abstention F1, así que las diferencias pequeñas entre filas no son significativas.
 
-**Latencia de la demo** (HF Space `cpu-basic`, 2 vCPU, 56 consultas de `test` en serie, LLM sin caché;
+**Latencia de la demo** (HF Space `cpu-basic`, 2 vCPU, 56 consultas de `test` en serie; 2 de ellas salieron de la
+caché del LLM porque se habían lanzado antes como prueba;
 [informe](eval/reports/latency_space_bge-int8_k10_20261207.json)): p50 21,9 s y p95 24,9 s, dentro del SLO
 (p50 ≤ 25 s, p95 ≤ 35 s). Casi todo es la capa 1 en CPU (p50 20,8 s); el LLM aporta ~1,2 s.
 
@@ -132,7 +133,8 @@ make install                    # dependencias de Python y del frontend
 make qdrant-up ml-build         # Qdrant local y contenedor con los modelos
 make ingest                     # descarga el corpus oficial y lo trocea por artículo
 # Reranker ONNX INT8 calibrado (si falta, se exporta al arrancar, pero necesita bastante RAM):
-uv run hf download JLCorchero/bge-reranker-v2-m3-onnx-int8 --local-dir data/models/onnx/bge-reranker-v2-m3-int8
+uv run hf download JLCorchero/bge-reranker-v2-m3-onnx-int8 --revision c92dcdeab75fffba9bbdb773ef3c30e658bd7e68 \
+    --local-dir data/models/onnx/bge-reranker-v2-m3-int8
 make index                      # embeddings + indexación híbrida en Qdrant
 make app-build app-up           # API + UI en http://localhost:8000
 ```
@@ -151,6 +153,10 @@ Evaluación y ablation: `make eval ARGS="--split test --mode hybrid_rerank --tau
   confianza son anchos, sobre todo en abstención.
 - **Juez RAGAS LLM:** Faithfulness y Answer Relevancy dependen del juez; por eso las métricas de citas y abstención,
   que son deterministas, pesan más en las decisiones.
+- **Generador conservador:** `openai/gpt-oss-20b` rechaza algunas preguntas contestables (`llm_declined`), lo que
+  penaliza la Abstention F1. No se pudo comparar con Gemini: su capa gratuita devolvió 429 en toda la evaluación.
+- **Servicios gratuitos con caducidad:** Qdrant Cloud Free suspende el clúster tras una semana sin uso (lo evita un
+  ping semanal en GitHub Actions) y GitHub desactiva los workflows programados tras 60 días sin actividad en el repo.
 - **No es asesoramiento jurídico:** es una herramienta de consulta con trazabilidad, no un sustituto de la revisión
   profesional.
 - **Demo con límites:** consultas limitadas por IP y por día, y el Space se duerme tras 48 h sin uso (el primer

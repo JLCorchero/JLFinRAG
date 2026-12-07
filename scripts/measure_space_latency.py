@@ -3,8 +3,9 @@
 Envía las preguntas en serie a ``POST /api/query`` (una consulta en curso cada vez, como en la
 demo), respeta ``Retry-After`` si llega un 429 y escribe un informe JSON con p50/p95 de la latencia
 total, de la capa 1 (recuperación + rerank + gate: total menos LLM y verificador) y del LLM. La
-primera consulta es de calentamiento y no cuenta. El informe no guarda preguntas ni respuestas,
-solo ``case_id`` y tiempos.
+primera consulta es de calentamiento y no cuenta. La API cachea las respuestas del LLM en disco:
+una pregunta repetida en el mismo arranque del Space sale de caché (``llm_ms`` casi 0). El informe
+no guarda preguntas ni respuestas, solo ``case_id`` y tiempos.
 
 Uso:
     uv run python scripts/measure_space_latency.py --base-url https://usuario-space.hf.space \
@@ -51,11 +52,14 @@ def _summary(values: list[float]) -> dict[str, float | int]:
     }
 
 
-def _post(client: httpx.Client, url: str, query: str) -> httpx.Response:
+def _post(client: httpx.Client, url: str, query: str) -> tuple[httpx.Response, float]:
+    """Devuelve la respuesta y el tiempo del último intento, sin las esperas por 429."""
     while True:
+        t0 = time.perf_counter()
         resp = client.post(url, json={"query": query})
+        wall_ms = (time.perf_counter() - t0) * 1000
         if resp.status_code != 429:
-            return resp
+            return resp, wall_ms
         time.sleep(int(resp.headers.get("Retry-After", "15")) + 1)
 
 
@@ -78,9 +82,7 @@ def main() -> None:
     with httpx.Client(headers=headers, timeout=300.0) as client:
         _post(client, url, WARMUP_QUERY)
         for case in cases:
-            t0 = time.perf_counter()
-            resp = _post(client, url, case["question"])
-            wall_ms = (time.perf_counter() - t0) * 1000
+            resp, wall_ms = _post(client, url, case["question"])
             row: dict[str, object] = {
                 "case_id": case["case_id"],
                 "http": resp.status_code,

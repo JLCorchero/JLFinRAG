@@ -55,4 +55,10 @@ local.
 - **Qdrant suspendido o borrado:** reactivar el clúster en la consola de Qdrant Cloud; si se borró, `make index-cloud`.
 - **Límites de la demo:** `RATE_LIMIT_PER_MINUTE` (4) y `RATE_LIMIT_PER_DAY` (150) como variables del Space; detrás del
   proxy de HF, `RATE_LIMIT_TRUSTED_PROXIES=1` (comprobado: un `X-Forwarded-For` falso no evita el 429).
+- **Keepalive caducado:** GitHub desactiva los workflows programados tras 60 días sin commits en el repo. Antes de un
+  periodo largo sin cambios, revisa en *Actions* que `qdrant-keepalive.yml` sigue activo (o lánzalo a mano).
+- **`/api/health`:** `llm_primary` muestra el modelo de Gemini configurado por defecto aunque la cadena del Space empiece
+  por Groq; el proveedor que responde de verdad está en `llm_active_provider`.
+- **Caché del LLM:** la API guarda las respuestas en `data/cache/llm` dentro del contenedor; se pierde al reiniciar el
+  Space. Una pregunta repetida sale de caché (útil para los ejemplos de la UI, a tener en cuenta al medir latencia).
 - **Respaldo a 0 €:** si el gasto deja de cumplir el tope, `python -m finrag.demo` regenera la demo grabada.

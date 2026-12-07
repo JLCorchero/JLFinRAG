@@ -38,7 +38,8 @@ v3; pre-revisión de Neon en [`audits/FASE_6_prerevision_plan.md`](audits/FASE_6
     y DORA con cita `[DORA · Art. 19.4-5]`.
   - Límite en el Space: 4 consultas pasan y la 5.ª, con un `X-Forwarded-For` falso, recibe 429 con `Retry-After`.
   - Latencia: 56/56 consultas, informe `eval/reports/latency_space_bge-int8_k10_20261207.json`. Hubo un
-    `provider_error` puntual (MN-011) que no se reproduce al repetir.
+    `provider_error` puntual (MN-011) que no se reproduce al repetir. ADV-003 y ADV-004 salieron de la caché del LLM de
+    la API (se habían lanzado en la prueba previa); no cambia p50 ni p95.
 
 ## Pendiente y limitaciones
 - El ping manual de `qdrant-keepalive.yml` solo puede lanzarse tras el merge a `main` (`workflow_dispatch` exige la rama

@@ -134,11 +134,10 @@ case "$mode" in
         echo "Imagen finrag-space:$sha construida."
         ;;
     upload)
+        # Solo se lee la línea HF_TOKEN de .env, sin ejecutarlo ni exportar el resto de secretos.
         if [[ -z "${HF_TOKEN:-}" && -f .env ]]; then
-            set -a
-            # shellcheck disable=SC1091
-            . ./.env
-            set +a
+            HF_TOKEN="$(sed -nE 's/^HF_TOKEN=["'\'']?([^"'\''#[:space:]]+).*$/\1/p' .env | tail -n 1)"
+            export HF_TOKEN
         fi
         if [[ -z "${HF_TOKEN:-}" ]]; then
             echo "Falta HF_TOKEN (en el entorno o en .env)." >&2
