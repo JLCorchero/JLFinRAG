@@ -2,8 +2,9 @@
 # Despliegue manual y reproducible del Space de Hugging Face (ADR-006, D9 del plan de la Fase 6).
 #
 # Ensambla en un directorio temporal el contexto que necesita docker/app.Dockerfile a partir de un
-# commit (git archive: nunca entran ficheros sin versionar como .env), añade el ONNX INT8 calibrado
-# del reranker (verificando su sha256) y el README.md del Space, y lo sube con `hf upload`.
+# commit (git archive: nunca entran ficheros sin versionar como .env), fija el repo y la revisión del
+# ONNX INT8 calibrado (el build lo descarga y verifica su sha256) y añade el README.md del Space;
+# después lo sube con `hf upload`.
 #
 # Uso:
 #   scripts/deploy_space.sh --dry-run          # solo ensambla y lista el contexto
@@ -15,7 +16,8 @@
 # Settings → Secrets del Space; este script nunca los lee ni los sube.
 set -euo pipefail
 
-ONNX_DIR_NAME="bge-reranker-v2-m3-int8"
+ONNX_REPO="JLCorchero/bge-reranker-v2-m3-onnx-int8"
+ONNX_REVISION="c92dcdeab75fffba9bbdb773ef3c30e658bd7e68"
 ONNX_SHA256="00b83a14874007d49c92dab3c42ec9fffd7ffa11e0a1e822ba562485bee50159"
 SECRET_PATTERN='sk-ant-|gsk_|AIza[0-9A-Za-z_-]{20}|sk-or-|hf_[A-Za-z0-9]{30,}'
 
@@ -69,23 +71,17 @@ sed 's/^ARG BAKE_MODELS=0$/ARG BAKE_MODELS=1/' "$ctx/docker/app.Dockerfile" > "$
 rm "$ctx/docker/app.Dockerfile"
 grep -q '^ARG BAKE_MODELS=1$' "$ctx/Dockerfile" || { echo "No se pudo fijar BAKE_MODELS=1." >&2; exit 1; }
 
-# ONNX INT8 calibrado (el mismo binario con el que se fijó τ).
-onnx_src="data/models/onnx/$ONNX_DIR_NAME"
-if [[ ! -f "$onnx_src/model_quantized.onnx" ]]; then
-    echo "Falta $onnx_src/model_quantized.onnx (exporta el reranker con la Fase 2/4 antes de desplegar)." >&2
-    exit 1
-fi
-if command -v sha256sum > /dev/null; then
-    got="$(sha256sum "$onnx_src/model_quantized.onnx" | cut -d' ' -f1)"
-else
-    got="$(shasum -a 256 "$onnx_src/model_quantized.onnx" | cut -d' ' -f1)"
-fi
-if [[ "$got" != "$ONNX_SHA256" ]]; then
-    echo "sha256 del ONNX inesperado ($got); no coincide con el calibrado de τ." >&2
-    exit 1
-fi
+# ONNX INT8 calibrado: el repo del Space admite 1 GB, así que el build lo descarga del repo de modelo
+# público fijando la revisión; el Dockerfile verifica el sha256 con el que se calibró τ.
+sed -i.bak -E \
+    -e "s#^ARG ONNX_REPO=\"\"\$#ARG ONNX_REPO=$ONNX_REPO#" \
+    -e "s#^ARG ONNX_REVISION=\"\"\$#ARG ONNX_REVISION=$ONNX_REVISION#" \
+    "$ctx/Dockerfile"
+rm "$ctx/Dockerfile.bak"
+grep -q "^ARG ONNX_REVISION=$ONNX_REVISION\$" "$ctx/Dockerfile" || { echo "No se pudo fijar el repo del ONNX." >&2; exit 1; }
+grep -q "^ARG ONNX_SHA256=$ONNX_SHA256\$" "$ctx/Dockerfile" || { echo "El sha256 del Dockerfile no es el calibrado." >&2; exit 1; }
 mkdir -p "$ctx/docker/models/onnx"
-cp -R "$onnx_src" "$ctx/docker/models/onnx/"
+touch "$ctx/docker/models/onnx/.gitkeep"
 
 cat > "$ctx/.dockerignore" << 'EOF'
 .git

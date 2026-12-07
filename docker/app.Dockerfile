@@ -62,6 +62,17 @@ USER 1000:1000
 # y el servicio app del compose monta data/models/onnx. Exportarlo en el build no cabe en 8 GB.
 COPY --chown=1000:1000 docker/models/onnx/ /home/user/.cache/onnx/
 
+# En el Space (repo limitado a 1 GB) el ONNX no viaja en el contexto: el script de despliegue fija
+# ONNX_REPO y ONNX_REVISION y se descarga del repo de modelo público, verificando el sha256 calibrado.
+ARG ONNX_REPO=""
+ARG ONNX_REVISION=""
+ARG ONNX_SHA256=00b83a14874007d49c92dab3c42ec9fffd7ffa11e0a1e822ba562485bee50159
+RUN if [ -n "$ONNX_REPO" ]; then \
+    HF_HUB_OFFLINE=0 python -c 'import os; from huggingface_hub import hf_hub_download; [hf_hub_download(os.environ["ONNX_REPO"], f, revision=os.environ["ONNX_REVISION"], local_dir="/home/user/.cache/onnx/bge-reranker-v2-m3-int8") for f in ("model_quantized.onnx", "metadata.json")]' \
+    && echo "$ONNX_SHA256  /home/user/.cache/onnx/bge-reranker-v2-m3-int8/model_quantized.onnx" | sha256sum -c - \
+    && rm -rf /home/user/.cache/onnx/bge-reranker-v2-m3-int8/.cache; \
+    fi
+
 # Con BAKE_MODELS=1: tokenizador y configuración del reranker (revisión de τ; el ONNX ya está copiado)
 # y bge-m3; se descarga el snapshot completo sin cargarlo en memoria (huggingface_hub
 # rechaza en modo offline un snapshot incompleto, así que no se filtran ficheros).
