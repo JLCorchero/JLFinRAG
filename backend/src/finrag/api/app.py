@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from opentelemetry.trace import TracerProvider
 from qdrant_client import QdrantClient  # noqa: F401  # Compatibilidad con la prueba de T5.1.
 
@@ -16,14 +17,18 @@ from finrag import __version__
 from finrag.api.deps import ApiDeps
 from finrag.api.eval_summary import load_ablation_rows
 from finrag.api.factory import build_production_deps
+from finrag.api.rate_limit import client_ip
 from finrag.api.telemetry import build_tracer_provider
-from finrag.contracts.api import HealthResponse, QueryRequest
+from finrag.contracts.api import HealthResponse, QueryRequest, RateLimitedResponse
 from finrag.contracts.eval import AblationRow
 from finrag.contracts.generation import FinRAGResponse
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 logger = logging.getLogger(__name__)
 _QUERY_SERVICE_UNAVAILABLE = "Servicio de recuperación no disponible temporalmente"
+_RATE_LIMIT_DETAIL = (
+    "Has alcanzado el límite de consultas de la demo. Inténtalo de nuevo en unos segundos."
+)
 
 
 def create_app(
@@ -85,19 +90,38 @@ def create_app(
         "/api/query",
         response_model=FinRAGResponse,
         responses={
+            429: {
+                "model": RateLimitedResponse,
+                "description": "Se ha alcanzado el límite de consultas de la demo.",
+            },
             503: {
                 "description": "Servicio de recuperación no disponible temporalmente",
                 "content": {
                     "application/json": {"example": {"detail": _QUERY_SERVICE_UNAVAILABLE}}
                 },
-            }
+            },
         },
     )
-    def query(body: QueryRequest, request: Request) -> FinRAGResponse:
+    def query(body: QueryRequest, request: Request) -> FinRAGResponse | JSONResponse:
         """Ejecuta una consulta normativa, serializada para proteger los modelos locales."""
+        api_deps = request.app.state.api_deps
+        if api_deps.rate_limiter is not None:
+            decision = api_deps.rate_limiter.check(client_ip(request, api_deps.trusted_proxies))
+            if not decision.allowed:
+                logger.warning("Consulta rechazada por límite.")
+                limited_response = RateLimitedResponse(
+                    detail=_RATE_LIMIT_DETAIL,
+                    retry_after_s=decision.retry_after_s,
+                )
+                return JSONResponse(
+                    status_code=429,
+                    content=limited_response.model_dump(),
+                    headers={"Retry-After": str(decision.retry_after_s)},
+                )
+
         with request.app.state.query_lock:
             try:
-                return request.app.state.api_deps.engine.answer(body)
+                return api_deps.engine.answer(body)
             except Exception as exc:
                 # Solo el tipo de excepción: ni la consulta ni el mensaje (pueden llevar datos).
                 logger.error("Fallo del motor de consulta (%s).", type(exc).__name__)

@@ -1,4 +1,4 @@
-import type { FormEvent, KeyboardEvent } from "react"
+import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react"
 
 import type { FinRAGResponse, QueryRequest } from "@/api/types"
 import { Button } from "@/components/ui/button"
@@ -38,19 +38,37 @@ export function ChatPanel({
   onSend,
   onRetry,
 }: ChatPanelProps) {
+  const [now, setNow] = useState(Date.now)
+  const retryAt =
+    state.kind === "error" && state.error.kind === "rate_limited"
+      ? state.retryAt ?? null
+      : null
+
+  useEffect(() => {
+    if (retryAt === null) return
+    setNow(Date.now())
+    const intervalId = window.setInterval(() => setNow(Date.now()), 250)
+    return () => window.clearInterval(intervalId)
+  }, [retryAt])
+
+  const rateLimitSeconds =
+    retryAt === null ? 0 : Math.max(0, Math.ceil((retryAt - now) / 1000))
+  const canSubmit = Boolean(query.trim()) && rateLimitSeconds === 0
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (query.trim()) onSend(query)
+    if (canSubmit) onSend(query)
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && query.trim()) {
+    if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && canSubmit) {
       event.preventDefault()
       onSend(query)
     }
   }
 
   const useExample = (exampleQuery: string) => {
+    if (rateLimitSeconds > 0) return
     onQueryChange(exampleQuery)
     onSend(exampleQuery)
   }
@@ -121,7 +139,7 @@ export function ChatPanel({
               Solo la búsqueda con reranker aplica el umbral de abstención τ.
             </p>
           </div>
-          <Button className="min-h-11 w-full px-5 sm:w-auto" disabled={!query.trim()} type="submit">
+          <Button className="min-h-11 w-full px-5 sm:w-auto" disabled={!canSubmit} type="submit">
             Consultar
             <svg aria-hidden="true" className="ml-1 size-4" fill="none" viewBox="0 0 20 20">
               <path d="M4 10h12m-5-5 5 5-5 5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" />
@@ -150,6 +168,7 @@ export function ChatPanel({
       <QueryResult
         onCitationSelect={onCitationSelect}
         onRetry={onRetry}
+        rateLimitSeconds={rateLimitSeconds}
         selectedCitationId={selectedCitationId}
         state={state}
       />
@@ -162,7 +181,10 @@ function QueryResult({
   selectedCitationId,
   onCitationSelect,
   onRetry,
-}: Pick<ChatPanelProps, "state" | "selectedCitationId" | "onCitationSelect" | "onRetry">) {
+  rateLimitSeconds,
+}: Pick<ChatPanelProps, "state" | "selectedCitationId" | "onCitationSelect" | "onRetry"> & {
+  rateLimitSeconds: number
+}) {
   if (state.kind === "idle") return null
 
   if (state.kind === "loading") {
@@ -217,6 +239,18 @@ function QueryResult({
             )}
           </div>
         </div>
+      </div>
+    )
+  }
+
+  if (state.error.kind === "rate_limited") {
+    return (
+      <div className="error-card" role="status">
+        <p className="font-semibold">
+          {rateLimitSeconds > 0
+            ? `Has alcanzado el límite de consultas. Inténtalo de nuevo en ${rateLimitSeconds} ${rateLimitSeconds === 1 ? "segundo" : "segundos"}.`
+            : "El límite de consultas ha expirado. Ya puedes enviar otra consulta."}
+        </p>
       </div>
     )
   }

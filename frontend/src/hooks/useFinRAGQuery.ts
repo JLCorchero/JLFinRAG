@@ -16,6 +16,8 @@ export function useFinRAGQuery(opts: UseFinRAGQueryOptions = {}) {
   // Espejo síncrono del requestSeq del reducer: dos submit en el mismo tick (antes de
   // re-renderizar) deben obtener secuencias distintas, igual que en el reducer.
   const seqRef = useRef<{ loading: boolean; seq: number }>({ loading: false, seq: 0 })
+  // El espejo síncrono cierra la carrera entre recibir 429 y el siguiente render.
+  const retryAtRef = useRef<number | null>(null)
   const now = opts.now ?? Date.now
   const tickMs = opts.tickMs ?? 500
   const loadingSeq = state.kind === "loading" ? state.requestSeq : null
@@ -42,6 +44,11 @@ export function useFinRAGQuery(opts: UseFinRAGQueryOptions = {}) {
     mode?: QueryRequest["mode"],
   ): void => {
     if (!query.trim()) return
+    const submittedAt = now()
+    if (retryAtRef.current !== null) {
+      if (submittedAt < retryAtRef.current) return
+      retryAtRef.current = null
+    }
 
     activeController.current?.abort()
     const controller = new AbortController()
@@ -53,7 +60,7 @@ export function useFinRAGQuery(opts: UseFinRAGQueryOptions = {}) {
       filters: filters ?? {},
       mode: mode ?? "hybrid_rerank",
     }
-    dispatch({ type: "SUBMIT", query, now: now() })
+    dispatch({ type: "SUBMIT", query, now: submittedAt })
 
     void queryFinRAG(request, { signal: controller.signal, fetchImpl: opts.fetchImpl }).then(
       (result) => {
@@ -62,7 +69,11 @@ export function useFinRAGQuery(opts: UseFinRAGQueryOptions = {}) {
         if (result.ok) {
           dispatch({ type: "SUCCESS", requestSeq, response: result.data })
         } else {
-          dispatch({ type: "FAILURE", requestSeq, error: result.error })
+          const failedAt = now()
+          if (result.error.kind === "rate_limited") {
+            retryAtRef.current = failedAt + result.error.retryAfterS * 1000
+          }
+          dispatch({ type: "FAILURE", requestSeq, error: result.error, now: failedAt })
         }
         activeController.current = null
       },
@@ -73,6 +84,7 @@ export function useFinRAGQuery(opts: UseFinRAGQueryOptions = {}) {
     activeController.current?.abort()
     activeController.current = null
     seqRef.current = { loading: false, seq: 0 }
+    retryAtRef.current = null
     dispatch({ type: "RESET" })
   }
 

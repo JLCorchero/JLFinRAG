@@ -93,9 +93,20 @@ export function queryStateReducer(state: QueryState, event: QueryEvent): QuerySt
       }
       return { kind: "abstained", response: event.response, reason }
     }
-    case "FAILURE":
+    case "FAILURE": {
       if (state.kind !== "loading" || event.requestSeq !== state.requestSeq) return state
+      if (event.error.kind === "rate_limited") {
+        const retryAfterS = event.error.retryAfterS
+        return {
+          kind: "error",
+          error: event.error,
+          query: state.query,
+          retryAfterS,
+          retryAt: (event.now ?? Date.now()) + retryAfterS * 1000,
+        }
+      }
       return { kind: "error", error: event.error, query: state.query }
+    }
     case "RESET":
       return initialQueryState
   }
