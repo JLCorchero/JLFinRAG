@@ -165,3 +165,9 @@ eval/                 dataset dorado, calibración de τ, runner, ablation e inf
 docs/                 ADRs, corpus, contrato OpenAPI y entregables por fase
 docker/  scripts/     imagen única de despliegue y script del Space
 ```
+
+## Licencia
+
+Código bajo licencia [MIT](LICENSE). Los textos normativos del corpus son documentos oficiales de EUR-Lex y del BOE,
+sujetos a sus propias condiciones de reutilización; el ONNX del reranker hereda la licencia Apache-2.0 de
+`BAAI/bge-reranker-v2-m3`.
