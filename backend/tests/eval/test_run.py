@@ -737,10 +737,11 @@ def test_build_generator_chain_rechaza_proveedores_no_soportados(
 
 def test_parser_generator_por_defecto_groq_acepta_gemini_y_rechaza_otros() -> None:
     parser = build_parser()
-    assert parser.parse_args([]).generator == "groq"
-    assert parser.parse_args(["--generator", "gemini"]).generator == "gemini"
+    base = ["--split", "test", "--mode", "hybrid_rerank"]
+    assert parser.parse_args(base).generator == "groq"
+    assert parser.parse_args([*base, "--generator", "gemini"]).generator == "gemini"
     with pytest.raises(SystemExit):
-        parser.parse_args(["--generator", "openrouter"])
+        parser.parse_args([*base, "--generator", "openrouter"])
 
 
 def test_main_propaga_generator_a_la_configuracion(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -751,7 +752,7 @@ def test_main_propaga_generator_a_la_configuracion(monkeypatch: pytest.MonkeyPat
         return SimpleNamespace(markdown_table="", json_path=None, markdown_path=None)
 
     monkeypatch.setattr("eval.run.run_evaluation", _fake_run)
-    assert main(["--generator", "gemini"]) == 0
+    assert main(["--split", "test", "--mode", "hybrid_rerank", "--generator", "gemini"]) == 0
     assert captured[0].generator_provider == "gemini"
 
 
