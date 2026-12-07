@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
+from finrag.api.rate_limit import RateLimiter
 from finrag.contracts.api import HealthResponse, QueryRequest
 from finrag.contracts.generation import FinRAGResponse
 
@@ -41,3 +42,5 @@ class ApiDeps:
     manifest_path: Path
     reports_dir: Path
     engine: QueryEngine = field(default_factory=_UnavailableQueryEngine)
+    rate_limiter: RateLimiter | None = None
+    trusted_proxies: int = 1

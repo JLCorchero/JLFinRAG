@@ -118,4 +118,43 @@ describe("hook de consulta FinRAG", () => {
     })
     expect(result.current.state).toMatchObject({ kind: "answered", response: answered })
   })
+
+  it("bloquea nuevos envíos durante Retry-After, incluso en el mismo tick", async () => {
+    vi.useFakeTimers()
+    let now = 10_000
+    let resolveRateLimit!: (response: Response) => void
+    const fetchImpl = vi.fn<typeof fetch>(
+      () => new Promise<Response>((resolve) => (resolveRateLimit = resolve)),
+    )
+    const { result } = renderHook(() => useFinRAGQuery({ fetchImpl, now: () => now }))
+
+    act(() => result.current.submit("primera consulta"))
+    await act(async () => {
+      resolveRateLimit!({
+        ok: false,
+        status: 429,
+        headers: new Headers({ "Retry-After": "7" }),
+        json: async () => ({ detail: "Límite alcanzado", retry_after_s: 7 }),
+      } as Response)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(result.current.state).toMatchObject({
+      kind: "error",
+      error: { kind: "rate_limited", retryAfterS: 7 },
+    })
+
+    act(() => {
+      result.current.submit("segundo envío")
+      result.current.submit("tercer envío")
+    })
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+
+    act(() => {
+      now += 7001
+      vi.advanceTimersByTime(7001)
+    })
+    act(() => result.current.submit("consulta tras la espera"))
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+  })
 })

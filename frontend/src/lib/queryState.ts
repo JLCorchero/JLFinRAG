@@ -33,13 +33,19 @@ export type QueryState =
   | { kind: "loading"; requestSeq: number; query: string; startedAt: number; stage: LoadingStage }
   | { kind: "answered"; response: FinRAGResponse }
   | { kind: "abstained"; response: FinRAGResponse; reason: AbstentionReason }
-  | { kind: "error"; error: ApiError; query: string }
+  | {
+      kind: "error"
+      error: ApiError
+      query: string
+      retryAfterS?: number
+      retryAt?: number
+    }
 
 export type QueryEvent =
   | { type: "SUBMIT"; query: string; now: number }
   | { type: "TICK"; now: number }
   | { type: "SUCCESS"; requestSeq: number; response: FinRAGResponse }
-  | { type: "FAILURE"; requestSeq: number; error: ApiError }
+  | { type: "FAILURE"; requestSeq: number; error: ApiError; now?: number }
   | { type: "RESET" }
 
 export const initialQueryState: QueryState = { kind: "idle" }

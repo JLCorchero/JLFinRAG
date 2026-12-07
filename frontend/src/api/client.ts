@@ -3,6 +3,7 @@ import type { AblationRow, FinRAGResponse, HealthResponse, QueryRequest } from "
 export type ApiError =
   | { kind: "validation"; detail: unknown }
   | { kind: "unavailable"; message: string }
+  | { kind: "rate_limited"; retryAfterS: number }
   | { kind: "network" }
   | { kind: "aborted" }
   | { kind: "unexpected"; status: number }

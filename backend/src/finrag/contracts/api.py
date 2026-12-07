@@ -20,6 +20,15 @@ class QueryRequest(BaseModel):
     mode: RetrievalMode = RetrievalMode.HYBRID_RERANK
 
 
+class RateLimitedResponse(BaseModel):
+    """Respuesta estructurada cuando se agota el límite de consultas."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    detail: NonEmptyStr
+    retry_after_s: int = Field(ge=1)
+
+
 class HealthResponse(BaseModel):
     """Estado de salud del servicio y dependencias para ``GET /api/health``."""
 
