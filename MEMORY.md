@@ -15,13 +15,14 @@
     - El ONNX está en el repo de modelo público `JLCorchero/bge-reranker-v2-m3-onnx-int8` (rev `c92dcde…`).
   - D3: p50 21,9 s y p95 24,9 s en el Space, dentro del SLO. D1: Gemini no medible (429 en su capa gratuita); se mantiene Groq por decisión del usuario.
   - CI: `check.yml` en push/PR; `qdrant-keepalive.yml` semanal, probado a mano desde `main`. gitleaks: 0 hallazgos reales. Licencia MIT. README Senior + `docs/DESPLIEGUE.md`.
+  - T6.9 (addendum de la Fase 6, merge `5ff95e4`, desplegado 2026-12-08): la demo abre con la respuesta grabada de `dora-tlpt`; los chips usan las grabaciones de `frontend/src/demo/responses.json` (chunk aparte); insignia «Respuesta grabada…» + «Repetir en vivo»; franja «Cifras clave» desde `/api/eval/summary`; latencias ocultas en las respuestas grabadas (se grabaron en local en frío). Si se regraba la demo, actualizar la fecha de la insignia (viene de `generated_at`).
   - Ojo: `QDRANT_URL` en `.env` hace que el `ml` local apunte a Cloud; para trabajar en local hay que comentarla.
 - **Rama / remoto:** `main` · `github.com/JLCorchero/JLFinRAG` (**público** desde el 2026-12-08, tras la auditoría de seguridad: APTO CON CONDICIONES, todas cumplidas).
 - **Equipo (protocolo Core v2.3.1, AGENTS.md §6):** Opus 5.5 orquesta; Haiku 5.5 (Implementador A, subagente o worker Orca); GPT-6 Luna vía OpenCode `github-copilot/gpt-6-luna` (Implementador B); Neon audita. Todos en `medium`.
 - **Última auditoría:** Fase 6, `APROBADO CON CONDICIONES` (0 P0, 3 P1, 3 P2), en `docs/phases/audits/FASE_6_auditoria.md`. Todo aplicado; P1-3 (ADR-004) y P2-1 (`Retry-After` diario) escalados y aprobados por el usuario.
 - **Bloqueantes (`P0`) abiertos:** ninguno.
-- **Siguiente acción exacta:** proyecto publicado (repo y Space públicos). Pendiente: terminar el borrador de la web de portfolio.
-- **Carriles rápidos desde la última auditoría:** 1 (puertos del compose a 127.0.0.1, auditoría de seguridad).
+- **Siguiente acción exacta:** proyecto publicado (repo y Space públicos). Pendiente: auditoría de Neon por lotes de T6.9 + carriles rápidos (sin hacer aún) y terminar el borrador de la web de portfolio.
+- **Carriles rápidos desde la última auditoría:** 2 (puertos del compose a 127.0.0.1; latencias ocultas en respuestas grabadas, dentro de T6.9). T6.9 (carril completo) aún sin auditar por Neon.
 - **Candidatos de alcance (no aprobados):** `finrag-mcp` (servidor MCP sobre el core). Requiere ADR y la aprobación del usuario.
 
 ---
