@@ -52,6 +52,9 @@ describe("primera impresión de la demo grabada", () => {
       "al menos cada tres años",
     )
     expect(screen.getByText(/Respuesta grabada del sistema real/).textContent).toMatch(/7 dic 2026/)
+    // Los tiempos de la grabación no son representativos del Space: no se muestran.
+    expect(screen.queryByLabelText("Latencia de recuperación")).toBeNull()
+    expect(screen.getByRole("table")).toBeTruthy()
     expect(queryCallCount(fetchImpl)).toBe(0)
   })
 
@@ -108,6 +111,7 @@ describe("primera impresión de la demo grabada", () => {
     expect(JSON.parse(String(call?.[1]?.body)).query).toBe(doraRecording.query)
     expect(await screen.findByRole("heading", { name: "Respuesta respaldada" })).toBeTruthy()
     expect(screen.queryByText(/Respuesta grabada del sistema real/)).toBeNull()
+    expect(screen.getByLabelText("Latencia de recuperación")).toBeTruthy()
   })
 
   it("una pregunta escrita idéntica al ejemplo se consulta en vivo, no como grabación", async () => {

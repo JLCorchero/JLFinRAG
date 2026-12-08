@@ -267,6 +267,9 @@ export default function App({ fetchImpl }: AppProps) {
           </div>
           <EvidenceInspector
             citation={selectedCitation}
+            hideLatency={
+              (state.kind === "answered" || state.kind === "abstained") && Boolean(state.recorded)
+            }
             response={response}
             selectedChunkId={selectedCitation?.chunk_id ?? null}
           />

@@ -7,6 +7,8 @@ type EvidenceInspectorProps = {
   citation: Citation | null
   response: FinRAGResponse | null
   selectedChunkId: string | null
+  /** Oculta las latencias: en una respuesta grabada no representan el servicio en vivo. */
+  hideLatency?: boolean
 }
 
 // Defensa en profundidad: solo se enlazan URLs http(s); cualquier otro esquema
@@ -20,7 +22,12 @@ export function safeExternalUrl(raw: string): string | null {
   }
 }
 
-export function EvidenceInspector({ citation, response, selectedChunkId }: EvidenceInspectorProps) {
+export function EvidenceInspector({
+  citation,
+  response,
+  selectedChunkId,
+  hideLatency = false,
+}: EvidenceInspectorProps) {
   const officialHref = citation ? safeExternalUrl(citation.url_oficial) : null
 
   if (!response) {
@@ -73,6 +80,7 @@ export function EvidenceInspector({ citation, response, selectedChunkId }: Evide
         )}
       </div>
       <RetrievalTracePanel
+        hideLatency={hideLatency}
         response={response}
         selectedChunkId={selectedChunkId}
       />
@@ -83,9 +91,11 @@ export function EvidenceInspector({ citation, response, selectedChunkId }: Evide
 export function RetrievalTracePanel({
   response,
   selectedChunkId,
+  hideLatency = false,
 }: {
   response: FinRAGResponse
   selectedChunkId: string | null
+  hideLatency?: boolean
 }) {
   const { retrieval_trace: trace } = response
   const tau = trace.tau
@@ -180,12 +190,14 @@ export function RetrievalTracePanel({
         </table>
       </div>
 
+      {!hideLatency && (
       <div className="latency-list" aria-label="Latencia de recuperación">
         <span>Embeddings <b>{formatSeconds(trace.latencies.embed_ms)}</b></span>
         <span>Búsqueda <b>{formatSeconds(trace.latencies.search_ms)}</b></span>
         <span>Reranker <b>{formatSeconds(trace.latencies.rerank_ms)}</b></span>
         <span>Total <b>{formatSeconds(response.latency_ms)}</b></span>
       </div>
+      )}
     </section>
   )
 }
