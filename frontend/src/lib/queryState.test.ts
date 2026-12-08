@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest"
 
 import { readFixture } from "@/test/readFixture"
 import type { AbstentionReason, FinRAGResponse } from "@/api/types"
-import { ABSTENTION_LABELS, initialQueryState, LOADING_STAGES, queryStateReducer, stageForElapsed } from "@/lib/queryState"
+import {
+  ABSTENTION_LABELS,
+  initialQueryState,
+  LOADING_STAGES,
+  queryStateReducer,
+  stageForElapsed,
+  STAGE_LABELS,
+  type QueryState,
+} from "@/lib/queryState"
 
 const answered = readFixture<FinRAGResponse>("answered.json")
 
@@ -166,14 +174,85 @@ describe("reducer de estado de consulta", () => {
     ).toBe(initialQueryState)
   })
 
+  it("SHOW_RECORDED reemplaza idle o loading e ignora después un SUCCESS tardío", () => {
+    const recordedAt = "2026-12-07T11:39:14.305567Z"
+    const loading = queryStateReducer(initialQueryState, {
+      type: "SUBMIT",
+      query: answered.query,
+      now: 10,
+    })
+    const shown = queryStateReducer(loading, {
+      type: "SHOW_RECORDED",
+      response: answered,
+      recordedAt,
+    })
+
+    expect(shown).toEqual({ kind: "answered", response: answered, recorded: { recordedAt } })
+    expect(queryStateReducer(shown, { type: "SUCCESS", requestSeq: 1, response: answered })).toBe(
+      shown,
+    )
+  })
+
+  it("SHOW_RECORDED conserva la abstención grabada y PRELOAD solo reemplaza idle", () => {
+    const recordedAt = "2026-12-07T11:39:14.305567Z"
+    const abstained = readFixture<FinRAGResponse>("abstained_llm_declined.json")
+    const shown = queryStateReducer(initialQueryState, {
+      type: "SHOW_RECORDED",
+      response: abstained,
+      recordedAt,
+    })
+    const preloaded = queryStateReducer(initialQueryState, {
+      type: "PRELOAD",
+      response: answered,
+      recordedAt,
+    })
+
+    expect(shown).toEqual({
+      kind: "abstained",
+      response: abstained,
+      reason: "llm_declined",
+      recorded: { recordedAt },
+    })
+    expect(preloaded).toEqual({ kind: "answered", response: answered, recorded: { recordedAt } })
+
+    const error: QueryState = { kind: "error", error: { kind: "network" }, query: "fallida" }
+    const loading = queryStateReducer(initialQueryState, {
+      type: "SUBMIT",
+      query: "en curso",
+      now: 0,
+    })
+    for (const state of [loading, shown, error]) {
+      expect(
+        queryStateReducer(state, { type: "PRELOAD", response: answered, recordedAt }),
+      ).toBe(state)
+    }
+  })
+
+  it("SUBMIT desde una respuesta grabada elimina sus metadatos", () => {
+    const recorded: QueryState = {
+      kind: "answered",
+      response: answered,
+      recorded: { recordedAt: "2026-12-07T11:39:14.305567Z" },
+    }
+
+    expect(queryStateReducer(recorded, { type: "SUBMIT", query: "consulta en vivo", now: 50 })).toEqual({
+      kind: "loading",
+      requestSeq: 1,
+      query: "consulta en vivo",
+      startedAt: 50,
+      stage: "retrieval",
+    })
+  })
+
   it.each([
+    [-1, "retrieval"],
     [0, "retrieval"],
-    [3999, "retrieval"],
-    [4000, "rerank"],
-    [13999, "rerank"],
-    [14000, "llm"],
-    [29999, "llm"],
-    [30000, "verifier"],
+    [2999, "retrieval"],
+    [3000, "rerank"],
+    [19999, "rerank"],
+    [20000, "llm"],
+    [22999, "llm"],
+    [23000, "verifier"],
     [120000, "verifier"],
   ] as const)("calcula la etapa en %i ms", (elapsed, stage) => {
     expect(stageForElapsed(elapsed)).toBe(stage)
@@ -191,11 +270,12 @@ describe("reducer de estado de consulta", () => {
     expect(queryStateReducer(advanced, { type: "TICK", now: 1200 })).toBe(advanced)
     expect(queryStateReducer(initialQueryState, { type: "TICK", now: 6000 })).toBe(initialQueryState)
     expect(LOADING_STAGES).toEqual([
-      { stage: "retrieval", fromMs: 0, toMs: 4000 },
-      { stage: "rerank", fromMs: 4000, toMs: 14000 },
-      { stage: "llm", fromMs: 14000, toMs: 30000 },
-      { stage: "verifier", fromMs: 30000, toMs: null },
+      { stage: "retrieval", fromMs: 0, toMs: 3000 },
+      { stage: "rerank", fromMs: 3000, toMs: 20000 },
+      { stage: "llm", fromMs: 20000, toMs: 23000 },
+      { stage: "verifier", fromMs: 23000, toMs: null },
     ])
+    expect(STAGE_LABELS.rerank).toBe("Reranker local en CPU (~18 s)…")
   })
 
   it("expone un texto para cada valor definido de AbstentionReason", () => {

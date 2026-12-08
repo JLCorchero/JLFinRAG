@@ -1,8 +1,12 @@
-import { act, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import type { FinRAGResponse } from "@/api/types"
 import { ChatPanel } from "@/components/ChatPanel"
 import type { QueryState } from "@/lib/queryState"
+import { readFixture } from "@/test/readFixture"
+
+const answered = readFixture<FinRAGResponse>("answered.json")
 
 afterEach(() => {
   vi.useRealTimers()
@@ -44,6 +48,38 @@ describe("aviso de límite de consultas en el chat", () => {
     expect((screen.getByRole("button", { name: "Consultar" }) as HTMLButtonElement).disabled).toBe(
       false,
     )
+  })
+
+  it("muestra transparencia y acción de consulta en vivo solo para una respuesta grabada", () => {
+    const onRetry = vi.fn()
+    const state: QueryState = {
+      kind: "answered",
+      response: answered,
+      recorded: { recordedAt: "2026-12-07T11:39:14.305567Z" },
+    }
+    const props = {
+      mode: "hybrid_rerank" as const,
+      normas: [],
+      onCitationSelect: vi.fn(),
+      onModeChange: vi.fn(),
+      onNormasChange: vi.fn(),
+      onQueryChange: vi.fn(),
+      onRetry,
+      onSend: vi.fn(),
+      query: "",
+      selectedCitationId: null,
+      state,
+    }
+    const { rerender } = render(<ChatPanel {...props} />)
+
+    expect(screen.getByText(/Respuesta grabada del sistema real/)).toBeTruthy()
+    expect(screen.getByText(/7 dic 2026/)).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Repetir en vivo (~20 s)" }))
+    expect(onRetry).toHaveBeenCalledOnce()
+
+    rerender(<ChatPanel {...props} state={{ kind: "answered", response: answered }} />)
+    expect(screen.queryByText(/Respuesta grabada del sistema real/)).toBeNull()
+    expect(screen.queryByRole("button", { name: "Repetir en vivo (~20 s)" })).toBeNull()
   })
 })
 

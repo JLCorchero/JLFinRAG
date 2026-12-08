@@ -110,6 +110,16 @@ describe("UI del chat y del Inspector de Evidencia (T5.6)", () => {
     expect(screen.queryByRole("link", { name: "Ver en fuente oficial" })).toBeNull()
   })
 
+  it("Seguridad: trata el texto de una afirmación como texto y no como HTML", async () => {
+    const unsafe = structuredClone(answered)
+    unsafe.claims![0]!.text = '<img src=x onerror="alert(1)">Texto no ejecutable'
+    const fetchImpl = fetchFor(unsafe)
+    await submitQuery(fetchImpl)
+
+    expect(await screen.findByText(unsafe.claims![0]!.text, { selector: "p" })).toBeTruthy()
+    expect(document.querySelector('img[src="x"]')).toBeNull()
+  })
+
   it.each(abstentions)("CA3: la fixture %s muestra abstención, motivo y traza sin citas", async (fixture, reason) => {
     const response = readFixture<FinRAGResponse>(fixture)
     const fetchImpl = fetchFor(response)

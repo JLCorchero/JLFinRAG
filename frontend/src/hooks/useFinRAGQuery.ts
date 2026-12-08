@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef } from "react"
 
 import { queryFinRAG } from "@/api/client"
 import { initialQueryState, queryStateReducer } from "@/lib/queryState"
-import type { QueryRequest } from "@/api/types"
+import type { FinRAGResponse, QueryRequest } from "@/api/types"
 
 export type UseFinRAGQueryOptions = {
   fetchImpl?: typeof fetch
@@ -88,5 +88,9 @@ export function useFinRAGQuery(opts: UseFinRAGQueryOptions = {}) {
     dispatch({ type: "RESET" })
   }
 
-  return { state, submit, reset }
+  const showRecorded = (_response: FinRAGResponse, _recordedAt: string): void => {}
+
+  const preload = (_response: FinRAGResponse, _recordedAt: string): void => {}
+
+  return { state, submit, reset, showRecorded, preload }
 }

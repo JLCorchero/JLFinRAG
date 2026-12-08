@@ -31,8 +31,13 @@ export const ABSTENTION_LABELS: Record<AbstentionReason, string> = {
 export type QueryState =
   | { kind: "idle" }
   | { kind: "loading"; requestSeq: number; query: string; startedAt: number; stage: LoadingStage }
-  | { kind: "answered"; response: FinRAGResponse }
-  | { kind: "abstained"; response: FinRAGResponse; reason: AbstentionReason }
+  | { kind: "answered"; response: FinRAGResponse; recorded?: { recordedAt: string } }
+  | {
+      kind: "abstained"
+      response: FinRAGResponse
+      reason: AbstentionReason
+      recorded?: { recordedAt: string }
+    }
   | {
       kind: "error"
       error: ApiError
@@ -46,6 +51,8 @@ export type QueryEvent =
   | { type: "TICK"; now: number }
   | { type: "SUCCESS"; requestSeq: number; response: FinRAGResponse }
   | { type: "FAILURE"; requestSeq: number; error: ApiError; now?: number }
+  | { type: "SHOW_RECORDED"; response: FinRAGResponse; recordedAt: string }
+  | { type: "PRELOAD"; response: FinRAGResponse; recordedAt: string }
   | { type: "RESET" }
 
 export const initialQueryState: QueryState = { kind: "idle" }
@@ -107,6 +114,9 @@ export function queryStateReducer(state: QueryState, event: QueryEvent): QuerySt
       }
       return { kind: "error", error: event.error, query: state.query }
     }
+    case "SHOW_RECORDED":
+    case "PRELOAD":
+      return state
     case "RESET":
       return initialQueryState
   }
