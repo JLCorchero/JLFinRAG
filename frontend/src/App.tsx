@@ -38,6 +38,16 @@ export default function App({ fetchImpl }: AppProps) {
   const tabRefs = useRef<Record<TabId, HTMLButtonElement | null>>({ consulta: null, metricas: null })
   const lastRequest = useRef<QueryRequest | null>(null)
   const headlineTimer = useRef<number | null>(null)
+  // Cada acción del usuario (consulta o ejemplo) incrementa la secuencia; una
+  // grabación que llega tarde solo se aplica si sigue siendo la última acción.
+  const actionSeq = useRef(0)
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
   const [headlineMetrics, setHeadlineMetrics] = useState<HeadlineMetrics>({
     recallAt5: null,
     abstentionF1: null,
@@ -46,7 +56,7 @@ export default function App({ fetchImpl }: AppProps) {
   useEffect(() => {
     let mounted = true
     void getRecordedResponse("dora-tlpt").then((recordedResponse) => {
-      if (!mounted || !recordedResponse) return
+      if (!mounted || !recordedResponse || actionSeq.current !== 0) return
       setSelectedCitationId(null)
       preload(recordedResponse, RECORDED_AT)
     })
@@ -97,6 +107,7 @@ export default function App({ fetchImpl }: AppProps) {
   }
 
   const sendQuery = (text: string) => {
+    actionSeq.current += 1
     cancelPendingHeadlineLoad()
     const request: QueryRequest = { query: text, filters: { normas }, mode }
     lastRequest.current = request
@@ -114,7 +125,10 @@ export default function App({ fetchImpl }: AppProps) {
   }
 
   const onExample = (example: ExamplePrompt) => {
+    actionSeq.current += 1
+    const seq = actionSeq.current
     void getRecordedResponse(example.id).then((recordedResponse) => {
+      if (!mountedRef.current || seq !== actionSeq.current) return
       if (recordedResponse) {
         setSelectedCitationId(null)
         showRecorded(recordedResponse, RECORDED_AT)
