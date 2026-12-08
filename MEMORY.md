@@ -10,17 +10,17 @@
 ## 1. Foto Actual (Snapshot)
 - **Última actualización:** 2026-12-08
 - **Fase activa:** **Fase 6 CERRADA y fusionada en `main`** (merge `036f883`). Proyecto completo (Fases 0–6).
-  - Demo: Space **privado** `JLCorchero/finrag` (HF PRO, cpu-basic). Qdrant Cloud Free (eu-central-1) con 1.523 puntos. LLM Groq gratuito (`PROVIDER_ORDER=groq,openrouter`). Gasto real unos 10 €/mes (HF PRO).
+  - Demo: Space **público** `JLCorchero/finrag` (HF PRO, cpu-basic). Qdrant Cloud Free (eu-central-1) con 1.523 puntos. LLM Groq gratuito (`PROVIDER_ORDER=groq,openrouter`). Gasto real unos 10 €/mes (HF PRO).
     - Se redespliega con `make deploy-space SPACE=JLCorchero/finrag` (árbol limpio).
     - El ONNX está en el repo de modelo público `JLCorchero/bge-reranker-v2-m3-onnx-int8` (rev `c92dcde…`).
   - D3: p50 21,9 s y p95 24,9 s en el Space, dentro del SLO. D1: Gemini no medible (429 en su capa gratuita); se mantiene Groq por decisión del usuario.
   - CI: `check.yml` en push/PR; `qdrant-keepalive.yml` semanal, probado a mano desde `main`. gitleaks: 0 hallazgos reales. Licencia MIT. README Senior + `docs/DESPLIEGUE.md`.
   - Ojo: `QDRANT_URL` en `.env` hace que el `ml` local apunte a Cloud; para trabajar en local hay que comentarla.
-- **Rama / remoto:** `main` · `github.com/JLCorchero/JLFinRAG` (**privado** hasta la auditoría de seguridad del usuario).
+- **Rama / remoto:** `main` · `github.com/JLCorchero/JLFinRAG` (**público** desde el 2026-12-08, tras la auditoría de seguridad: APTO CON CONDICIONES, todas cumplidas).
 - **Equipo (protocolo Core v2.3.1, AGENTS.md §6):** Opus 5.5 orquesta; Haiku 5.5 (Implementador A, subagente o worker Orca); GPT-6 Luna vía OpenCode `github-copilot/gpt-6-luna` (Implementador B); Neon audita. Todos en `medium`.
 - **Última auditoría:** Fase 6, `APROBADO CON CONDICIONES` (0 P0, 3 P1, 3 P2), en `docs/phases/audits/FASE_6_auditoria.md`. Todo aplicado; P1-3 (ADR-004) y P2-1 (`Retry-After` diario) escalados y aprobados por el usuario.
 - **Bloqueantes (`P0`) abiertos:** ninguno.
-- **Siguiente acción exacta:** el usuario lanza una auditoría de seguridad; después hace públicos el repo (`gh repo edit --visibility public`) y el Space. Pendiente: terminar el borrador de la web de portfolio.
+- **Siguiente acción exacta:** proyecto publicado (repo y Space públicos). Pendiente: terminar el borrador de la web de portfolio.
 - **Carriles rápidos desde la última auditoría:** 1 (puertos del compose a 127.0.0.1, auditoría de seguridad).
 - **Candidatos de alcance (no aprobados):** `finrag-mcp` (servidor MCP sobre el core). Requiere ADR y la aprobación del usuario.
 
