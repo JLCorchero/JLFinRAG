@@ -36,7 +36,54 @@ afterEach(() => {
 })
 
 describe("hook de consulta FinRAG", () => {
-  it("pasa a loading, estima rerank tras 5 s y luego muestra answered", async () => {
+  it("preload publica la grabación si el estado sigue idle e ignora una carga tardía durante loading", () => {
+    const recordedAt = "2026-12-07T11:39:14.305567Z"
+    const fetchImpl = vi.fn<typeof fetch>(() => new Promise<Response>(() => {}))
+    const { result } = renderHook(() => useFinRAGQuery({ fetchImpl }))
+
+    act(() => result.current.preload(answered, recordedAt))
+    expect(result.current.state).toMatchObject({
+      kind: "answered",
+      response: answered,
+      recorded: { recordedAt },
+    })
+
+    act(() => result.current.submit("consulta en vivo"))
+    const loading = result.current.state
+    act(() => result.current.preload(answered, recordedAt))
+    expect(result.current.state).toBe(loading)
+  })
+
+  it("showRecorded en el mismo tick aborta el envío y descarta su respuesta tardía", async () => {
+    const pending = deferred<Response>()
+    const fetchImpl = vi.fn<typeof fetch>(() => pending.promise)
+    const { result } = renderHook(() => useFinRAGQuery({ fetchImpl }))
+    const recordedAt = "2026-12-07T11:39:14.305567Z"
+
+    act(() => {
+      result.current.submit(answered.query)
+      result.current.showRecorded(answered, recordedAt)
+    })
+
+    expect(fetchImpl.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
+    expect(result.current.state).toMatchObject({
+      kind: "answered",
+      response: answered,
+      recorded: { recordedAt },
+    })
+
+    await act(async () => {
+      pending.resolve(response(answered))
+      await pending.promise
+    })
+    expect(result.current.state).toMatchObject({
+      kind: "answered",
+      response: answered,
+      recorded: { recordedAt },
+    })
+  })
+
+  it("pasa a loading, estima rerank desde 3 s y luego muestra answered", async () => {
     vi.useFakeTimers()
     const pending = deferred<Response>()
     const fetchImpl = vi.fn<typeof fetch>(() => pending.promise)
@@ -44,7 +91,7 @@ describe("hook de consulta FinRAG", () => {
 
     act(() => result.current.submit("¿Qué exige DORA?"))
     expect(result.current.state).toMatchObject({ kind: "loading", stage: "retrieval" })
-    act(() => vi.advanceTimersByTime(5000))
+    act(() => vi.advanceTimersByTime(3000))
     expect(result.current.state).toMatchObject({ kind: "loading", stage: "rerank" })
 
     await act(async () => {

@@ -6,6 +6,7 @@ import { ABSTENTION_LABELS, LOADING_STAGES, STAGE_LABELS } from "@/lib/queryStat
 import type { QueryState } from "@/lib/queryState"
 import { buildAnswerView } from "@/lib/citations"
 import { EXAMPLE_PROMPTS } from "@/lib/examples"
+import type { ExamplePrompt } from "@/lib/examples"
 import { NORMA_OPTIONS, normaLabel } from "@/lib/normas"
 import type { components } from "@/api/schema"
 
@@ -23,6 +24,8 @@ type ChatPanelProps = {
   onCitationSelect: (id: string) => void
   onSend: (query: string) => void
   onRetry: () => void
+  onExample?: (example: ExamplePrompt) => void
+  retryAt?: number | null
 }
 
 export function ChatPanel({
@@ -37,10 +40,13 @@ export function ChatPanel({
   onCitationSelect,
   onSend,
   onRetry,
+  onExample,
+  retryAt: retryAtOverride,
 }: ChatPanelProps) {
   const [now, setNow] = useState(Date.now)
-  const retryAt =
-    state.kind === "error" && state.error.kind === "rate_limited"
+  const retryAt = retryAtOverride !== undefined
+    ? retryAtOverride
+    : state.kind === "error" && state.error.kind === "rate_limited"
       ? state.retryAt ?? null
       : null
 
@@ -67,11 +73,21 @@ export function ChatPanel({
     }
   }
 
-  const useExample = (exampleQuery: string) => {
+  const useExample = (example: ExamplePrompt) => {
+    if (onExample) {
+      onQueryChange(example.query)
+      onExample(example)
+      return
+    }
     if (rateLimitSeconds > 0) return
-    onQueryChange(exampleQuery)
-    onSend(exampleQuery)
+    onQueryChange(example.query)
+    onSend(example.query)
   }
+
+  const recorded =
+    (state.kind === "answered" || state.kind === "abstained") && state.recorded
+      ? state.recorded
+      : null
 
   return (
     <div className="space-y-6 p-4 sm:p-6">
@@ -148,6 +164,23 @@ export function ChatPanel({
         </div>
       </form>
 
+      {recorded && (
+        <div className="flex flex-col gap-3 rounded-md border border-[#c7d7d0] bg-[#f3f8f5] px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm font-medium leading-5 text-[#294441]">
+            Respuesta grabada del sistema real · {formatRecordedDate(recorded.recordedAt)}
+          </p>
+          <Button
+            className="min-h-10 shrink-0 px-3"
+            disabled={rateLimitSeconds > 0}
+            onClick={onRetry}
+            type="button"
+            variant="outline"
+          >
+            Repetir en vivo (~20 s)
+          </Button>
+        </div>
+      )}
+
       <div className="border-t border-[#e1e8e5] pt-5">
         <h3 className="field-label">Preguntas de ejemplo</h3>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -155,7 +188,7 @@ export function ChatPanel({
             <button
               className="example-prompt"
               key={example.label}
-              onClick={() => useExample(example.query)}
+              onClick={() => useExample(example)}
               type="button"
             >
               <span>{example.label}</span>
@@ -329,4 +362,14 @@ function AnsweredResult({
 
 function formatScore(value: number | null | undefined): string {
   return value == null ? "—" : value.toFixed(3)
+}
+
+function formatRecordedDate(value: string): string {
+  return new Intl.DateTimeFormat("es-ES", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  })
+    .format(new Date(value))
+    .replace(/\./g, "")
 }

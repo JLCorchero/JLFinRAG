@@ -110,6 +110,16 @@ describe("UI del chat y del Inspector de Evidencia (T5.6)", () => {
     expect(screen.queryByRole("link", { name: "Ver en fuente oficial" })).toBeNull()
   })
 
+  it("Seguridad: trata el texto de una afirmación como texto y no como HTML", async () => {
+    const unsafe = structuredClone(answered)
+    unsafe.claims![0]!.text = '<img src=x onerror="alert(1)">Texto no ejecutable'
+    const fetchImpl = fetchFor(unsafe)
+    await submitQuery(fetchImpl)
+
+    expect(await screen.findByText(unsafe.claims![0]!.text, { selector: "p" })).toBeTruthy()
+    expect(document.querySelector('img[src="x"]')).toBeNull()
+  })
+
   it.each(abstentions)("CA3: la fixture %s muestra abstención, motivo y traza sin citas", async (fixture, reason) => {
     const response = readFixture<FinRAGResponse>(fixture)
     const fetchImpl = fetchFor(response)
@@ -159,23 +169,29 @@ describe("UI del chat y del Inspector de Evidencia (T5.6)", () => {
     expect(document.querySelectorAll(".tau-marker")).toHaveLength(0)
   })
 
-  it("CA5: los ejemplos, los filtros y el modo se envían en el body", async () => {
+  it("CA5: la pregunta, los filtros y el modo se envían en el body", async () => {
+    // T6.9: los chips de ejemplo con grabación ya no llaman a la API (App.demo.test.tsx);
+    // aquí se comprueba el envío en vivo desde el textarea.
     const fetchImpl = fetchFor(readFixture<FinRAGResponse>("abstained_low_retrieval_score.json"))
+    const queryCalls = () =>
+      fetchImpl.mock.calls.filter(([input]) => String(input) === "/api/query")
     render(<App fetchImpl={fetchImpl} />)
-    fireEvent.click(screen.getByRole("button", { name: /Trampa · Fuera de corpus/ }))
-    await waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(1))
-    const exampleRequest = JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body))
-    expect(exampleRequest.query).toBe(
-      "¿Qué umbral en euros de movimiento de efectivo obliga a remitir comunicación mensual sistemática al SEPBLAC bajo la Ley 10/2010 de prevención del blanqueo de capitales?",
-    )
+    const trapQuery =
+      "¿Qué umbral en euros de movimiento de efectivo obliga a remitir comunicación mensual sistemática al SEPBLAC bajo la Ley 10/2010 de prevención del blanqueo de capitales?"
+    fireEvent.change(screen.getByRole("textbox", { name: "¿Qué necesitas comprobar?" }), {
+      target: { value: trapQuery },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Consultar" }))
+    await waitFor(() => expect(queryCalls()).toHaveLength(1))
+    expect(JSON.parse(String(queryCalls()[0]?.[1]?.body)).query).toBe(trapQuery)
 
     fireEvent.click(screen.getByRole("button", { name: "DORA" }))
     fireEvent.change(screen.getByRole("combobox", { name: "Modo de búsqueda" }), {
       target: { value: "dense" },
     })
     fireEvent.click(screen.getByRole("button", { name: "Consultar" }))
-    await waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(2))
-    const submitted = JSON.parse(String(fetchImpl.mock.calls[1]?.[1]?.body))
+    await waitFor(() => expect(queryCalls()).toHaveLength(2))
+    const submitted = JSON.parse(String(queryCalls()[1]?.[1]?.body))
     expect(submitted.filters.normas).toContain("DORA")
     expect(submitted.mode).toBe("dense")
   })

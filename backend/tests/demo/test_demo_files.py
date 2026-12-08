@@ -17,6 +17,7 @@ from finrag.contracts.generation import AbstentionReason
 from finrag.demo.record import DemoPrompt, DemoRecording
 
 DEMO_DIR = Path(__file__).resolve().parents[3] / "frontend" / "src" / "demo"
+TAU_PATH = Path(__file__).resolve().parents[3] / "eval" / "config" / "tau.json"
 
 
 def _read_json(path: Path) -> Any:
@@ -50,3 +51,16 @@ def test_published_eval_summary_has_no_incomplete_rows() -> None:
 
     assert rows
     assert [row.fila for row in rows if row.status == "incompleta"] == []
+
+
+def test_published_recording_matches_served_tau_and_llm_provider() -> None:
+    recording = DemoRecording.model_validate(_read_json(DEMO_DIR / "responses.json"))
+    tau_config = _read_json(TAU_PATH)
+    served = tau_config["rerankers"][tau_config["default"]]
+
+    assert recording.config.reranker_model == served["reranker_model"]
+    assert recording.config.reranker_backend == served["reranker_backend"]
+    assert recording.config.tau == served["tau"]
+    for prompt_id, response in recording.responses.items():
+        if response.llm_model is not None:
+            assert response.llm_provider == "groq", prompt_id
