@@ -19,10 +19,10 @@
   - Ojo: `QDRANT_URL` en `.env` hace que el `ml` local apunte a Cloud; para trabajar en local hay que comentarla.
 - **Rama / remoto:** `main` · `github.com/JLCorchero/JLFinRAG` (**público** desde el 2026-12-08, tras la auditoría de seguridad: APTO CON CONDICIONES, todas cumplidas).
 - **Equipo (protocolo Core v2.3.1, AGENTS.md §6):** Opus 5.5 orquesta; Haiku 5.5 (Implementador A, subagente o worker Orca); GPT-6 Luna vía OpenCode `github-copilot/gpt-6-luna` (Implementador B); Neon audita. Todos en `medium`.
-- **Última auditoría:** Fase 6, `APROBADO CON CONDICIONES` (0 P0, 3 P1, 3 P2), en `docs/phases/audits/FASE_6_auditoria.md`. Todo aplicado; P1-3 (ADR-004) y P2-1 (`Retry-After` diario) escalados y aprobados por el usuario.
+- **Última auditoría:** lote T6.9 (2026-12-08, ver abajo). Antes, Fase 6, `APROBADO CON CONDICIONES` (0 P0, 3 P1, 3 P2), en `docs/phases/audits/FASE_6_auditoria.md`. Todo aplicado; P1-3 (ADR-004) y P2-1 (`Retry-After` diario) escalados y aprobados por el usuario.
 - **Bloqueantes (`P0`) abiertos:** ninguno.
-- **Siguiente acción exacta:** proyecto publicado (repo y Space públicos). Pendiente: auditoría de Neon por lotes de T6.9 + carriles rápidos (sin hacer aún) y terminar el borrador de la web de portfolio.
-- **Carriles rápidos desde la última auditoría:** 2 (puertos del compose a 127.0.0.1; latencias ocultas en respuestas grabadas, dentro de T6.9). T6.9 (carril completo) aún sin auditar por Neon.
+- **Siguiente acción exacta:** proyecto publicado (repo y Space públicos). Pendiente: terminar el borrador de la web de portfolio.
+- **Carriles rápidos desde la última auditoría:** 0. Auditoría por lotes de T6.9 (`docs/phases/audits/T6_9_auditoria.md`): `APROBADO CON CONDICIONES`, 0 P0; P1-1 aplicado (carrera de grabaciones tardías); P2-1 y P2-2 descartados por YAGNI.
 - **Candidatos de alcance (no aprobados):** `finrag-mcp` (servidor MCP sobre el core). Requiere ADR y la aprobación del usuario.
 
 ---
