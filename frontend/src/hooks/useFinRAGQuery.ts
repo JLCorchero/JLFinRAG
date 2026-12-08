@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef } from "react"
+import { useCallback, useEffect, useReducer, useRef } from "react"
 
 import { queryFinRAG } from "@/api/client"
 import { initialQueryState, queryStateReducer } from "@/lib/queryState"
@@ -38,7 +38,7 @@ export function useFinRAGQuery(opts: UseFinRAGQueryOptions = {}) {
     [],
   )
 
-  const submit = (
+  const submit = useCallback((
     query: string,
     filters?: QueryRequest["filters"],
     mode?: QueryRequest["mode"],
@@ -78,19 +78,26 @@ export function useFinRAGQuery(opts: UseFinRAGQueryOptions = {}) {
         activeController.current = null
       },
     )
-  }
+  }, [now, opts.fetchImpl])
 
-  const reset = (): void => {
+  const reset = useCallback((): void => {
     activeController.current?.abort()
     activeController.current = null
     seqRef.current = { loading: false, seq: 0 }
     retryAtRef.current = null
     dispatch({ type: "RESET" })
-  }
+  }, [])
 
-  const showRecorded = (_response: FinRAGResponse, _recordedAt: string): void => {}
+  const showRecorded = useCallback((response: FinRAGResponse, recordedAt: string): void => {
+    activeController.current?.abort()
+    activeController.current = null
+    seqRef.current = { loading: false, seq: seqRef.current.seq }
+    dispatch({ type: "SHOW_RECORDED", response, recordedAt })
+  }, [])
 
-  const preload = (_response: FinRAGResponse, _recordedAt: string): void => {}
+  const preload = useCallback((response: FinRAGResponse, recordedAt: string): void => {
+    dispatch({ type: "PRELOAD", response, recordedAt })
+  }, [])
 
-  return { state, submit, reset, showRecorded, preload }
+  return { state, submit, reset, showRecorded, preload, retryAt: retryAtRef.current }
 }

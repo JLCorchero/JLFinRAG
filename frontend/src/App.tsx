@@ -1,11 +1,17 @@
-import { useRef, useState, type KeyboardEvent } from "react"
+import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 
+import { getEvalSummary } from "@/api/client"
 import type { QueryRequest } from "@/api/types"
 import { ChatPanel } from "@/components/ChatPanel"
 import { EvidenceInspector } from "@/components/EvidenceInspector"
 import { MetricsView } from "@/components/MetricsView"
 import { useFinRAGQuery } from "@/hooks/useFinRAGQuery"
 import type { components } from "@/api/schema"
+import { selectHeadlineMetrics } from "@/lib/headline"
+import type { HeadlineMetrics } from "@/lib/headline"
+import { NORMA_OPTIONS } from "@/lib/normas"
+import { getRecordedResponse, RECORDED_AT } from "@/lib/recordings"
+import type { ExamplePrompt } from "@/lib/examples"
 
 type Norma = components["schemas"]["Norma"]
 
@@ -21,7 +27,7 @@ const TABS: { id: TabId; label: string }[] = [
 ]
 
 export default function App({ fetchImpl }: AppProps) {
-  const { state, submit } = useFinRAGQuery({ fetchImpl })
+  const { state, submit, showRecorded, preload, retryAt } = useFinRAGQuery({ fetchImpl })
   const [query, setQuery] = useState("")
   const [normas, setNormas] = useState<Norma[]>([])
   const [mode, setMode] = useState<QueryRequest["mode"]>("hybrid_rerank")
@@ -31,8 +37,48 @@ export default function App({ fetchImpl }: AppProps) {
   const [metricsVisited, setMetricsVisited] = useState(false)
   const tabRefs = useRef<Record<TabId, HTMLButtonElement | null>>({ consulta: null, metricas: null })
   const lastRequest = useRef<QueryRequest | null>(null)
+  const headlineTimer = useRef<number | null>(null)
+  const [headlineMetrics, setHeadlineMetrics] = useState<HeadlineMetrics>({
+    recallAt5: null,
+    abstentionF1: null,
+  })
+
+  useEffect(() => {
+    let mounted = true
+    void getRecordedResponse("dora-tlpt").then((recordedResponse) => {
+      if (!mounted || !recordedResponse) return
+      setSelectedCitationId(null)
+      preload(recordedResponse, RECORDED_AT)
+    })
+    return () => {
+      mounted = false
+    }
+  }, [preload])
+
+  useEffect(() => {
+    let mounted = true
+    headlineTimer.current = window.setTimeout(() => {
+      headlineTimer.current = null
+      void getEvalSummary({ fetchImpl }).then((result) => {
+        if (!mounted || !result.ok || !Array.isArray(result.data)) return
+        setHeadlineMetrics(selectHeadlineMetrics(result.data))
+      })
+    }, 0)
+    return () => {
+      mounted = false
+      if (headlineTimer.current !== null) window.clearTimeout(headlineTimer.current)
+      headlineTimer.current = null
+    }
+  }, [fetchImpl])
+
+  const cancelPendingHeadlineLoad = () => {
+    if (headlineTimer.current === null) return
+    window.clearTimeout(headlineTimer.current)
+    headlineTimer.current = null
+  }
 
   const selectTab = (id: TabId) => {
+    if (id === "metricas") cancelPendingHeadlineLoad()
     setTab(id)
     if (id === "metricas") setMetricsVisited(true)
   }
@@ -51,6 +97,7 @@ export default function App({ fetchImpl }: AppProps) {
   }
 
   const sendQuery = (text: string) => {
+    cancelPendingHeadlineLoad()
     const request: QueryRequest = { query: text, filters: { normas }, mode }
     lastRequest.current = request
     setSelectedCitationId(null)
@@ -58,8 +105,23 @@ export default function App({ fetchImpl }: AppProps) {
   }
 
   const retry = () => {
+    if ((state.kind === "answered" || state.kind === "abstained") && state.recorded) {
+      sendQuery(state.response.query)
+      return
+    }
     const request = lastRequest.current
     if (request) submit(request.query, request.filters, request.mode)
+  }
+
+  const onExample = (example: ExamplePrompt) => {
+    void getRecordedResponse(example.id).then((recordedResponse) => {
+      if (recordedResponse) {
+        setSelectedCitationId(null)
+        showRecorded(recordedResponse, RECORDED_AT)
+      } else {
+        sendQuery(example.query)
+      }
+    })
   }
 
   const response =
@@ -90,6 +152,35 @@ export default function App({ fetchImpl }: AppProps) {
           </span>
         </div>
       </header>
+
+      <section
+        aria-label="Cifras clave"
+        className="border-b border-[#d5dfdc] bg-[#edf3f0]"
+      >
+        <div className="mx-auto flex max-w-[90rem] flex-col items-start justify-between gap-3 px-5 py-3 sm:flex-row sm:items-center sm:px-8">
+          <p className="text-sm leading-6 text-[#294441]">
+            {[
+              `${NORMA_OPTIONS.length} normas oficiales`,
+              headlineMetrics.recallAt5 === null
+                ? null
+                : `Recall@5 ${formatMetric(headlineMetrics.recallAt5)}`,
+              headlineMetrics.abstentionF1 === null
+                ? null
+                : `Abstention F1 ${formatMetric(headlineMetrics.abstentionF1)}`,
+              "cada cita verificada contra el texto recuperado",
+            ]
+              .filter((item): item is string => item !== null)
+              .join(" · ")}
+          </p>
+          <button
+            className="min-h-10 shrink-0 rounded-md border border-[#91aaa2] bg-white px-3 py-2 text-sm font-semibold text-[#205d58] hover:bg-[#f7faf8]"
+            onClick={() => selectTab("metricas")}
+            type="button"
+          >
+            Ver métricas &amp; ablation
+          </button>
+        </div>
+      </section>
 
       <div className="border-b border-[#d5dfdc] bg-white">
         <div
@@ -150,12 +241,14 @@ export default function App({ fetchImpl }: AppProps) {
             onModeChange={setMode}
             onNormasChange={setNormas}
             onQueryChange={setQuery}
+            onExample={onExample}
             onRetry={retry}
             onSend={sendQuery}
             query={query}
             state={state}
             selectedCitationId={selectedCitation?.citation_id ?? null}
             onCitationSelect={setSelectedCitationId}
+            retryAt={retryAt}
           />
         </section>
 
@@ -209,4 +302,11 @@ export default function App({ fetchImpl }: AppProps) {
       </footer>
     </div>
   )
+}
+
+function formatMetric(value: number): string {
+  return new Intl.NumberFormat("es-ES", {
+    minimumFractionDigits: 3,
+    maximumFractionDigits: 3,
+  }).format(value)
 }
