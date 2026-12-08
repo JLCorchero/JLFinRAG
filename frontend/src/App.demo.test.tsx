@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { AblationRow, FinRAGResponse } from "@/api/types"
@@ -112,6 +112,41 @@ describe("primera impresión de la demo grabada", () => {
     expect(await screen.findByRole("heading", { name: "Respuesta respaldada" })).toBeTruthy()
     expect(screen.queryByText(/Respuesta grabada del sistema real/)).toBeNull()
     expect(screen.getByLabelText("Latencia de recuperación")).toBeTruthy()
+  })
+
+  it("una grabación de ejemplo que llega tarde no pisa una consulta en vivo posterior", async () => {
+    let resolveChip!: (value: FinRAGResponse | null) => void
+    getRecordedResponseMock.mockImplementation((id: string) =>
+      id === "dora-tlpt" && getRecordedResponseMock.mock.calls.length === 1
+        ? Promise.resolve(null)
+        : new Promise<FinRAGResponse | null>((resolve) => {
+            resolveChip = resolve
+          }),
+    )
+    const fetchImpl = vi.fn<typeof fetch>((input) =>
+      String(input) === "/api/query"
+        ? new Promise<Response>(() => {})
+        : Promise.resolve(apiResponse(evalRows)),
+    )
+    render(<App fetchImpl={fetchImpl} />)
+    await waitFor(() => expect(getRecordedResponseMock).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(screen.getByRole("button", { name: "DORA · TLPT" }))
+    await waitFor(() => expect(getRecordedResponseMock).toHaveBeenCalledTimes(2))
+    fireEvent.change(screen.getByRole("textbox", { name: "¿Qué necesitas comprobar?" }), {
+      target: { value: "consulta en vivo posterior" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Consultar" }))
+    await waitFor(() => expect(queryCallCount(fetchImpl)).toBe(1))
+    const chat = screen.getByRole("region", { name: "Chat normativo" })
+    expect(chat.querySelector(".loading-card")).toBeTruthy()
+
+    await act(async () => {
+      resolveChip(doraRecording)
+      await Promise.resolve()
+    })
+    expect(screen.queryByText(/Respuesta grabada del sistema real/)).toBeNull()
+    expect(chat.querySelector(".loading-card")).toBeTruthy()
   })
 
   it("una pregunta escrita idéntica al ejemplo se consulta en vivo, no como grabación", async () => {
