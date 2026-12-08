@@ -127,3 +127,47 @@ T6.2 (modo demo estático) de la v2 queda retirado; el número se reutiliza para
   Preguntas: (1) → D10; (2) HF espera hasta `startup_duration_timeout` y el `lifespan` carga los modelos antes de abrir
   el puerto: se mide el arranque en frío en T6.5; (3) X-Forwarded-For: prueba de cupo con dos redes (wifi y datos
   móviles) sin registrar IPs ni endpoints de depuración.
+
+## Addendum · T6.9 — Primera impresión de la demo (aprobado por el usuario el 2026-12-08)
+Ticket de frontend, sin cambios en la API ni en el contrato OpenAPI. Carril completo; TDD estricto en la lógica de estado
+y en la selección de cifras; la maquetación (franja, insignia) con humo, `tsc` y `build`. Implementador B (Luna).
+
+**Criterios de aceptación:**
+1. **Grabaciones como fuente instantánea.** `frontend/src/lib/recordings.ts` carga `frontend/src/demo/responses.json` con
+   `import()` dinámico (nunca en el chunk inicial), una sola vez (promesa cacheada), y expone
+   `getRecordedResponse(promptId): Promise<FinRAGResponse | null>` y `RECORDED_AT` (de `generated_at`). Si el import falla,
+   devuelve `null` sin lanzar. Cada `EXAMPLE_PROMPTS` lleva el `id` de `frontend/src/demo/prompts.json` y la misma
+   `query` (test que lo compruebe para los 6).
+2. **Estado.** `QueryState` `answered`/`abstained` admite `recorded?: { recordedAt: string }`. Eventos nuevos:
+   - `SHOW_RECORDED { response, recordedAt }`: desde cualquier estado (incluido `loading`) pasa a `answered`/`abstained`
+     con `recorded`; un `SUCCESS`/`FAILURE` tardío de la consulta en vivo previa se descarta (mismo `requestSeq` ya no
+     vale).
+   - `PRELOAD { response, recordedAt }`: igual, pero **solo desde `idle`**; en cualquier otro estado no cambia nada.
+   - `SUBMIT` desde un estado grabado pasa a `loading` normal (sin `recorded`).
+3. **Hook.** `useFinRAGQuery` expone `showRecorded(response, recordedAt)` (aborta la petición en curso y libera el
+   espejo de `requestSeq`) y `preload(response, recordedAt)`. Casos de mismo tick: `submit` seguido de `showRecorded`
+   en el mismo tick deja el estado grabado y la respuesta en vivo que llega después no lo pisa; `preload` que resuelve
+   después de un `submit` no pisa el `loading`.
+4. **Al abrir.** `App` llama a `preload` con la grabación de `dora-tlpt`; la primera cita queda seleccionada en el
+   Inspector. Si la carga falla, la app arranca en `idle` como hoy.
+5. **Ejemplos.** Pulsar un chip de ejemplo con grabación disponible muestra la grabación (sin llamar a la API, también
+   durante la cuenta atrás de un 429). Sin grabación, consulta en vivo como hoy. Una pregunta **escrita o enviada desde el
+   textarea nunca sale de la grabación**, aunque el texto coincida con un ejemplo.
+6. **Transparencia.** Con estado grabado se ve siempre la insignia «Respuesta grabada del sistema real · 7 dic 2026»
+   (fecha formateada desde `RECORDED_AT`, `es-ES`) y el botón «Repetir en vivo (~20 s)», que lanza la consulta real con
+   la misma pregunta (deshabilitado durante la cuenta atrás de un 429). Sin estado grabado no aparecen.
+7. **Etapas.** `STAGE_LABELS.rerank` = «Reranker local en CPU (~18 s)…»; umbrales de `stageForElapsed` según la latencia
+   medida en el Space: retrieval 0–3 s, rerank 3–20 s, llm 20–23 s, verifier ≥ 23 s (los tests de umbrales se actualizan
+   en la Entrega 1 como cambio de spec autorizado). Se mantiene la nota «El progreso por etapas es estimado».
+8. **Franja ejecutiva.** Bajo la cabecera: «{n} normas oficiales · Recall@5 {x} · Abstention F1 {y} · cada cita verificada
+   contra el texto recuperado» + enlace/botón a la pestaña Métricas & Ablation. `n` = `NORMA_OPTIONS.length`; `x` =
+   `retrieval.recall_at_5` de la fila `final` de nivel A con `nota` «Configuración servida»; `y` = `abstention.f1` de la
+   fila `final` de nivel B con esa nota; formato `es-ES` con 3 decimales. Función pura `selectHeadlineMetrics(rows)` con
+   tests: fila incompleta, sin fila servida o error de red → la cifra correspondiente se omite (nunca un número fijo en el
+   código). Una sola petición a `/api/eval/summary` compartida con `MetricsView` o independiente, a criterio, sin romper
+   sus tests.
+9. **Coherencia de la grabación** (backend, `backend/tests/demo/test_demo_files.py`): la `config` de `responses.json`
+   coincide con `eval/config/tau.json` (`reranker_model`, `reranker_backend` y `tau` del `default`) y toda respuesta que
+   llamó al LLM tiene `llm_provider == "groq"`. Si cambia la configuración servida, `make check` falla hasta regrabar.
+10. Checklist §6.5: sin `dangerouslySetInnerHTML`, enlaces solo `http(s)`, `<main>` y skip-link intactos; el chunk
+    inicial no incluye `responses.json` (test o comprobación del build).
