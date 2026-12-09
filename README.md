@@ -11,6 +11,8 @@ la traza de recuperación.
 verificados instantáneos + consultas libres en vivo, ~22 s en 2 vCPU) · Ejecución local completa a 0 € con
 `docker compose` ([más abajo](#ejecución-local-0-)).
 
+![FinRAG — Chat normativo e Inspector de Evidencia](docs/assets/finrag-demo.png)
+
 ## El problema
 
 En banca regulada, una respuesta sin fuente o inventada es peor que ninguna. Un LLM genérico mezcla normas, cita
