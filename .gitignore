@@ -47,3 +47,6 @@ eval/reports/runs/
 # Artefactos ONNX que el script de despliegue copia al contexto del Space (no se versionan).
 docker/models/onnx/*
 !docker/models/onnx/.gitkeep
+
+# Estado operativo interno de sesiones de agentes (archivado fuera del repo público)
+MEMORY.md
