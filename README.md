@@ -7,8 +7,9 @@ RAG sobre normativa bancaria europea y española que **solo responde cuando pued
 verificador determinista comprueba que la cita existe en lo recuperado y la UI muestra el texto literal del artículo y
 la traza de recuperación.
 
-**Demo:** [huggingface.co/spaces/JLCorchero/finrag](https://huggingface.co/spaces/JLCorchero/finrag) · Ejecución local
-completa a 0 € con `docker compose` ([más abajo](#ejecución-local-0-)).
+**Demo:** [huggingface.co/spaces/JLCorchero/finrag](https://huggingface.co/spaces/JLCorchero/finrag) (ejemplos
+verificados instantáneos + consultas libres en vivo, ~22 s en 2 vCPU) · Ejecución local completa a 0 € con
+`docker compose` ([más abajo](#ejecución-local-0-)).
 
 ## El problema
 
@@ -38,7 +39,7 @@ flowchart LR
 
 - **Ingesta y chunking por artículo:** parser estructural del HTML/XML oficial que conserva la jerarquía (`norma`,
   título, capítulo, sección, artículo, apartado, URL oficial). 1.688 chunks; se indexan 1.523 (los 165 considerandos
-  quedan fuera; decisión D4 de la Fase 2).
+  no vinculantes quedan fuera).
 - **Recuperación:** `BAAI/bge-m3` (dense + sparse) en Qdrant con fusión RRF nativa y filtros por norma; reranker
   cross-encoder local `BAAI/bge-reranker-v2-m3` exportado a ONNX INT8 (ADR-004).
 - **Abstención en dos capas (ADR-003):**
@@ -104,7 +105,7 @@ caché del LLM porque se habían lanzado antes como prueba;
 
 - **SDD + TDD:** cada ticket parte de criterios de aceptación; primero se commitean los tests en rojo y después la
   implementación (dos commits por ticket, verificables con `git log`).
-- **`make check`:** `ruff`, `pytest` (790 tests de backend), deriva de tipos OpenAPI, `tsc --noEmit`, Vitest (70 tests)
+- **`make check`:** `ruff`, `pytest` (> 790 tests de backend), deriva de tipos OpenAPI, `tsc --noEmit`, Vitest (70 tests)
   y `npm run build`. Se ejecuta en GitHub Actions en cada push y PR, junto con el build de la imagen.
 - **Reproducibilidad:** recuperación determinista (desempate fijo en RRF, hilos fijos), τ congelado en
   [`eval/config/tau.json`](eval/config/tau.json), informes de evaluación con `git_sha` y `dataset_version`, y un test
